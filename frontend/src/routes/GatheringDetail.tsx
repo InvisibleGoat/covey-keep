@@ -2348,15 +2348,10 @@ export function GatheringDetail() {
         )}
       </section>
 
-      {/* The way into the gathering's chat, and its newest three (CK-103).
-          A line may name the group to its members alone. */}
-      <ChatPreview
-        place={{ kind: 'gathering', id: gathering.id }}
-        name={gathering.title}
-        group={outside.inGroup && group !== null ? group.name : null}
-        zone={zone}
-        line={lineForGroup}
-      />
+      {/* The way into the gathering's chat, and what is new in it (CK-103;
+          slim since CK-106). The line about who can see it is for the group's
+          members alone. */}
+      <ChatPreview place={{ kind: 'gathering', id: gathering.id }} zone={zone} line={lineForGroup} />
 
       {/* Photos (CK-38): renders for everyone in the read audience — the
           list is filtered server-side by the per-state audience rule, so a

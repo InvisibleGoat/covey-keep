@@ -102,9 +102,6 @@ export interface ChatChanges {
 // Two seconds after an answer, five after one that failed; never two at once.
 export const CHAT_POLL_MS = 2000
 export const CHAT_RETRY_MS = 5000
-// What a card reads once, to draw the newest three live entries.
-export const PREVIEW_LIMIT = 20
-export const PREVIEW_ENTRIES = 3
 // CK-105: a check says its person is typing while the box's words changed in
 // the last four seconds; a reading place is sent at most once a second; a
 // held message stays thirty days past its removal (REMOVED_BIN).
@@ -801,6 +798,51 @@ export function dayLine(instant: string, zone: string, now: number): string {
 export function previewTime(instant: string, zone: string, now: number): string {
   const time = formatTime(instant, zone)
   return localDay(instant, zone) === localDay(now, zone) ? time : `${dayLine(instant, zone, now)}, ${time}`
+}
+
+// --- the Chat card's line (CK-106) ------------------------------------------------
+
+// The card's one read is the open read: `unread` is the caller's own count of
+// other people's live messages past their place, to UNREAD_MAX, which means
+// that many or more (backend/app/api/chat.py).
+export const UNREAD_MAX = 100
+export const NO_NEW_MESSAGES = 'No new messages'
+
+export function unreadWords(count: number): string {
+  if (count >= UNREAD_MAX) return `${UNREAD_MAX} or more new messages`
+  return count === 1 ? '1 new message' : `${count} new messages`
+}
+
+export function newestWords(author: ChatItem['author'], time: string): string {
+  return ` · the newest from ${author.is_self ? 'you' : author.display_name}, ${time}`
+}
+
+// What the card says: what is new (`lead`), then the newest's writer and time
+// (`newest`, empty where the page doesn't reach it). `fresh` is whether it says
+// something is new, and the dot is lit exactly then. In order: the count where
+// the read has one; no live message at all; the store's word with no number; the
+// quiet line. The newest is the newest live message in the page — never a line,
+// never a held one — and is known only while nothing newer is past the page.
+export interface CardNews {
+  fresh: boolean
+  lead: string
+  newest: string
+}
+
+function unreadOf(page: { unread?: unknown }): number {
+  const value = page.unread
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
+}
+
+export function cardNews(page: ChatPage, storeNew: boolean, zone: string, now: number): CardNews {
+  const live = page.items.filter((item) => item.removed === null && isMessage(item))
+  const last = newerOf(page) === null ? live.at(-1) : undefined
+  const newest = last === undefined ? '' : newestWords(last.author, previewTime(last.created_at, zone, now))
+  const count = unreadOf(page)
+  if (count > 0) return { fresh: true, lead: unreadWords(count), newest }
+  if (live.length === 0) return { fresh: false, lead: NO_MESSAGES, newest: '' }
+  if (storeNew) return { fresh: true, lead: NEW_MESSAGES, newest }
+  return { fresh: false, lead: NO_NEW_MESSAGES, newest }
 }
 
 // --- links -----------------------------------------------------------------------

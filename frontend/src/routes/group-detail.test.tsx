@@ -538,7 +538,8 @@ test('no member read: the page reads the group, its gatherings, its photos and i
     await loaded()
     await strip()
     await screen.findByText('No photos yet. Photos added to its gatherings show up here.')
-    expect(asked.sort()).toEqual(['/groups/g-1', '/groups/g-1/chat?limit=20', '/groups/g-1/gatherings', '/groups/g-1/media'])
+    // MOVED AT CK-106, with its reason: the slim Chat card reads the open read.
+    expect(asked.sort()).toEqual(['/groups/g-1', '/groups/g-1/chat?open=true', '/groups/g-1/gatherings', '/groups/g-1/media'])
     view.unmount()
     vi.unstubAllGlobals()
   }
@@ -553,7 +554,8 @@ test('the page’s source asks for no member list and none of the People page’
 // MOVED AT CK-91: the group's id was in the two actions' hrefs alone; the
 // Calendar button carries it too, as the group's calendar's query.
 // MOVED AT CK-103: so do the chat card's two links, as the chat's address.
-test('nothing identifying in the markup: the group’s id only in the three actions’ and the chat card’s hrefs, and no person or account id anywhere', async () => {
+// MOVED AT CK-106: the slim card has one, Open chat — the box is gone.
+test('nothing identifying in the markup: the group’s id only in the three actions’ and the chat card’s href, and no person or account id anywhere', async () => {
   stubServer({ gatherings: () => json(200, { gatherings: STRIP }) })
   const view = renderPage()
   await loaded()
@@ -564,7 +566,7 @@ test('nothing identifying in the markup: the group’s id only in the three acti
     markup = markup.replace(href, '')
   }
   const toChat = 'href="/groups/g-1/chat"'
-  expect(markup.split(toChat)).toHaveLength(3)
+  expect(markup.split(toChat)).toHaveLength(2)
   markup = markup.replaceAll(toChat, '')
   for (const id of ['g-1', 'person-ada-7777', 'acct-a', 'acct-viewer-0000', 'person-viewer-0000']) {
     expect(markup).not.toContain(id)

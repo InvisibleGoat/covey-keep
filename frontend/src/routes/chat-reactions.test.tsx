@@ -164,7 +164,10 @@ describe('the chips', () => {
     expect(within(rowOf('Kelly Brandt joined the group. Kelly Brandt sees the chat from today on.')).queryByRole('button', { name: /^React/ })).toBeNull()
     cleanup()
     renderApp('/groups/g-1')
-    await screen.findByText('Their words')
+    // MOVED AT CK-106, with its reason: the slim Chat card draws no message's
+    // words, only its line naming the newest's writer and time.
+    const card = await screen.findByRole('region', { name: 'Chat' })
+    await waitFor(() => expect(card.querySelector('.chatnews p')?.textContent).toContain('the newest from'))
     await quiet()
     expect(document.querySelector('.rx')).toBeNull()
     expect(screen.queryByRole('button', { name: /^React to / })).toBeNull()

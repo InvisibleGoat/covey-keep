@@ -1,6 +1,7 @@
 // CK-103 — the ways into the two chats (THE DESIGN §10 and §11): the Chat card
-// on a group's page and on a gathering's, read once, the newest three live
-// entries, its empty, failed and 404 states and no control of its own; the Chat
+// on a group's page and on a gathering's, read once — since CK-106 the slim card,
+// its line pinned whole in chat-card.test.tsx — its empty, failed and 404 states
+// and no control but Open chat; the Chat
 // pill for everyone in the full view; nothing of any of it in the photos-only
 // view, the line about who can see the gathering still in its Photos; the
 // group's panel's row; and the moves between two groups' pages.
@@ -31,7 +32,7 @@ const flat = (words: string) => words.replace(/\s+/g, ' ').trim()
 const text = (element: Element | null | undefined) => flat(element?.textContent ?? '')
 const card = () => screen.getByRole('region', { name: 'Chat' })
 const noCard = () => screen.queryByRole('region', { name: 'Chat' })
-const entries = () => within(card()).queryAllByRole('listitem').map(text)
+const lineOf = () => text(card().querySelector('.chatnews p'))
 const inOrder = (...elements: Element[]) =>
   elements.every(
     (element, n) =>
@@ -77,29 +78,29 @@ describe('a group’s page', () => {
     ).toBe(true)
     expect(within(card()).getByRole('heading', { level: 2 }).textContent).toBe('Chat')
     expect(within(card()).getByRole('link', { name: 'Open chat' }).getAttribute('href')).toBe('/groups/g-1/chat')
-    expect(within(card()).getByRole('link', { name: 'Message The Lees' }).getAttribute('href')).toBe('/groups/g-1/chat')
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
+    expect(within(card()).getAllByRole('link')).toHaveLength(1)
   })
 
-  test('the newest three that are live, messages and lines, oldest first, in one read', async () => {
+  test('the newest live message, never a line or a held one, in one read', async () => {
     const chat = chatOf('group:g-1')
     chat.moderate = true
     chat.items = [
       said('a', 60),
       said('b', 50, { body: 'Ten o’clock?' }),
-      said('j', 40, { kind: 'joined', body: null, author: { display_name: 'Kelly Brandt', is_self: false } }),
-      heldItem(said('held', 30, { body: 'Bring the long table.' })),
-      mine('c', 20, { body: 'I have the truck.' }),
+      mine('c', 40, { body: 'I have the truck.' }),
+      said('j', 30, { kind: 'joined', body: null, author: { display_name: 'Kelly Brandt', is_self: false } }),
+      heldItem(said('held', 20, { body: 'Bring the long table.' })),
     ]
     await openGroup()
-    // MOVED AT CK-105, with its reason: the menu's GET /chats/new (THE DESIGN §8) is no
-    // read of a chat's; the pattern names a chat's own address alone.
-    expect(asked(/\/chat(?!s)/).map((call) => call.path)).toEqual(['/groups/g-1/chat?limit=20'])
-    expect(entries()).toEqual([
-      flat(`LB${LEO}${formatTime(chat.items[1].created_at, ZONE)}Ten o’clock?`),
-      'Kelly Brandt joined the group. Kelly Brandt sees the chat from today on.',
-      flat(`You${formatTime(chat.items[4].created_at, ZONE)}I have the truck.`),
-    ])
-    // Never a held one, whoever it is sent to, and no control.
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
+    expect(asked(/\/chat(?!s)/).map((call) => call.path)).toEqual(['/groups/g-1/chat?open=true'])
+    expect(lineOf()).toBe(`No new messages · the newest from you, ${formatTime(chat.items[2].created_at, ZONE)}`)
+    // Never a held one, whoever it is sent to, and no control but Open chat.
     expect(document.body.innerHTML).not.toContain('Bring the long table.')
     expect(within(card()).queryAllByRole('button')).toEqual([])
     expect(within(card()).queryByText(/Delete|Remove|Show it/)).toBeNull()
@@ -117,14 +118,18 @@ describe('a group’s page', () => {
 
   test('a time is alone today, and has its day otherwise', async () => {
     const day = 24 * 60
-    chatOf('group:g-1').items = [said('old', 400 * day), said('yesterday', day), said('today', 1)]
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
+    chatOf('group:g-1').items = [said('yesterday', day)]
     await openGroup()
-    const [old, yesterday, today] = chatOf('group:g-1').items.map((item) => formatTime(item.created_at, ZONE))
-    expect([...card().querySelectorAll('time')].map(text)).toEqual([
-      flat(`${ZONE === 'Pacific/Honolulu' ? 'Oct 20, 2025' : 'Oct 21, 2025'}, ${old}`),
-      flat(`Yesterday, ${yesterday}`),
-      flat(today),
-    ])
+    const yesterday = formatTime(chatOf('group:g-1').items[0].created_at, ZONE)
+    expect(lineOf()).toBe(`No new messages · the newest from ${LEO}, Yesterday, ${yesterday}`)
+    cleanup()
+    chatOf('group:g-1').items = [said('today', 1)]
+    await openGroup()
+    const today = formatTime(chatOf('group:g-1').items[0].created_at, ZONE)
+    expect(lineOf()).toBe(`No new messages · the newest from ${LEO}, ${today}`)
   })
 
   test('empty, and only once the read has landed', async () => {
@@ -141,7 +146,7 @@ describe('a group’s page', () => {
     expect(await within(card()).findByText('No messages yet.')).toBeTruthy()
   })
 
-  test('a failure says so, Open chat and the box still there, and Try again reads it again', async () => {
+  test('a failure says so, Open chat still there, and Try again reads it again', async () => {
     // MOVED AT CK-105, with its reason: the menu's GET /chats/new (THE DESIGN §8) is no
     // read of a chat's; the card's read is staged by a chat's own address alone.
     chatOf('group:g-1').items = [said('a', 5)]
@@ -149,7 +154,9 @@ describe('a group’s page', () => {
     await openGroup()
     expect(text(within(card()).getByRole('alert'))).toContain("The chat couldn't be loaded just now.")
     expect(within(card()).getByRole('link', { name: 'Open chat' })).toBeTruthy()
-    expect(within(card()).getByRole('link', { name: 'Message The Lees' })).toBeTruthy()
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
     const again = () => within(card()).getByRole<HTMLButtonElement>('button', { name: 'Try again' })
     // Failing again: the new Try again.
     const first = again()
@@ -161,7 +168,7 @@ describe('a group’s page', () => {
     hold = gate()
     stage('GET', /\/chat(?!s)/, { hold })
     await pressHeld(again(), hold)
-    expect(within(card()).getByText('The words of a')).toBeTruthy()
+    expect(lineOf()).toContain(`the newest from ${LEO}`)
     expect(document.activeElement).toBe(within(card()).getByRole('heading', { level: 2 }))
     expect(within(card()).queryByRole('alert')).toBeNull()
   })
@@ -188,47 +195,56 @@ describe('a group’s page', () => {
     expect(screen.getByRole('heading', { name: 'Gatherings' })).toBeTruthy()
   })
 
-  test('a former member: capitalised, no letters', async () => {
+  test('a former member: as the API names them, in the middle of the line', async () => {
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
     chatOf('group:g-1').items = [said('a', 5, { author: { display_name: 'a former member', is_self: false } })]
     await openGroup()
-    expect(text(card().querySelector('.by'))).toBe('A former member')
-    expect(text(card().querySelector('.avatar'))).toBe('')
+    const time = formatTime(chatOf('group:g-1').items[0].created_at, ZONE)
+    expect(lineOf()).toBe(`No new messages · the newest from a former member, ${time}`)
   })
 
   test('moving between two groups draws nothing of the last', async () => {
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
     chatOf('group:g-1').items = [said('a', 5)]
-    chatOf('group:g-2').items = [said('z', 5)]
+    chatOf('group:g-2').items = [said('z', 5, { author: { display_name: 'Kelly Brandt', is_self: false } })]
     stubScreen({ wide: true })
     await openGroup()
-    expect(within(card()).getByText('The words of a')).toBeTruthy()
+    expect(lineOf()).toContain(`the newest from ${LEO}`)
     const hold = gate()
     stage('GET', /\/groups\/g-2\/chat/, { hold })
     await go('/groups/g-2')
     await screen.findByRole('heading', { level: 1, name: 'Finch' })
     await settle()
-    expect(screen.queryByText('The words of a')).toBeNull()
-    expect(within(card()).getByRole('link', { name: 'Message Finch' }).getAttribute('href')).toBe('/groups/g-2/chat')
+    expect(lineOf()).toBe('Loading…')
+    expect(within(card()).getByRole('link', { name: 'Open chat' }).getAttribute('href')).toBe('/groups/g-2/chat')
     await act(async () => hold.release())
-    expect(await within(card()).findByText('The words of z')).toBeTruthy()
+    await waitFor(() => expect(lineOf()).toContain('the newest from Kelly Brandt'))
     // MOVED AT CK-105, with its reason: the menu's GET /chats/new (THE DESIGN §8) is no
     // read of a chat's; the pattern names a chat's own address alone.
     expect(asked(/\/chat(?!s)/)).toHaveLength(2)
   })
 
   test('a late answer for the group left behind is ignored', async () => {
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
     chatOf('group:g-1').items = [said('a', 5)]
-    chatOf('group:g-2').items = [said('z', 5)]
+    chatOf('group:g-2').items = [said('z', 5, { author: { display_name: 'Kelly Brandt', is_self: false } })]
     const hold = gate()
     stage('GET', /\/groups\/g-1\/chat/, { hold })
     stubScreen({ wide: true })
     renderApp('/groups/g-1')
     await screen.findByRole('heading', { level: 1, name: 'The Lees' })
     await go('/groups/g-2')
-    expect(await within(await screen.findByRole('region', { name: 'Chat' })).findByText('The words of z')).toBeTruthy()
+    await screen.findByRole('region', { name: 'Chat' })
+    await waitFor(() => expect(lineOf()).toContain('the newest from Kelly Brandt'))
     await act(async () => hold.release())
     await settle()
-    expect(entries()).toHaveLength(1)
-    expect(within(card()).queryByText('The words of a')).toBeNull()
+    expect(lineOf()).toContain('the newest from Kelly Brandt')
   })
 
   test('a press on Open chat opens it, and Back comes back to the page', async () => {
@@ -251,11 +267,14 @@ describe('a gathering’s page, in full', () => {
     ).toBe(true)
     expect(text(card().querySelector('.gline'))).toBe(CLOSED_LINE)
     const heading = within(card()).getByRole('heading', { level: 2 })
-    expect(inOrder(heading, card().querySelector('.gline')!, within(card()).getByRole('listitem'))).toBe(true)
-    expect(within(card()).getByRole('link', { name: 'Message Dinner' }).getAttribute('href')).toBe('/gatherings/x-1/chat')
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
+    expect(inOrder(heading, card().querySelector('.gline')!)).toBe(true)
+    expect(within(card()).getByRole('link', { name: 'Open chat' }).getAttribute('href')).toBe('/gatherings/x-1/chat')
     // MOVED AT CK-105, with its reason: the menu's GET /chats/new (THE DESIGN §8) is no
     // read of a chat's; the pattern names a chat's own address alone.
-    expect(asked(/\/chat(?!s)/).map((call) => call.path)).toEqual(['/gatherings/x-1/chat?limit=20'])
+    expect(asked(/\/chat(?!s)/).map((call) => call.path)).toEqual(['/gatherings/x-1/chat?open=true'])
     // It is nowhere else on the page: not in Photos.
     expect(screen.getAllByText(CLOSED_LINE)).toHaveLength(1)
   })
@@ -293,27 +312,29 @@ describe('a gathering’s page, in full', () => {
   })
 
   test('moving between two gatherings draws nothing of the last, nor its late answer', async () => {
+    // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+    // answer to Q3): one open read, one line saying what is new and the newest's
+    // writer and time, and Open chat its one link — no entries and no box.
     chatOf('gathering:x-1').items = [said('a', 5)]
-    chatOf('gathering:x-2').items = [said('z', 5)]
+    chatOf('gathering:x-2').items = [said('z', 5, { author: { display_name: 'Kelly Brandt', is_self: false } })]
     stubScreen({ wide: true })
     await openGathering()
-    expect(within(card()).getByText('The words of a')).toBeTruthy()
-    // The next one's read is held: the card has its own names and no entries.
+    expect(lineOf()).toContain(`the newest from ${LEO}`)
+    // The next one's read is held: the card has its own link and no line of the last.
     const hold = gate()
     stage('GET', /\/gatherings\/x-2\/chat/, { hold })
     await go('/gatherings/x-2')
     await screen.findByRole('heading', { level: 1, name: 'Book Club' })
     await settle()
-    expect(within(card()).getByRole('link', { name: 'Message Book Club' })).toBeTruthy()
-    expect(screen.queryByText('The words of a')).toBeNull()
+    expect(within(card()).getByRole('link', { name: 'Open chat' }).getAttribute('href')).toBe('/gatherings/x-2/chat')
+    expect(lineOf()).toBe('Loading…')
     // Left before it answers: its answer draws nothing on the next.
     await go('/gatherings/x-1')
     await screen.findByRole('heading', { level: 1, name: 'Dinner' })
-    expect(await within(card()).findByText('The words of a')).toBeTruthy()
+    await waitFor(() => expect(lineOf()).toContain(`the newest from ${LEO}`))
     await act(async () => hold.release())
     await settle()
-    expect(entries()).toHaveLength(1)
-    expect(within(card()).getByText('The words of a')).toBeTruthy()
+    expect(lineOf()).toContain(`the newest from ${LEO}`)
   })
 
   test('the setting follows into the card', async () => {

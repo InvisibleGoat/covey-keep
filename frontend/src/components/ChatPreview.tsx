@@ -1,10 +1,19 @@
 // The Chat card on a group's page and on a gathering's in the full view
-// (CK-103; THE DESIGN §10): a way into the chat, and its newest three entries.
+// (CK-103; slim since CK-106, THE DESIGN §3 of its kickoff, Steven's answers of
+// 2026-11-28): one row — the bubble, with the dot on its corner while the chat
+// has something new; Chat; one line saying what is new; Open chat — and, on a
+// gathering, the line about who can see it beneath.
 //
-// ONE READ, NEVER A CHECK. `limit=20` once, so three live ones can be found
-// among held ones; the chat itself is where anything is followed, sent, deleted
-// or removed. Never a held message, whoever runs the chat, and no control but a
-// failed read's Try again: the box is a link and not a field.
+// ONE READ, NEVER A CHECK. The open read once (`?open=true`, which moves no
+// place): its `unread` is the caller's own count, and its page names the newest
+// live message while nothing newer is past it (`lib/chat.ts::cardNews`). The
+// chat itself is where anything is followed, sent, deleted or removed.
+//
+// THE DOT AND THE LINE AGREE. Once the read has landed the dot is lit exactly
+// while the line says something is new; the store's word (lib/chatsNew.ts)
+// counts as new where the read counts nothing. When the store turns this chat
+// from not new to new after the read has landed, the card reads once more — and
+// only then — keeping its line until the answer lands.
 //
 // The answer is the place's own: one for another place counts as loading, so
 // moving between two groups' pages draws nothing of the last. A 404 — or the
@@ -12,61 +21,39 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  canDraw,
+  cardNews,
   CHAT,
-  isMessage,
-  lineWords,
-  messageLabel,
-  NO_MESSAGES,
   OPEN_CHAT,
   placeKey,
-  PREVIEW_ENTRIES,
   PREVIEW_FAILED,
-  PREVIEW_LIMIT,
-  previewTime,
-  readNewest,
+  readOpen,
   TRY_AGAIN,
   type ChatAnswer,
-  type ChatItem,
   type ChatPage,
   type ChatPlace,
 } from '../lib/chat'
 import { isNew, useChatsNew } from '../lib/chatsNew'
-import { ChatLine, MessageParts } from './ChatEntry'
 import { Icon } from './Icons'
-import { NewMark, NewWords } from './NewDot'
+import { NewMark } from './NewDot'
 import { useFocusRequest } from './useFocusRequest'
 
 type Read = { place: string; answer: ChatAnswer<ChatPage>; at: number }
 
-// The newest three this build can draw, oldest first. `group` is the group a
-// line may name.
-function newest(items: ChatItem[], group: string | null): { item: ChatItem; words: string | null }[] {
-  return items
-    .filter((item) => item.removed === null && canDraw(item))
-    .map((item) => ({ item, words: isMessage(item) ? null : lineWords(item, group) }))
-    .filter(({ item, words }) => isMessage(item) || words !== null)
-    .slice(-PREVIEW_ENTRIES)
-}
-
 export function ChatPreview({
   place,
-  name,
-  group,
   zone,
   line = null,
 }: {
   place: ChatPlace
-  name: string
-  group: string | null
   zone: string
   // The line about who can see a group's gathering, for its members.
   line?: string | null
 }) {
   const headingId = useId()
+  const newsId = useId()
   const { kind, id } = place
-  const lit = useChatsNew()
   const key = placeKey(place)
+  const storeNew = isNew(useChatsNew(), place)
   const [read, setRead] = useState<Read | null>(null)
   const [attempt, setAttempt] = useState(0)
   const current = read?.place === key ? read : null
@@ -75,7 +62,7 @@ export function ChatPreview({
   useEffect(() => {
     let cancelled = false
     async function load() {
-      const answer = await readNewest({ kind, id }, PREVIEW_LIMIT)
+      const answer = await readOpen({ kind, id })
       if (!cancelled) setRead({ place: placeKey({ kind, id }), answer, at: Date.now() })
     }
     void load()
@@ -83,6 +70,15 @@ export function ChatPreview({
       cancelled = true
     }
   }, [kind, id, attempt])
+
+  // The store's turn to new, once a read for this place has landed: one more read.
+  const landed = current !== null
+  const turned = useRef({ key, storeNew })
+  useEffect(() => {
+    const was = turned.current
+    turned.current = { key, storeNew }
+    if (was.key === key && !was.storeNew && storeNew && landed) setAttempt((count) => count + 1)
+  }, [key, storeNew, landed])
 
   // Try again (CK-96's rule): landing on the heading, failing again on the new
   // Try again. The marker is set by the press alone.
@@ -100,28 +96,35 @@ export function ChatPreview({
   if (status === 'notFound') return null
 
   const to = kind === 'group' ? `/groups/${id}/chat` : `/gatherings/${id}/chat`
-  const entries = current?.answer.status === 'ok' ? newest(current.answer.value.items, group) : null
-  const fresh = isNew(lit, place)
+  const news = current?.answer.status === 'ok' ? cardNews(current.answer.value, storeNew, zone, current.at) : null
+  // Before an answer, or after a failed one, there is no line to disagree with.
+  const fresh = news === null ? storeNew : news.fresh
+  const described = status === 'loading' || news !== null
 
   return (
     <section ref={section} className="auth-card chatprev" aria-labelledby={headingId}>
       <div className="chathead">
-        <h2 ref={heading} id={headingId} tabIndex={-1}>
-          {CHAT}
-          {/* The dot (CK-105): read from the store, which the menu asks. */}
-          {fresh && (
-            <>
-              <NewWords />
-              <NewMark />
-            </>
+        <span className="chatico">
+          <Icon name="chat" />
+          {fresh && <NewMark />}
+        </span>
+        <div className="chatnews">
+          <h2 ref={heading} id={headingId} tabIndex={-1}>
+            {CHAT}
+          </h2>
+          {status === 'loading' && <p id={newsId}>Loading…</p>}
+          {news !== null && (
+            <p id={newsId}>
+              {news.fresh ? <strong>{news.lead}</strong> : news.lead}
+              {news.newest}
+            </p>
           )}
-        </h2>
-        <Link className="btn btn-small" to={to}>
+        </div>
+        <Link className="btn btn-small" to={to} aria-describedby={described ? newsId : undefined}>
           {OPEN_CHAT}
         </Link>
       </div>
       {line !== null && <p className="gline">{line}</p>}
-      {status === 'loading' && <p>Loading…</p>}
       {status === 'failed' && (
         <div className="list-state">
           <p className="form-error" role="alert">
@@ -141,22 +144,6 @@ export function ChatPreview({
           </button>
         </div>
       )}
-      {entries !== null && entries.length === 0 && <p>{NO_MESSAGES}</p>}
-      {current !== null && entries !== null && entries.length > 0 && (
-        <ul className="msgs">
-          {entries.map(({ item, words }) =>
-            words === null ? (
-              <MessageParts key={item.id} item={item} time={previewTime(item.created_at, zone, current.at)} />
-            ) : (
-              <ChatLine key={item.id} words={words} />
-            ),
-          )}
-        </ul>
-      )}
-      <Link className="fakebox" to={to}>
-        <Icon name="chat" />
-        {messageLabel(name)}
-      </Link>
     </section>
   )
 }

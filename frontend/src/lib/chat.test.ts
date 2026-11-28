@@ -6,6 +6,7 @@ import { clearToken, setToken } from './session'
 import {
   backTo,
   canDraw,
+  cardNews,
   CHAT_FAILED,
   CHAT_POLL_MS,
   CHAT_RETRY_MS,
@@ -34,7 +35,9 @@ import {
   MESSAGES,
   NO_CHAT_HERE,
   NO_MESSAGES,
+  NO_NEW_MESSAGES,
   NOTHING_HERE,
+  newestWords,
   newMessages,
   ONLY_MEMBERS,
   OPEN_CHAT,
@@ -54,6 +57,7 @@ import {
   SHOW_IT,
   spoken,
   stillToSend,
+  unreadWords,
   type ChatItem,
   type ChatList,
 } from './chat'
@@ -1070,6 +1074,101 @@ describe('the second pair: the words', () => {
     for (const line of lines) {
       expect(line).not.toMatch(/\b(private|secure|safe|seen|delivered)\b/i)
       expect(line).not.toMatch(/for everyone|read by/i)
+    }
+  })
+})
+
+// ---------------------------------------------------------------------------
+// CK-106 — the Chat card's one line (THE DESIGN §3 and THE WORDS of its
+// kickoff, approved by Steven on 2026-11-28, Q3 and Q3a as recommended): what
+// is new, then the newest's writer and time where the page holds it.
+
+describe('the Chat card’s line (CK-106)', () => {
+  const LA = 'America/Los_Angeles'
+  const at = Date.parse('2026-11-24T20:00:00Z')
+  const msg = (id: string, over: Partial<ChatItem> = {}): ChatItem => ({
+    id,
+    kind: 'message',
+    created_at: '2026-11-24T17:05:00Z',
+    author: { display_name: 'Leo Brandt', is_self: false },
+    body: `words of ${id}`,
+    removed: null,
+    ...over,
+  })
+  const page = (items: ChatItem[], over: Record<string, unknown> = {}) => ({
+    items,
+    older: null,
+    as_of: '2026-11-24T20:00:00Z',
+    may_moderate: false,
+    ...over,
+  })
+  const line = (news: { lead: string; newest: string }) => `${news.lead}${news.newest}`
+
+  it('says the words as they are', () => {
+    expect([NO_NEW_MESSAGES, NEW_MESSAGES, NO_MESSAGES]).toEqual(['No new messages', 'New messages', 'No messages yet.'])
+    expect(unreadWords(1)).toBe('1 new message')
+    expect(unreadWords(2)).toBe('2 new messages')
+    expect(unreadWords(99)).toBe('99 new messages')
+    expect(unreadWords(100)).toBe('100 or more new messages')
+    expect(newestWords({ display_name: 'Leo Brandt', is_self: false }, '9:05 AM')).toBe(
+      ' · the newest from Leo Brandt, 9:05 AM',
+    )
+    expect(newestWords({ display_name: 'Ann Mercer', is_self: true }, 'Yesterday, 9:05 AM')).toBe(
+      ' · the newest from you, Yesterday, 9:05 AM',
+    )
+    expect(newestWords({ display_name: 'a former member', is_self: false }, '9:05 AM')).toBe(
+      ' · the newest from a former member, 9:05 AM',
+    )
+  })
+
+  it('counts what is unread first, with the newest where the page reaches it', () => {
+    const items = [msg('a'), msg('b', { created_at: '2026-11-24T18:10:00Z', author: { display_name: 'Kelly', is_self: false } })]
+    const five = cardNews(page(items, { unread: 5, first_unread: 'a', newer: null }), false, LA, at)
+    expect(five.fresh).toBe(true)
+    expect(line(five)).toBe('5 new messages · the newest from Kelly, 10:10 AM')
+    expect(line(cardNews(page(items, { unread: 1, newer: null }), false, LA, at))).toBe(
+      '1 new message · the newest from Kelly, 10:10 AM',
+    )
+    expect(line(cardNews(page(items, { unread: 100, newer: null }), false, LA, at))).toBe(
+      '100 or more new messages · the newest from Kelly, 10:10 AM',
+    )
+    // The store saying nothing changes nothing: the count is the read's.
+    expect(cardNews(page(items, { unread: 5 }), true, LA, at)).toEqual(five)
+  })
+
+  it('names no newest while the page stops short of it', () => {
+    const news = cardNews(page([msg('a')], { unread: 70, newer: 'cursor' }), false, LA, at)
+    expect(news).toEqual({ fresh: true, lead: '70 new messages', newest: '' })
+  })
+
+  it('says New messages, with no number, where the store alone says so', () => {
+    const news = cardNews(page([msg('a', { author: { display_name: 'Ann Mercer', is_self: true } })], { unread: 0 }), true, LA, at)
+    expect(news.fresh).toBe(true)
+    expect(line(news)).toBe('New messages · the newest from you, 9:05 AM')
+  })
+
+  it('says No new messages where neither does', () => {
+    const news = cardNews(page([msg('a', { created_at: '2026-11-23T17:05:00Z' })], { unread: 0 }), false, LA, at)
+    expect(news.fresh).toBe(false)
+    expect(line(news)).toBe('No new messages · the newest from Leo Brandt, Yesterday, 9:05 AM')
+    // An older API, with no unread at all: the same.
+    expect(cardNews(page([msg('a', { created_at: '2026-11-23T17:05:00Z' })]), false, LA, at)).toEqual(news)
+  })
+
+  it('never names a line or a held message as the newest', () => {
+    const items = [
+      msg('a'),
+      msg('held', { created_at: '2026-11-24T18:00:00Z', author: { display_name: 'Kelly', is_self: false }, removed: { at: 'x', by: 'Ann', by_writer: false } }),
+      msg('j', { kind: 'joined', body: null, created_at: '2026-11-24T19:00:00Z', author: { display_name: 'Pat', is_self: false } }),
+    ]
+    expect(line(cardNews(page(items), false, LA, at))).toBe('No new messages · the newest from Leo Brandt, 9:05 AM')
+  })
+
+  it('says No messages yet. where the page holds no live message, the store’s word or not', () => {
+    const lines = [msg('j', { kind: 'joined', body: null })]
+    for (const storeNew of [false, true]) {
+      expect(cardNews(page([]), storeNew, LA, at)).toEqual({ fresh: false, lead: 'No messages yet.', newest: '' })
+      expect(cardNews(page(lines), storeNew, LA, at)).toEqual({ fresh: false, lead: 'No messages yet.', newest: '' })
     }
   })
 })

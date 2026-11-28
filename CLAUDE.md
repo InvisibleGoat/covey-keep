@@ -1,11 +1,23 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.134.1
-**Last Updated:** 2026-11-27
+**Version:** 1.135.0
+**Last Updated:** 2026-11-28
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.135.0** (2026-11-28): Phase CK-106 — **Polish before the family: a thinner mat, a slim Chat card, the chat across the page column on a computer** — made a phase at Steven's approval of 2026-11-28 (*"Yes, start it. We will go with everything you recommended."*), the answers built as given: nothing built for the caret, what was measured reported (Q1); the mat 4px, a picture inside it at the card's corner less the mat (Q2); the slim card (Q3 A), the number shown (Q3a) and a gathering's Chat pill kept (Q3b); the chat filling the page column from 900px with the room at the right empty (Q4) (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.6.0 — a banner on §8, and the BUILT banner's *no count of unread messages on screen* amended beneath; `decisions/2026-10-31-the-design-and-how-it-is-merged.md` 1.23.0; `reference/frontend/components.md` 1.63.0 — The slim Chat card, the thinner mat and the chat across the page column; `reference/frontend/theme-system.md` 2.2.0). Rule 1 moved the entry 1.133.0 to `CLAUDE-history.md`, which takes 1.17.0. **Frontend only; no route, field, migration, stored thing or notice version:**
+  - **changed:** `components/ChatPreview.tsx` (the slim card, its one open read and its second read on the dot's turn), `lib/chat.ts` (`cardNews`, `unreadWords`, `newestWords`, `NO_NEW_MESSAGES`, `UNREAD_MAX`; `PREVIEW_LIMIT` and `PREVIEW_ENTRIES` gone), `routes/GroupDetail.tsx` and `GatheringDetail.tsx` (the card handed the zone), `App.css` (the inner corners, the slim card's block with `.chatico` and `.chatnews`, `.fakebox` and the old heading rule gone, and the chat's column from 900px) and `styles/tokens.css` (`--mat` 4px);
+  - **tests:** new `routes/chat-card.test.tsx` (15); new tests in `lib/chat.test.ts` (7) and `styles/look.test.tsx` (2 — the mat's radius rule, and the chat's column with its phone insets); pins moved, each with its reason: the old card's entries, box and `limit=20` read in `chat-ways-in.test.tsx` (ten), `chat-dot.test.tsx` (one), `group-detail.test.tsx` (two), `gatherings.test.tsx` (one) and `chat-reactions.test.tsx` (one, the card's words no longer drawn);
+  - **untouched:** every backend file (1177 tests, not run again), every route and field, `useThreadScroll.ts`, `useChat.ts` and what moves the reading place, the chat under 900px, the notice at version 6, `render.yaml`, `netlify.toml`, both locks and every dependency, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
+
+  **2033 frontend tests in 95 files** (2009 in 94 before): **24 new**. Red first against the unchanged code: all 7 in `lib/chat.test.ts`, and 13 of the first 14 in `chat-card.test.tsx` — the fourteenth, another chat turning new, holding there by design; the fifteenth, written after mutation 11 survived, red against that plant; the two in `look.test.tsx` written beside the CSS, each one's plant its proof. **19 mutations, each compiling and caught by a named failing test**: the eight the kickoff named and eleven more; one survived its first run (a second read while the first is still out) until its test was written, and one would not compile until replaced by a compiling variant. Build and lint clean (`index-DKl8P2ho.js`, `index-B1f-7vTC.css`, 1014.61 KiB precache, 11 entries).
+
+  **Built otherwise than the kickoff, with its reason**: the card's dot carries no visually hidden *New messages* beside it, the line saying so in words, which `Open chat` is described by; and a turn of the store while the first read is still out reads nothing more, the line it brings already taking the store's word.
+
+  **THE MEASUREMENTS** in headless Chrome against a stand-in API (`D:\projects\temp\CK-106-harness`; the shots in `D:\projects\temp\CK-106-screenshots`), against HEAD's bundle built beside it: the mat on 240 pictures at 320 to 1440 in both themes, each inset 4px with corners of 14, nothing on a picture overlapping, a featured card's and a banner's link over the whole picture; the Chat card 73px tall at 1440 where the old one was 439, the strip's first card 368px higher, and at 375 397px higher; *Open chat* beneath the line at 320 alone, its touch area 44 tall; the chat at 375 and 899 every box the same as before, at 900 and 1000 the same, and at 1280 and 1440 its rules edge to edge with the messages (788 wide), the box and the button to the newest exactly where they were; the line within 0.125px of the view's top and the topmost entry unmoved through an arrival at 900, 1000 and 1440, and a resize from 1440 to 1000 and back keeping the foot and the topmost entry.
+
+  Not pushed. The push redeploys Netlify alone (Render's services build from `backend/`); no migration, so no verifier run is owed. **A real phone is still owed**: the slim card at 320 and 375, read on Steven's phone after the push. Report: `D:\projects\temp\CK-106-report.md`.
 - **1.134.1** (2026-11-27): **CK-105's fix-up after review: two pins, and the last mark sent as the tab is hidden** — at Steven's answer of 2026-11-27 (*"Yes, fix first"*, to *"Fix the three before the push?"*), relayed by the planning session. Its review found two rules CK-105 built with no test that fails without them — the thread's own size changing while its newest is in view keeps the newest in view (a keyboard opening at the foot), and a message taken out never lights the button's dot — and, read against THE DESIGN's §6, a mark still owed sent with `keepalive` on unmount alone, where on a phone the page going is the tab hidden first: an app closed from the switcher never unmounts, and the second's gap may never open. Rule 1 moved the entry 1.132.1 to `CLAUDE-history.md`, which takes 1.16.0. One code commit; in the Hub, one (`reference/frontend/components.md` 1.62.1 — the second pair's reading place). **Frontend; no route, field, word, class or stored thing:**
   - **changed:** `components/useChat.ts` (`sendMark`: while the tab is hidden, one owed goes at once with `keepalive`, outside the second's gap, as soon as none is out, and the gap restarts from it; the hidden branch of `onVisibility` calls it) and `test-support/chatWorld.ts` (the stub scroller's `resize`: the thread's own height changed, with the scroll event the browser fires);
   - **tests:** 4 new in `routes/chat-reading.test.tsx` — a keyboard opening at the foot and closing again, the same change scrolled up, an arrival at the foot moving nothing, and an organiser's dot gone once the message below is taken out — and 4 in `components/useChat.test.tsx` — hidden with one owed, with nothing owed, with one out, and the pace on the return;
@@ -43,20 +55,7 @@
   **THE RACES**, staged: a reaction committed before the removal's UPDATE, or while the UPDATE waits on its row, goes with the message; an account's deletion against a removal by someone else, either one first, ends in two 204s and no row; and a deletion between a removal's read and its UPDATE waits on nothing. **The deadlock CK-104 named is not widened**: a probe of the remover deleting their own account, fourteen interleavings on the fix and the thirteen of them `938edd5` can stage, deadlocks at the same one on both — the deletion past its anonymization, then the removal's UPDATE waiting on the person's row — before the new DELETE, which is never reached there. **Found and not fixed**: `forget_in_every_chat`'s `with_for_update(key_share=True)` takes FOR NO KEY UPDATE, not KEY SHARE, so a deletion's lock and a removal's UPDATE wait on each other on the message's row; between two people both take that row before anything else they share, so it adds no cycle, where the fix-up's brief expected the two never to meet.
 
   Not pushed; it rides the push that carries `938edd5`, which redeploys Netlify and both Render services as it already did; **the verifier owed on the deploy is head 0039, 501 assertions.** Report: `D:\projects\temp\CK-104-fix-up-report.md`.
-- **1.133.0** (2026-11-26): Phase CK-104 — **Reactions, how far each person has read, what is new and typing in the chat: the backend, and the private test notice's version 6** — the chat record's phase 3, made a phase at Steven's approval of 2026-11-25 (*"Yes start it."*, to *"Start CK-104 with the five answers as recommended and the notice's words as written?"*), the answers built as given: other people's messages alone are new (Q1), a chat opens at the first message its person hasn't read, and at the newest the first time (Q2), version 6's words (Q3; its reactions sentence corrected before anything was built, *at any time* becoming *from any message you can still read*, and approved on 2026-11-26 with *"Yes, use the wording you came up with"*), typing in memory alone (Q4), and the record's two typing rows confirmed (Q5); and, on Steven's words of 2026-11-24, what is kept is a place read to and never an opening (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.3.0 — banners on §4, §5, §8, §11, §14, §15, §16 and §18; `decisions/2026-08-31-private-alpha-scope.md` 1.8.0 — §3.1's version 6; `reference/backend/api-reference.md` 1.54.0 — the Chat router; `reference/backend/database-schema.md` 2.45.0 — migration 0039 and decision 55; `reference/architecture/consent-and-compliance.md` 2.9.0 and `reference/strategy/covey-keep-roadmap.md` 1.32.0). Rule 1 moved the entry 1.131.0 to `CLAUDE-history.md`, which takes 1.13.0. **Backend, migration 0039 and the notice:**
-  - **new:** migration `0039_reactions_and_reading_positions.py`, `services/chat_reading.py` and `services/chat_typing.py`;
-  - **changed:** `api/chat.py` (five new routes, and the read's `open`, `after`, `X-Chat-Since` and `X-Chat-Typing`), `api/groups.py`, `api/gatherings.py`, `services/keeping.py` (`unkeep`) and `api/profile.py` (a place and a typing entry end with the reading, and with the account), `main.py` (CORS `max_age` 7200), `models/enums.py`, `models/post.py` and `models/__init__.py`, `scripts/verify_schema.py`, `api/auth.py` and `lib/api.ts` (`TOS_VERSION` 6), and `routes/Tos.tsx`;
-  - **tests:** new `tests/test_chat_reactions.py` (26), `tests/test_chat_reading.py` (48), `tests/test_chat_typing.py` (31) and `tests/test_chat_0039.py` (6), one new in `tests/test_auth.py` (version 5 still recorded as 5, the stale bundle) and one in `routes/tos.test.tsx` (version 6's sentences as literals); pins moved, each with its reason: an item's keys and a poll's in `test_chat.py`; the verifier's count, 484 to 500, and its planted tallies, in eleven files; the two downgraded billing round trips (158 and 155 failed of 419, measured); the head, 0039, in `test_billing.py`, `test_chat_schema.py`, `test_outside_invitations.py` and `test_photo_count.py`; two in `test_auth.py` (6 records 6, 7 refused); and three in `tos.test.tsx` (version 6 paragraph by paragraph, the chat's paragraph sentence by sentence, `TOS_VERSION` 6);
-  - **untouched:** every chat screen and the rest of the frontend, `_gathering_for_invited`, `group_chat_window`, the container, the held-message rules, the worker and its sweep, `logging_setup.py`, `render.yaml`, `netlify.toml`, both locks and every dependency, every environment variable, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
-
-  **1171 backend tests** (1059 before): **112 new**; **1857 frontend tests in 90 files** (1856): **1 new**. Red first against the unchanged code: 109 of the 111 in the four new files, the other two holding before by design (no typing route exists; a poll's CORS headers), with one weak test found green there, made to fail and run red; and the moved pins. Build and lint clean (`index-B7GNPP0-.js`, `index-DzVkLmsQ.css`, 993.40 KiB precache, 11 entries). **103 mutations, 93 on the backend and 10 on the notice, each compiling and caught by a named failing test** — three survived the first pass, each showing a test that did not yet assert what it names (the kinds' own order, nobody else's place in an answer, a held message met reading on), and the three were made to. Step 1 reported two findings before any code changed: the reactions sentence as approved promised what a person who can no longer read a message can't do, and a typing route would have left a line in the access log saying who typed where. The kickoff was amended, the first to words Steven approved on 2026-11-26 and the second to the poll's header. One code commit; in the Hub, one.
-
-  **THE BUILD** is the *reactions, reading, what is new and typing* bullet under Deploys. **THE LOCAL RUN** in console mode against the dev DB (`D:\projects\temp\CK-104-harness`; the shots in `D:\projects\temp\CK-104-screenshots`), five reserved throwaways and every write declared in the journey's header: a member's first open was the plain newest page with nothing unread while `GET /chats/new` named that chat, and after they had read to the newest it was gone from the list (an older place answered 204 and moved nothing); five messages later `open=true` landed on the first of the five with the items before it; seventy messages a week old (one declared INSERT, with that member's membership and place moved back behind them by two declared UPDATEs) opened at the first unread, 72 of them, and reading on reached the newest with no repeat and no miss; reactions on and off from both seats, each in the other's next poll, who reacted by name, and in a memorial's chat the kinds and the names with no number anywhere; a removed message a 404 to the people who run the place and a join line `not_a_message`; typing by the header seen by the others and never by its own writer, gone after its six seconds, on a send and on a removal, a poll with the header and one without leaving one and the same access line; a member removed, one who left and came back, and an outsider turned away each without their place at once; and from a page of its own origin, 15 checks in 30 seconds with **15 preflights by `since` in the address and one by the header** (CK-103's run counted 14 and 14). The verifier on the dev DB 500 of 500, `alembic check` clean, `/tos` read at 375 in light and dark and at 1440, no word, kind, name or typing in the API's log. Run twice, the first stopping at a wrong field name of the script's own; every throwaway's account deleted both times, two groups and three gatherings kept with their posts under *a former member*.
-
-  **Found and not fixed:** a message removed between the open read's two statements can leave `first_unread` null with `unread` as it was counted, until the next read; two people typing can change places in `typing` as their signals are renewed; and a person who removes a message they reacted to on one device at the instant their account is deleted on another can meet a deadlock, which PostgreSQL ends for one of the two. The report lists every one.
-
-  Not pushed. The push redeploys Netlify and both Render services — the API, whose pre-deploy step runs 0039, and the worker, whose code did not change; **a migration, so the verifier is owed on the deploy: head 0039, 500 assertions.** The deploy window is the bullet's. Report: `D:\projects\temp\CK-104-report.md`.
-- *The 51 changelog entries that stood here — versions **1.132.1 down to 1.85.0** (2026-11-24 back to 2026-10-27), Phases CK-78 to CK-103 and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0 and 1.132.1 at 1.134.1; nothing in them was rewritten.*
+- *The 52 changelog entries that stood here — versions **1.133.0 down to 1.85.0** (2026-11-26 back to 2026-10-27), Phases CK-78 to CK-104 and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1 and 1.133.0 at 1.135.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -594,6 +593,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + the chat's screens (CK-103: the pages, the check and the merge, sending, Delete and Remove, a held message's row, the thread's place, focus, the ways in)
                    # + the notice's version 6 (CK-104: version 5's every paragraph unchanged but the chat's one new sentence, the paragraph after it sentence by sentence; TOS_VERSION 6)
                    # + the chat's second pair (CK-105: where a chat opens and what holds it, the button and its dot, the reading place, reactions, typing, the dot)
+                   # + the polish (CK-106: the mat's radius rule, the slim Chat card's line, its dot and second read, the chat's column from 900px)
 ```
 
 ### Dev database (repo root)
@@ -1860,8 +1860,9 @@ is Steven's call, not a session's: `.env` is his file.
   always lifted, pill buttons at 48px (small 40px; a submit or
   `.btn-primary` the teal pill, every other quiet, `.danger-button` red
   with its words), links in `--ck-active-ink`, fields radius 10, chips 999,
-  a photo in its mat at radius 12; each screen one centred column, as
-  before. **The screens the mockup draws in full** take its design with
+  a picture in its 4px mat at the card's corner less the mat, 14 (since
+  CK-106; a 7px mat and 12 until then), a photo's thumbnail at 12; each
+  screen one centred column, as before. **The screens the mockup draws in full** take its design with
   their own words: sign-in and its sent state (three matted, tilted prints
   — stock photographs with no people — the lockup and two columns from
   900px), the invitation landing and its checking state, `/auth/callback`'s
@@ -2870,7 +2871,8 @@ is Steven's call, not a session's: `.env` is his file.
   the two steps saying what a press does and no more). **`/groups/:id/chat`
   and `/gatherings/:id/chat`** (`routes/Chat.tsx`; one screen,
   `components/ChatView.tsx`) are in the frame's layout route with **neither
-  bar under 900px**; from 900px the menu's column stays. The header (Back,
+  bar under 900px**; from 900px the menu's column stays and the chat fills
+  the page column beside it (the CK-106 bullet). The header (Back,
   the cover, the name, *{N} people · Chat* or *{N} invited · Chat*), **the
   thread, the only scroller**, and the box fill what can be seen of the
   window — under 900px it follows `visualViewport`, so the box sits above a
@@ -2906,9 +2908,9 @@ is Steven's call, not a session's: `.env` is his file.
   what a check brought from other people. **Nothing of a chat is stored on
   the device, in an address or in a log**; a link opens only on a press and
   no preview is fetched. **The ways in**: the **Chat card** on a group's
-  page and on a gathering's in the full view (`components/ChatPreview.tsx`
-  — one read of 20, the newest three live entries, never a held one, no
-  control but a failed read's Try again; a 404 is no card), the **Chat**
+  page and on a gathering's in the full view (`components/ChatPreview.tsx`,
+  slim since CK-106 — its bullet; a failed read's Try again, and a 404 is no
+  card), the **Chat**
   pill on a gathering's page for everyone in the full view, and the *Chat*
   row of a group's panel, whose *Group page* row now reads *Cover, chat and
   photos*; the photos-only view has none of them and reads nothing. **The
@@ -3028,16 +3030,48 @@ is Steven's call, not a session's: `.env` is his file.
   of `GET /chats/new`, read beside the menu's two reads, at once on the tab's
   return and every 60 s while it is visible (Q4), never while it is hidden;
   drawn on One list's rows, Rail and panel's tiles and rows, a group panel's
-  *Chat* row and both Chat cards, and never on the lists' cards or the tabs,
-  nor as a count. **Nothing is stored on the device**; the place moves only as
+  *Chat* row and both Chat cards — where since CK-106 it agrees with the
+  card's line — and never on the lists' cards or the tabs, nor as a count. **Nothing is stored on the device**; the place moves only as
   messages are seen, and no notice version is owed (version 6, read against
   the screens sentence by sentence). **The deploy window**: the API it reads
   is CK-104's, already live, so there is none; a tab on the old bundle keeps
   CK-103's screens until the update notice's Reload. Not built: the third
   pair (*Added N photos* cards, a gathering's photos in its chat, the photo
-  button); never in this arc "seen by" or a count of unread messages on
-  screen. Detail: `reference/frontend/components.md` 1.62.0, The chat's
+  button); never in this arc "seen by", nor a count of unread messages
+  anywhere but the Chat card's line (CK-106). Detail: `reference/frontend/components.md` 1.62.0, The chat's
   second pair on the surface convention.
+- Polish before the family (CK-106; frontend only): **a thinner mat, a slim
+  Chat card, and the chat across the page column on a computer**
+  (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` §8;
+  Steven's answers of 2026-11-28, every one as recommended). **The mat** is
+  `--mat`, 4px (7px until then), and a picture inside it — a page's cover
+  card, a list's featured and grid cards, a group's photo banner — takes the
+  card's corner less the mat, `calc(var(--r-card) - var(--mat))`, 14px; a
+  photo's thumbnail keeps `--r-photo`, 12. **The Chat card**
+  (`components/ChatPreview.tsx`, `lib/chat.ts::cardNews`) is one row: the
+  bubble, with the dot on its corner while something is new; *Chat*; one
+  line; **Open chat**, its one link, described by the line — and on a group's
+  gathering the line about who can see it beneath. Its one read is the open
+  read (`?open=true`, which moves no place): the line is *{N} new messages*
+  — *1 new message*, *100 or more new messages* at the API's cap — in strong
+  words where the read counts what the caller hasn't read; *New messages*,
+  no number, where the dot's store alone says so; *No new messages*
+  otherwise; *No messages yet.* with no live message; and, while the page
+  reaches the newest, *· the newest from {name, or you}, {time}*, never a
+  line the chat wrote nor a held message. **The dot and the line agree** once
+  the read has landed; before it, or after a failure, the dot is the store's.
+  When the store turns this chat new while the page is open, the card reads
+  once more, its line standing until the answer; nothing else reads it. No
+  entries, no box, and no count anywhere else; a gathering's Chat pill is
+  kept. **The chat from 900px** fills the page column's width and height
+  (until then 820px wide and centred): its header's and foot's rules run to
+  the window's edge, the thread keeps the messages, the box and the button to
+  the newest in a centred measure, 820px as before, and the room at the right
+  stays empty; under 900px nothing changed, the thread's scroll rules and
+  what moves the reading place included. Nothing stored, no route, field or
+  request but the card's open read, and no word but the card's. Detail:
+  `reference/frontend/components.md` 1.63.0, the chat conventions;
+  `reference/frontend/theme-system.md` 2.2.0.
 - Browser session (CK-6, lifetime CK-9): `/auth/verify` 302s to
   `${APP_BASE_URL}/auth/callback#token=<jwt>` — the JWT rides the URL
   **fragment**, never the query string; the frontend stores it in
@@ -3161,7 +3195,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── tokens.css     # THE ONLY PLACE A COLOUR IS NAMED: the mockup's tokens, a light and a dark block with the same names
 │       │   ├── base.css       # the font face, the page, the grain and the glow, focus, the type, motion
 │       │   ├── touch-area.test.ts # every named control's ::after 44 by 44, positioned, no colour; the midpoint caps; two inputs' labels; the rows, the gaps
-│       │   └── look.test.tsx  # the tokens, one home for colour, honey, each stored choice's one module, the calendar's and the chat's styles, the font, focus, motion, the precache
+│       │   └── look.test.tsx  # the tokens, one home for colour, honey, each stored choice's one module, the mat, the chat's styles and column, the font, the precache
 │       ├── vite-env.d.ts  # type references for Vite and vite-plugin-pwa
 │       ├── brand.ts       # PRODUCT_NAME, TAGLINE and MAKER_LINE — the only frontend home for user-visible brand strings
 │       ├── brand.test.tsx # pins the heading, tagline and title to brand.ts
@@ -3197,7 +3231,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── CalendarView.tsx      # the calendar, one component for the tab, a group's calendar and Your gatherings' Calendar view: one read per shown month of CK-90's route alone, in the profile's zone; the month card (a button per day, one tab stop, the arrows), covers on a phone and chips from 640px, the day's list with each row's answer chip or photo count; every move replaces ?day=, never a history entry; Nothing on this day. only once the answer lands; Try again landing on the day's heading or the new Try again (CK-96)
 │       │   ├── ChatView.tsx          # a chat's screen, either kind: the header (typing), the thread (the only scroller), the box; the line, the button to the newest, reading on, panels, focus
 │       │   ├── ChatEntry.tsx         # what a thread holds: a message (its chips, React, the picker, who reacted), Delete or Remove and its step, a held message's row, a line the chat wrote
-│       │   ├── ChatPreview.tsx       # the Chat card: Open chat with the dot, the newest three live entries from one read, the box as a link, empty and failed states; a 404 is no card
+│       │   ├── ChatPreview.tsx       # the Chat card, one row: the bubble and its dot, Chat, a line from the open read, Open chat; read again on the dot's turn
 │       │   ├── NewDot.tsx            # the dot: NewWords, its visually hidden words, and NewMark, its aria-hidden mark; drawn from lib/chatsNew.ts's store
 │       │   ├── useChat.ts            # a chat read and kept current: the open read, later pages, the check's pace, sending, reactions, typing, the reading place; one session a place
 │       │   ├── useChat.test.tsx      # the hook on fake timers under StrictMode, every answer given by hand
@@ -3294,6 +3328,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── Chat.tsx                    # `/groups/:id/chat` and `/gatherings/:id/chat`: ChatView, keyed by its place
 │       │   ├── chat.test.tsx               # both pages through the real route table: what is drawn, sending, Delete and Remove by seat, held rows, the thread, the live region
 │       │   ├── chat-ways-in.test.tsx       # the Chat card on both pages, the pill, the photos-only view's none of it, the panel's row
+│       │   ├── chat-card.test.tsx          # the slim Chat card: one open read, the line's every form, the dot agreeing with it, the second read
 │       │   ├── chat-dot.test.tsx           # the dot in both layouts and on both cards, one read beside the menu's, nowhere else, the session
 │       │   ├── chat-reactions.test.tsx     # the chips by seat and kind, a memorial's, none on a line, a held row or a card; React, the picker, who reacted, each refusal
 │       │   ├── chat-reading.test.tsx       # where a chat opens, what holds it on a stub scroller, the caller's send, the button and its dot, reading on, the reading place, typing

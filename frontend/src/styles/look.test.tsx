@@ -70,6 +70,30 @@ test("the tokens: the accent, the page, the text and honey are the mockup's valu
   expect([light['--pg-grain-opacity'], dark['--pg-grain-opacity']]).toEqual(['.09', '0'])
 })
 
+// CK-106 (Steven's answer to Q2, 2026-11-28): the mat 4px, from the mockup's
+// 7px, and every picture inside a mat rounded to the card's corner less the
+// mat, so the two curves stay parallel; every other photo keeps its radius.
+test('the mat (CK-106): 4px, and the pictures inside it at the card’s corner less the mat', () => {
+  const shared = block(tokensCss, ':root')
+  expect([shared['--mat'], shared['--r-card'], shared['--r-photo']]).toEqual(['4px', '18px', '12px'])
+  const css = stripCss(appCss)
+  const ruleOf = (selector: string) => {
+    const found = css.match(new RegExp(`(?:^|[}\\n])${selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} \\{([^}]*)\\}`))
+    expect(found, selector).not.toBeNull()
+    return found![1]
+  }
+  // The three mats, and the pictures in them.
+  for (const selector of ['.psec', '.cover-card', '.cover-go']) expect(ruleOf(selector)).toContain('padding: var(--mat);')
+  const inner = 'border-radius: calc(var(--r-card) - var(--mat));'
+  for (const selector of ['.pbanner', '.pbanner h3 a::after', '.cover-photo', '.cover-frame']) {
+    expect(ruleOf(selector), selector).toContain(inner)
+  }
+  expect(css.split(inner)).toHaveLength(5)
+  // The thumbnail's ring and its button keep the photo radius.
+  expect(ruleOf('.media-thumb')).toContain('border-radius: var(--r-photo);')
+  expect(ruleOf('.auth-screen .media-thumb-button')).toContain('border-radius: var(--r-photo);')
+})
+
 test('one home for colour: no colour literal in any stylesheet but the token file, nor in any .ts or .tsx', () => {
   // Exceptions, named: the token file itself, and the test files (which
   // hold literals as assertions — plan.test.tsx's honey pin, this file's
@@ -255,6 +279,47 @@ test('the chat’s second pair (CK-105): in the chat block, naming no colour and
   expect(css).toMatch(/\.chatbar p\.typing \{[^}]*color: var\(--ck-active-ink\);[^}]*white-space: nowrap;/)
   // React hides only where the pointer hovers, and shows on focus and while open.
   expect(css).toMatch(/@media \(hover: hover\) \{\s*\.msg \.rxadd \{\s*opacity: 0;\s*\}\s*\.msg:hover \.rxadd,\s*\.msg:focus-within \.rxadd,\s*\.msg \.rxadd\[aria-expanded='true'\] \{\s*opacity: 1;/)
+})
+
+// CK-106 (Steven's answer to Q4, 2026-11-28): from 900px the chat fills the
+// page column, its messages and its box in a centred 820px measure; under
+// 900px nothing changes.
+test('the chat on a computer (CK-106): the page column’s whole width from 900px, the measure inside, and nothing changed under 900px', () => {
+  const start = appCss.indexOf('/* ---------- the chat (CK-103')
+  const end = appCss.indexOf('/* ---------- the touch area (CK-99')
+  const css = stripCss(appCss.slice(start, end))
+  // Under 900px: the column fixed to what can be seen of the window, exactly as CK-103 drew it.
+  const base = css.match(/(?:^|[}\n])\.chat \{([^}]*)\}/)![1]
+  expect(base.split(';').map((line) => line.trim()).filter(Boolean)).toEqual([
+    'position: fixed',
+    'top: var(--chat-top, 0px)',
+    'right: 0',
+    'left: 0',
+    'display: flex',
+    'flex-direction: column',
+    'height: 100vh',
+    'height: var(--chat-height, 100dvh)',
+  ])
+  // The one block that changes the column, and only from 900px.
+  const blocks = [...css.matchAll(/@media \(min-width: 900px\) \{([\s\S]*?)\n\}/g)].map((match) => match[1])
+  const column = blocks.filter((body) => body.includes('.frame-col > .chat'))
+  expect(column).toHaveLength(1)
+  // Nowhere else in the stylesheet: no other rule reshapes the chat's column.
+  const count = (text: string) => text.split('.frame-col > .chat').length - 1
+  expect(count(stripCss(appCss))).toBe(count(column[0]))
+  expect(count(column[0])).toBe(4)
+  const ruleIn = (body: string, selector: string) =>
+    body.match(new RegExp(`(?:^|[}\\n])\\s*${selector.replace(/[.*+?^${}()|[\]\\>]/g, '\\$&')} \\{([^}]*)\\}`))?.[1] ?? null
+  const chat = ruleIn(column[0], '.frame-col > .chat')!
+  expect(chat).toContain('width: 100%;')
+  expect(chat).not.toMatch(/max-width|margin-inline/)
+  expect(ruleIn(column[0], '.frame-col > .chat .thread')).toContain('padding-inline: max(16px, calc(50% - 394px));')
+  expect(ruleIn(column[0], '.frame-col > .chat .chat-foot')).toContain('padding-inline: max(12px, calc(50% - 398px));')
+  expect(ruleIn(column[0], '.frame-col > .chat .jump')).toContain('right: max(14px, calc(50% - 396px));')
+  // The phone's insets, as they were.
+  expect(css).toMatch(/(?:^|[}\n])\.thread \{[^}]*padding: 1rem 16px 1\.25rem;/)
+  expect(css).toMatch(/(?:^|[}\n])\.jump \{[^}]*right: 14px;/)
+  expect(css).toMatch(/(?:^|[}\n])\.chat-foot \{[^}]*padding: 0\.625rem 12px /)
 })
 
 test('the font: Source Serif 4 self-hosted from a file in the repo, its OFL licence beside it', () => {

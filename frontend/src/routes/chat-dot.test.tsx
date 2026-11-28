@@ -8,10 +8,12 @@ import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { chatsNewNow, isNew } from '../lib/chatsNew'
 import {
   asked,
+  chatOf,
   endWorld,
   go,
   quiet,
   renderApp,
+  said,
   stage,
   startWorld,
   world,
@@ -111,18 +113,30 @@ describe('in Rail and panel', () => {
 })
 
 describe('on the Chat cards', () => {
+  // MOVED AT CK-106, with its reason: the card is slim (THE DESIGN §3, Steven's
+  // answer to Q3): the dot is the mark alone, on the bubble's corner, and the
+  // card's line says what is new in words, so the heading is Chat alone. Each
+  // chat holds a message, the line saying No messages yet. — and no dot — where
+  // none is live.
   test('a group’s and a gathering’s, read from the store and never asked for', async () => {
+    for (const key of ['group:g-1', 'gathering:x-1', 'gathering:x-4']) chatOf(key).items = [said('a', 5)]
     await openAt('/groups/g-1')
-    const card = () => screen.getByRole('heading', { level: 2, name: /^Chat/ })
-    expect(dotOf(card())).toEqual({ mark: 'true', words: [' New messages'] })
+    const card = () => screen.getByRole('region', { name: 'Chat' })
+    const bubble = () => card().querySelector('.chatico')!
+    const line = () => flat(card().querySelector('.chatnews p')?.textContent)
+    expect(dotOf(bubble())).toEqual({ mark: 'true', words: [] })
+    expect(line()).toMatch(/^New messages · /)
+    expect(within(card()).getByRole('heading', { level: 2 }).textContent).toBe('Chat')
     await go('/gatherings/x-1')
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Dinner' })).toBeTruthy())
     await quiet()
-    expect(dotOf(card())).toEqual({ mark: 'true', words: [' New messages'] })
+    expect(dotOf(bubble())).toEqual({ mark: 'true', words: [] })
+    expect(line()).toMatch(/^New messages · /)
     await go('/gatherings/x-4')
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'Picnic' })).toBeTruthy())
     await quiet()
-    expect(dotOf(card())).toEqual({ mark: null, words: [] })
+    expect(dotOf(bubble())).toEqual({ mark: null, words: [] })
+    expect(line()).toMatch(/^No new messages · /)
     // The menu's three reads alone: the cards ask nothing of their own.
     expect(chatsNewAsked()).toHaveLength(3)
   })

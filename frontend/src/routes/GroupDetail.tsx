@@ -273,12 +273,7 @@ export function GroupDetail() {
         </Link>
       </div>
 
-      <ChatPreview
-        place={{ kind: 'group', id: group.id }}
-        name={group.name}
-        group={group.name}
-        zone={zone}
-      />
+      <ChatPreview place={{ kind: 'group', id: group.id }} zone={zone} />
 
       <section ref={stripSection} className="group-strip" aria-labelledby={stripLabel}>
         <h2 ref={stripHeading} className="strip-label" id={stripLabel} tabIndex={-1}>

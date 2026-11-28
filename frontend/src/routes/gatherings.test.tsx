@@ -768,13 +768,12 @@ test('a stored javascript: map link renders as text with NO anchor element', asy
   // but it is text, never a link: assert the ABSENCE of the anchor, not just
   // the presence of the text. MOVED AT CK-103: the crumb was the only anchor
   // on the page; the chat's three — its pill, Open chat and the box — are
-  // router links beside it.
+  // router links beside it. MOVED AT CK-106: two, the slim card having no box.
   expect(screen.getByText('javascript:alert(1)')).toBeTruthy()
   expect(screen.queryByRole('link', { name: 'Map' })).toBeNull()
   const anchors = Array.from(container.querySelectorAll('a'))
   expect(anchors.map((a) => a.getAttribute('href'))).toEqual([
     '/gatherings',
-    '/gatherings/g-1/chat',
     '/gatherings/g-1/chat',
     '/gatherings/g-1/chat',
   ])
