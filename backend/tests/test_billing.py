@@ -168,6 +168,10 @@ from tests.test_photo_count import HEAD, _migrate, at_head_afterwards  # noqa: F
 from tests.test_worker import SEVEN, WORKER_ENV
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+# A child Python's limit is for what HANGS, never for what is slow (CK-107; the
+# code root's first Gotcha): at 60 s these four each failed a full run on a
+# stalled machine with nothing hung.
+SUBPROCESS_LIMIT = 300
 SECRET = os.environ["STRIPE_WEBHOOK_SECRET"]
 KEY_100K = os.environ["STRIPE_PRICE_LOOKUP_100K"]
 KEY_300K = os.environ["STRIPE_PRICE_LOOKUP_300K"]
@@ -524,7 +528,7 @@ def test_the_quota_path_and_the_upload_path_name_no_stripe_and_the_worker_never_
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert worker.returncode == 0, worker.stderr
     assert worker.stdout.strip() == "False", worker.stdout
@@ -550,7 +554,7 @@ def test_the_quota_path_and_the_upload_path_name_no_stripe_and_the_worker_never_
         env=web_env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert web.returncode == 0, web.stderr
     assert web.stdout.strip() == "True", web.stdout
@@ -703,7 +707,7 @@ def test_in_a_fresh_interpreter_the_api_writes_to_stdout_and_the_root_stays_unto
         env=web_env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert web.returncode == 0, web.stderr
     stdout_lines = [line for line in web.stdout.splitlines() if line.strip()]
@@ -735,7 +739,7 @@ def test_in_a_fresh_interpreter_the_api_writes_to_stdout_and_the_root_stays_unto
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert worker.returncode == 0, worker.stderr
     assert worker.stdout.strip() == "False False", worker.stdout

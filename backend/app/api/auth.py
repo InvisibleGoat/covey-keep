@@ -6,6 +6,7 @@ from fastapi.responses import RedirectResponse
 from pydantic import BaseModel, field_validator
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import (
@@ -34,6 +35,7 @@ from app.models import (
 from app.security import encode_session_jwt, hash_token
 from app.services.email import is_reserved_address, send_email
 from app.services.retention import purge_stale
+from app.text import Text
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
@@ -157,7 +159,7 @@ async def mint_session(
 
 
 class RequestLinkBody(BaseModel):
-    email: str
+    email: Text
     # Roadmap §2: ToS agreed by affirmative checkbox at signup. The form cannot
     # know whether the address is new (that would be enumeration), so consent is
     # collected on every request and recorded only at account creation.
@@ -282,7 +284,7 @@ async def request_link(
 
 @router.get("/verify")
 async def verify(
-    request: Request, db: AsyncSession = Depends(get_db), token: str = ""
+    request: Request, db: AsyncSession = Depends(get_db), token: Text = ""
 ) -> RedirectResponse:
     now = datetime.now(timezone.utc)
     supplied_hash = hash_token(token)
@@ -410,7 +412,7 @@ def _email_change_redirect(status: str) -> RedirectResponse:
 
 
 @router.get("/email-change/verify")
-async def verify_email_change(db: AsyncSession = Depends(get_db), token: str = "") -> RedirectResponse:
+async def verify_email_change(db: AsyncSession = Depends(get_db), token: Text = "") -> RedirectResponse:
     """Complete an email change. UNAUTHENTICATED, deliberately: the person
     often opens the link on a different device with no session — the token IS
     the authorization, which is exactly why it is single-use, one hour,
@@ -428,24 +430,57 @@ async def verify_email_change(db: AsyncSession = Depends(get_db), token: str = "
         return _email_change_redirect("used")
     if row.expires_at <= now:
         return _email_change_redirect("expired")
+    # Plain values, captured BEFORE any write (CK-77.1): the backstop below
+    # rolls back, which expires every object this session holds.
+    request_id, new_email, person_id = row.id, row.new_email, row.person_id
+    requested_session_id = row.requested_session_id
+
+    # THE CONSUME (CK-107; CK-77.2's shape): one guarded UPDATE whose
+    # rowcount decides, so the same link opened twice at once moves the
+    # address once — the second waits on this row's lock, finds it spent and
+    # answers `used`. Every refusal below returns after a rollback, so the
+    # token is spent only with the change it proves.
+    consumed = await db.execute(
+        update(EmailChangeRequest)
+        .where(
+            EmailChangeRequest.id == request_id,
+            EmailChangeRequest.consumed_at.is_(None),
+            EmailChangeRequest.expires_at > now,
+        )
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if consumed.rowcount == 0:
+        fresh = (
+            await db.execute(
+                select(EmailChangeRequest.consumed_at).where(EmailChangeRequest.id == request_id)
+            )
+        ).first()
+        if fresh is None:
+            return _email_change_redirect("invalid")
+        return _email_change_redirect("used" if fresh.consumed_at is not None else "expired")
 
     # The race is real: two people can request the same new address inside the
     # window, and only the request endpoint's availability check has run so
     # far. Re-check inside this transaction; people.email's UNIQUE constraint
-    # backstops it. The token is deliberately NOT consumed on this failure —
-    # the proof of inbox control stands, so if the address frees up within the
-    # hour (the holder deletes their account), retrying the link is correct.
+    # backstops it — caught below since CK-107, where until then its
+    # violation escaped as a 500 whose traceback printed the address. The
+    # token is deliberately NOT consumed on this failure — the proof of inbox
+    # control stands, so if the address frees up within the hour (the holder
+    # deletes their account), retrying the link is correct.
     holder = (
-        await db.execute(select(Person).where(Person.email == row.new_email))
-    ).scalar_one_or_none()
+        await db.execute(select(Person.id).where(Person.email == new_email))
+    ).first()
     if holder is not None:
+        await db.rollback()
         return _email_change_redirect("taken")
 
-    person = await db.get(Person, row.person_id)
+    person = await db.get(Person, person_id)
     if person is None or person.anonymized_at is not None:
         # Deletion purges this table in the same transaction that anonymizes,
         # so this arm should be unreachable — belt and braces, same as the
         # auth gate's anonymized check.
+        await db.rollback()
         return _email_change_redirect("invalid")
 
     # One transaction: the address moves, the token dies, outstanding requests
@@ -453,29 +488,39 @@ async def verify_email_change(db: AsyncSession = Depends(get_db), token: str = "
     # must not leave old sessions alive. The requesting session survives (the
     # device the person asked from stays signed in); if it was revoked in the
     # meantime it stays revoked — being spared here never resurrects anything.
-    person.email = row.new_email
-    person.updated_at = now
-    row.consumed_at = now
-    await db.execute(
-        update(EmailChangeRequest)
-        .where(
-            EmailChangeRequest.person_id == person.id,
-            EmailChangeRequest.id != row.id,
-            EmailChangeRequest.consumed_at.is_(None),
-            EmailChangeRequest.expires_at > now,
+    try:
+        # THE TRY ENCLOSES EVERYTHING FROM THE FIRST CONFLICTING WRITE TO THE
+        # COMMIT (CK-77.1): the address is flushed by the next statement —
+        # autoflush — so a UNIQUE violation surfaces at the first UPDATE
+        # below, not at the commit.
+        person.email = new_email
+        person.updated_at = now
+        await db.execute(
+            update(EmailChangeRequest)
+            .where(
+                EmailChangeRequest.person_id == person_id,
+                EmailChangeRequest.id != request_id,
+                EmailChangeRequest.consumed_at.is_(None),
+                EmailChangeRequest.expires_at > now,
+            )
+            .values(expires_at=now)
         )
-        .values(expires_at=now)
-    )
-    await db.execute(
-        update(Session)
-        .where(
-            Session.person_id == person.id,
-            Session.id != row.requested_session_id,
-            Session.revoked_at.is_(None),
+        await db.execute(
+            update(Session)
+            .where(
+                Session.person_id == person_id,
+                Session.id != requested_session_id,
+                Session.revoked_at.is_(None),
+            )
+            .values(revoked_at=now)
         )
-        .values(revoked_at=now)
-    )
-    await db.commit()
+        await db.commit()
+    except IntegrityError:
+        # The address was taken meanwhile, after the check above: nothing
+        # moved, the token unspent, and nothing of the driver's words — which
+        # name the address — reaches a log.
+        await db.rollback()
+        return _email_change_redirect("taken")
     return _email_change_redirect("success")
 
 

@@ -59,6 +59,7 @@ from app.brand import PRODUCT_NAME
 from app.config import settings
 from app.models import Person, WebauthnChallenge, WebauthnCredential
 from app.services.retention import purge_stale
+from app.text import SavableJson, Text
 
 me_router = APIRouter(prefix="/me/passkeys", tags=["passkeys"])
 signin_router = APIRouter(prefix="/auth/passkey", tags=["auth"])
@@ -69,6 +70,23 @@ MAX_NICKNAME_LENGTH = 60
 # Display-only, shown in the browser's passkey prompt. Safe to track the brand:
 # a credential binds to WEBAUTHN_RP_ID (the domain), never to this string.
 RP_NAME = PRODUCT_NAME
+
+
+async def _spend_challenge(db: AsyncSession, challenge_id, now: datetime) -> bool:
+    """THE CONSUME (CK-107; CK-77.2's shape): one guarded UPDATE, its
+    rowcount the answer — never an assignment on a row read earlier, which
+    two requests at once would both see unspent."""
+    spent = await db.execute(
+        update(WebauthnChallenge)
+        .where(
+            WebauthnChallenge.id == challenge_id,
+            WebauthnChallenge.consumed_at.is_(None),
+            WebauthnChallenge.expires_at > now,
+        )
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return spent.rowcount > 0
 
 
 def _signin_failed() -> HTTPException:
@@ -177,8 +195,8 @@ class RegisterCompleteBody(BaseModel):
 
     # The authenticator's response, verbatim from @simplewebauthn/browser —
     # py_webauthn parses and verifies it; nothing in it is trusted until then.
-    credential: dict
-    nickname: Optional[str] = None
+    credential: SavableJson
+    nickname: Optional[Text] = None
 
     @field_validator("nickname")
     @classmethod
@@ -219,14 +237,19 @@ async def register_complete(
 
     # Single-use means single-ATTEMPT: the challenge is spent (and committed)
     # before verification, so a failed response cannot be retried against the
-    # same challenge.
-    challenge_row.consumed_at = now
+    # same challenge. ONE GUARDED UPDATE whose rowcount decides (CK-107): the
+    # same setup finished twice at once spends the challenge once, and the
+    # second answers as if none were in progress — where until then both
+    # passed, and the second met the credential's UNIQUE.
+    challenge_id, challenge = challenge_row.id, challenge_row.challenge
+    if not await _spend_challenge(db, challenge_id, now):
+        raise HTTPException(400, "No passkey setup in progress — start again.")
     await db.commit()
 
     try:
         verification = verify_registration_response(
             credential=body.credential,
-            expected_challenge=base64url_to_bytes(challenge_row.challenge),
+            expected_challenge=base64url_to_bytes(challenge),
             expected_rp_id=settings.webauthn_rp_id,
             expected_origin=settings.webauthn_origin,
         )
@@ -355,7 +378,7 @@ class SigninCompleteBody(BaseModel):
     # else) a 422 — the usernameless rule, enforced at the schema.
     model_config = ConfigDict(extra="forbid")
 
-    credential: dict
+    credential: SavableJson
 
 
 @signin_router.post("/complete")
@@ -406,14 +429,17 @@ async def signin_complete(
         raise _signin_failed()
 
     # Spent before verification, committed immediately: a replayed assertion
-    # dies here no matter what happens next.
-    challenge_row.consumed_at = now
+    # dies here no matter what happens next — two at once included, since
+    # CK-107: one guarded UPDATE, so only one of them spends it.
+    challenge_id, challenge = challenge_row.id, challenge_row.challenge
+    if not await _spend_challenge(db, challenge_id, now):
+        raise _signin_failed()
     await db.commit()
 
     try:
         verification = verify_authentication_response(
             credential=body.credential,
-            expected_challenge=base64url_to_bytes(challenge_row.challenge),
+            expected_challenge=base64url_to_bytes(challenge),
             expected_rp_id=settings.webauthn_rp_id,
             expected_origin=settings.webauthn_origin,
             credential_public_key=credential.public_key,

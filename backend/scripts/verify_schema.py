@@ -3557,7 +3557,9 @@ async def main() -> int:
     for note in notes:
         print(f"  {note}")
 
-    engine = create_async_engine(url, connect_args=connect_args)
+    # Hidden parameters (CK-107): an assertion's failed statement prints in the
+    # operator's terminal, and its parameters could be a deployed row's values.
+    engine = create_async_engine(url, connect_args=connect_args, hide_parameters=True)
     ck = Checks()
     try:
         async with engine.connect() as conn:

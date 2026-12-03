@@ -1,6 +1,7 @@
 from fastapi import FastAPI
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import DBAPIError
 
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
@@ -20,6 +21,7 @@ from app.api.profile import router as profile_router
 from app.api.rsvps import router as rsvps_router
 from app.brand import PRODUCT_NAME
 from app.config import settings
+from app.database_errors import answer_a_database_error
 from app.logging_setup import configure_logging
 from app.refusals import refuse_without_the_value
 
@@ -37,6 +39,9 @@ app = FastAPI(title=PRODUCT_NAME)
 # the value it refused: FastAPI's own could fail while being written, and the
 # traceback printed the value.
 app.add_exception_handler(RequestValidationError, refuse_without_the_value)
+# What escapes a route from the database (CK-107): a fixed 500 inside CORS and
+# one line naming no value — app/database_errors.py names its every field.
+app.add_exception_handler(DBAPIError, answer_a_database_error)
 
 app.include_router(auth_router)
 app.include_router(profile_router)

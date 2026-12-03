@@ -59,7 +59,7 @@ imports from api/gatherings.py, so the builder could not live there without
 a cycle — api/covers.py's shape). No logger; nothing is stored."""
 
 from datetime import datetime, timedelta, timezone
-from typing import Optional
+from typing import Annotated, Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, Query
@@ -86,6 +86,7 @@ from app.models import (
     Occurrence,
     PublicationState,
 )
+from app.text import Instant
 
 router = APIRouter(prefix="", tags=["calendar"])
 
@@ -248,8 +249,10 @@ async def _answer(
 
 @router.get("/calendar")
 async def read_calendar(
-    start: datetime = Query(alias="from"),
-    end: datetime = Query(alias="to"),
+    # Annotated, never `Instant = Query(...)`: FastAPI drops a type's own
+    # Annotated validators when the default is a Query (CK-107, found by the pin).
+    start: Annotated[Instant, Query(alias="from")],
+    end: Annotated[Instant, Query(alias="to")],
     ctx: AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
@@ -264,8 +267,10 @@ async def read_calendar(
 @router.get("/groups/{group_id}/calendar")
 async def read_group_calendar(
     group_id: UUID,
-    start: datetime = Query(alias="from"),
-    end: datetime = Query(alias="to"),
+    # Annotated, never `Instant = Query(...)`: FastAPI drops a type's own
+    # Annotated validators when the default is a Query (CK-107, found by the pin).
+    start: Annotated[Instant, Query(alias="from")],
+    end: Annotated[Instant, Query(alias="to")],
     ctx: AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> dict:

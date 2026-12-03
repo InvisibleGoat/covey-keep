@@ -105,6 +105,7 @@ from app.services.email import send_email
 from app.services.group_chat import write_join_line
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
 from app.services.retention import purge_stale
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["group-invitations"])
 
@@ -129,7 +130,7 @@ class GroupInvitationCreate(BaseModel):
     # channels pass the SCHEMA — SMS is refused by the endpoint with a usable
     # 422 (CK-25's, word for word).
     channel: InvitationChannel
-    destination: str
+    destination: Text
 
     @field_validator("destination")
     @classmethod
@@ -165,13 +166,41 @@ async def _resolve_token(
     ).scalar_one_or_none()
     if row is None or not secrets.compare_digest(supplied_hash, row.token_hash):
         return "invalid", None
+    return _token_status(row, now), row
+
+
+def _token_status(row: GroupInvitationPending, now: datetime) -> str:
+    """A found row's status, in `_resolve_token`'s precedence: revoked, then
+    used, then expired, else valid."""
     if row.revoked_at is not None:
-        return "revoked", row
+        return "revoked"
     if row.consumed_at is not None:
-        return "used", row
+        return "used"
     if row.expires_at <= now:
-        return "expired", row
-    return "valid", row
+        return "expired"
+    return "valid"
+
+
+async def _consume_pending(
+    db: AsyncSession, pending_id: UUID, now: datetime, *, unexpired: bool = True
+) -> bool:
+    """THE CONSUME — one guarded UPDATE whose rowcount decides (CK-107;
+    `api/invitations.py`'s twin, for its reason): a token is spent once, and
+    never both spent and withdrawn. `unexpired=False` is the backstop's."""
+    conditions = [
+        GroupInvitationPending.id == pending_id,
+        GroupInvitationPending.consumed_at.is_(None),
+        GroupInvitationPending.revoked_at.is_(None),
+    ]
+    if unexpired:
+        conditions.append(GroupInvitationPending.expires_at > now)
+    consumed = await db.execute(
+        update(GroupInvitationPending)
+        .where(*conditions)
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return consumed.rowcount > 0
 
 
 async def _is_member(db: AsyncSession, group_id: UUID, person_id: UUID) -> bool:
@@ -355,17 +384,44 @@ async def revoke_group_invitation(
     expiry). Idempotent: revoking an already-revoked invitation is a 204. A
     consumed invitation is not pending and gets the same 404 as a missing
     id or another group's; everyone who is not an organiser drew the
-    group 404 one door earlier."""
+    group 404 one door earlier.
+
+    THE STAMP IS ONE GUARDED UPDATE (CK-107): an acceptance that lands first
+    leaves no row to stamp, and the revoke answers the 404 a consumed
+    invitation draws; a second revoke at once answers 204, keeping the
+    first's instant."""
     group = await _group_for_organiser(db, ctx, group_id)
     now = datetime.now(timezone.utc)
     row = await db.get(GroupInvitationPending, invitation_id)
     if row is None or row.group_id != group.id or row.consumed_at is not None:
         raise _not_found()
-    if row.revoked_at is None:
-        row.revoked_at = now
-        if row.expires_at > now:
-            row.expires_at = now
-        await db.commit()
+    if row.revoked_at is not None:
+        return
+    stamped = await db.execute(
+        update(GroupInvitationPending)
+        .where(
+            GroupInvitationPending.id == invitation_id,
+            GroupInvitationPending.consumed_at.is_(None),
+            GroupInvitationPending.revoked_at.is_(None),
+        )
+        .values(
+            revoked_at=now,
+            expires_at=func.least(GroupInvitationPending.expires_at, now),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if stamped.rowcount == 0:
+        fresh = (
+            await db.execute(
+                select(GroupInvitationPending.consumed_at).where(
+                    GroupInvitationPending.id == invitation_id
+                )
+            )
+        ).scalar_one_or_none()
+        if fresh is not None:
+            raise _not_found()
+        return
+    await db.commit()
 
 
 @router.post("/group-invitations/preview")
@@ -437,7 +493,21 @@ async def accept_group_invitation(
             return {"status": "invalid", "group_id": None}
         return {"status": "other_address", "group_id": None, "group_name": name}
 
-    row.consumed_at = now
+    if not await _consume_pending(db, pending_id, now):
+        # Spent meanwhile — revoked, expired, or accepted (a double tap is
+        # `already_accepted` once its membership is there): the row read
+        # again under its own status (CK-107).
+        fresh = (
+            await db.execute(
+                select(GroupInvitationPending)
+                .where(GroupInvitationPending.id == pending_id)
+                .execution_options(populate_existing=True)
+            )
+        ).scalar_one()
+        status = _token_status(fresh, now)
+        if status == "used" and await _is_member(db, group_id, person_id):
+            return {"status": "already_accepted", "group_id": str(group_id)}
+        return {"status": status, "group_id": None}
     member = await _is_member(db, group_id, person_id)
     try:
         # THE TRY ENCLOSES EVERYTHING FROM THE FIRST CONFLICTING WRITE TO THE
@@ -480,9 +550,7 @@ async def accept_group_invitation(
         # the idempotent outcome — by the captured id, reading nothing
         # loaded before the rollback.
         await db.rollback()
-        fresh = await db.get(GroupInvitationPending, pending_id)
-        if fresh is not None and fresh.consumed_at is None and fresh.revoked_at is None:
-            fresh.consumed_at = datetime.now(timezone.utc)
+        if await _consume_pending(db, pending_id, datetime.now(timezone.utc), unexpired=False):
             await db.commit()
         return {"status": "already_accepted", "group_id": str(group_id)}
     return {

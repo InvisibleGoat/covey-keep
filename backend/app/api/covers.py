@@ -172,6 +172,7 @@ from app.services.storage import (
     presign_read,
     presign_upload,
 )
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["covers"])
 
@@ -202,7 +203,7 @@ class CoverUploadIn(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    content_type: str
+    content_type: Text
     size_bytes: int
 
     @field_validator("content_type")

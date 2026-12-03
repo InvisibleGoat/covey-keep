@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.17.0
-**Last Updated:** 2026-11-28
+**Version:** 1.18.0
+**Last Updated:** 2026-12-02
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.18.0** (2026-12-02): One section appended at the code-root `CLAUDE.md` 1.136.0 (Phase CK-107), under its rule 1 — the changelog keeps its newest four entries: the entry 1.133.1 (2026-11-26, CK-104's fix-up), as it stood in v1.135.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.18.0 added and the section heading are new. 1,006,176 → 1,011,012 bytes.
 - **1.17.0** (2026-11-28): One section appended at the code-root `CLAUDE.md` 1.135.0 (Phase CK-106), under its rule 1 — the changelog keeps its newest four entries: the entry 1.133.0 (2026-11-26, Phase CK-104), as it stood in v1.134.1. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.17.0 added and the section heading are new. 998,249 → 1,006,176 bytes.
 - **1.16.0** (2026-11-27): One section appended at the code-root `CLAUDE.md` 1.134.1 (CK-105's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.132.1 (2026-11-24, CK-103's fix-up), as it stood in v1.134.0. Verbatim; above it only this entry, the version line, the paragraph saying what 1.16.0 added and the section heading are new. 994,147 → 998,249 bytes.
 - **1.15.0** (2026-11-27): One section appended at the code-root `CLAUDE.md` 1.134.0 (Phase CK-105), under its rule 1 — the changelog keeps its newest four entries: the entry 1.132.0 (2026-11-24, Phase CK-103), as it stood in v1.133.1. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.15.0 added and the section heading are new. 986,984 → 994,147 bytes.
@@ -60,6 +61,8 @@
 **What 1.16.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.134.1 (2026-11-27, CK-105's fix-up) under its rule 1: the changelog entry 1.132.1 (CK-103's fix-up), as it stood in v1.134.0. Verbatim, proved against `CLAUDE.md` at `a188920` by CK-53's six conditions.
 
 **What 1.17.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.135.0 (2026-11-28, Phase CK-106) under its rule 1: the changelog entry 1.133.0 (Phase CK-104), as it stood in v1.134.1. Verbatim, proved against `CLAUDE.md` at `b7ad010` by CK-53's six conditions.
+
+**What 1.18.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.136.0 (2026-12-02, Phase CK-107) under its rule 1: the changelog entry 1.133.1 (CK-104's fix-up), as it stood in v1.135.0. Verbatim, proved against `CLAUDE.md` at `ee44663` by CK-53's six conditions.
 
 ---
 ## The `**Source:**` line, as it stood in `CLAUDE.md` v1.87.0
@@ -1088,3 +1091,17 @@ The three Deploys bullets that carried no amendment mark, so the 1.89.0 rewrite 
   **Found and not fixed:** a message removed between the open read's two statements can leave `first_unread` null with `unread` as it was counted, until the next read; two people typing can change places in `typing` as their signals are renewed; and a person who removes a message they reacted to on one device at the instant their account is deleted on another can meet a deadlock, which PostgreSQL ends for one of the two. The report lists every one.
 
   Not pushed. The push redeploys Netlify and both Render services — the API, whose pre-deploy step runs 0039, and the worker, whose code did not change; **a migration, so the verifier is owed on the deploy: head 0039, 500 assertions.** The deploy window is the bullet's. Report: `D:\projects\temp\CK-104-report.md`.
+
+---
+## Changelog entry 1.133.1, as it stood in `CLAUDE.md` v1.135.0
+
+- **1.133.1** (2026-11-26): **CK-104's fix-up after review: deleting or removing a message takes its reactions** — at Steven's answer of 2026-11-26 (*"Yes, fix first"*, to *"Fix the reactions on a removed message before the push?"*), relayed by the planning session. Version 6 of the notice says a person can take their reactions away *from any message you can still read*; the people who run a place read a held message for 30 days, and `PUT /messages/{id}/reactions` answers a removed message the 404 for everyone, so a reaction of theirs stayed on it with no way off. Now none is left on one; no word of the notice changes, and it stays version 6. Rule 1 moved the entry 1.131.1 to `CLAUDE-history.md`, which takes 1.14.0. One code commit; in the Hub, one (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.4.0 — §6's reading changed by Steven, banners on §5, §14, §16 and §18, and CK-103's *not pushed* corrected; `reference/backend/api-reference.md` 1.54.1 — the two routes; `reference/backend/database-schema.md` 2.45.1 — the verifier and decision 55; `decisions/2026-08-31-private-alpha-scope.md` 1.8.1 — version 6's preamble; `reference/architecture/consent-and-compliance.md` 2.9.1). **Backend; no route, field, word or migration:**
+  - **changed:** `api/chat.py` (`remove_message` deletes every reaction on the message, after its guarded UPDATE has taken, in its transaction) and `scripts/verify_schema.py` (one data line, *no reaction is on a message that isn't live*);
+  - **tests:** 6 new in `tests/test_chat_reactions.py` — a writer's delete and a moderator's removal in both kinds of chat taking every kind and every person's on that message and no other's; a reaction committed before the removal's UPDATE, and one committed while it waits, staged; an account's deletion against a removal staged in both orders, and between the removal's read and its UPDATE — and a plant in `tests/test_chat_0039.py`; pins moved, each with its reason: a removed message's reactions in `test_chat_reactions.py` (gone with it, where they stayed until the sweep), and the verifier's count, 500 to 501, and its planted tallies, in eleven files;
+  - **untouched:** every route, field, refusal and word, the notice at version 6, migration 0039 (the head stays 0039), the frontend (1857 tests, not run again), `_reactable`, the held-message rules, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
+
+  **1177 backend tests** (1171 before): **6 new**. Red first against `938edd5`: 32 of the 65 tests the fix-up touches — the 6 new and the moved pin on a reaction left on a removed message, and 25 count pins reading 500 where 501 stands. **10 mutations, each compiling and caught by a named failing test.** The verifier on the dev DB 501 of 501, `alembic check` clean.
+
+  **THE RACES**, staged: a reaction committed before the removal's UPDATE, or while the UPDATE waits on its row, goes with the message; an account's deletion against a removal by someone else, either one first, ends in two 204s and no row; and a deletion between a removal's read and its UPDATE waits on nothing. **The deadlock CK-104 named is not widened**: a probe of the remover deleting their own account, fourteen interleavings on the fix and the thirteen of them `938edd5` can stage, deadlocks at the same one on both — the deletion past its anonymization, then the removal's UPDATE waiting on the person's row — before the new DELETE, which is never reached there. **Found and not fixed**: `forget_in_every_chat`'s `with_for_update(key_share=True)` takes FOR NO KEY UPDATE, not KEY SHARE, so a deletion's lock and a removal's UPDATE wait on each other on the message's row; between two people both take that row before anything else they share, so it adds no cycle, where the fix-up's brief expected the two never to meet.
+
+  Not pushed; it rides the push that carries `938edd5`, which redeploys Netlify and both Render services as it already did; **the verifier owed on the deploy is head 0039, 501 assertions.** Report: `D:\projects\temp\CK-104-fix-up-report.md`.

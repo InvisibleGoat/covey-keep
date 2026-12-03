@@ -540,6 +540,7 @@ from app.services.storage import (
     serve_client,
     upload_client,
 )
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["media"])
 
@@ -828,13 +829,13 @@ def _clean_tag(value: str) -> str:
 
 # Item-level, so a bad tag's 422 lands on the entry that provoked it
 # (["body", "tags", N]) — the companions shape.
-TagText = Annotated[str, AfterValidator(_clean_tag)]
+TagText = Annotated[Text, AfterValidator(_clean_tag)]
 
 
 class MediaIntentIn(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    content_type: str
+    content_type: Text
     # Declared, then SIGNED into the presigned PUT — never trusted on its
     # own (record §6.6). Required: an intent without a size cannot be
     # signed and reserves nothing.
@@ -846,7 +847,7 @@ class MediaIntentIn(BaseModel):
     # as given (trimmed) and never touched again. Not a path, not a key,
     # not a header; see the module docstring. Optional: a client that has
     # no name to give sends none, and the row reads NULL.
-    filename: Optional[str] = None
+    filename: Optional[Text] = None
 
     @field_validator("content_type")
     @classmethod
@@ -1456,7 +1457,7 @@ def _list_item(row: Media, display_name: Optional[str], tags: list[str], ctx: Au
 @router.get("/gatherings/{gathering_id}/media")
 async def list_media(
     gathering_id: UUID,
-    q: Optional[str] = Query(default=None, max_length=MAX_SEARCH_LENGTH),
+    q: Optional[Text] = Query(default=None, max_length=MAX_SEARCH_LENGTH),
     awaiting_review: bool = Query(default=False),
     removed: bool = Query(default=False),
     ctx: AuthContext = Depends(get_auth_context),
@@ -1702,7 +1703,7 @@ class MediaPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    caption: Optional[str] = None
+    caption: Optional[Text] = None
     tags: Optional[list[TagText]] = None
 
     @field_validator("caption")

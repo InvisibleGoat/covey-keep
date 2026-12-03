@@ -94,6 +94,10 @@ async def run_async_migrations() -> None:
         config.get_section(config.config_ini_section, {}),
         prefix="sqlalchemy.",
         poolclass=pool.NullPool,
+        # A migration's error lands in Render's pre-deploy log: never with the
+        # statement's parameters, which hold whatever a backfill was moving
+        # (CK-107; the API's and the worker's engines since CK-102's fix-up).
+        hide_parameters=True,
     )
 
     async with connectable.connect() as connection:

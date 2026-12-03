@@ -31,6 +31,7 @@ from app.services.email import send_email
 from app.services.groups import lapse_group_roles
 from app.services.keeping import lapse_kept_statuses
 from app.services.retention import purge_stale
+from app.text import Text
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -74,8 +75,8 @@ class ProfilePatch(BaseModel):
     # instead of a silent no-op.
     model_config = ConfigDict(extra="forbid")
 
-    display_name: Optional[str] = None
-    timezone: Optional[str] = None
+    display_name: Optional[Text] = None
+    timezone: Optional[Text] = None
 
     @field_validator("display_name")
     @classmethod
@@ -142,7 +143,7 @@ async def patch_profile(
 class EmailChangeBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    new_email: str
+    new_email: Text
 
     @field_validator("new_email")
     @classmethod
@@ -287,7 +288,7 @@ async def cancel_email_change(
 class DeleteAccountBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    confirm: str
+    confirm: Text
 
     @field_validator("confirm")
     @classmethod

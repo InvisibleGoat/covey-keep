@@ -119,6 +119,7 @@ from app.models import (
 from app.security import hash_token
 from app.services.email import send_email
 from app.services.retention import purge_stale
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["invitations"])
 
@@ -189,7 +190,7 @@ class InvitationCreate(BaseModel):
     # decided now so SMS ships without a migration, but its delivery is
     # blocked upstream (A2P → name gate).
     channel: InvitationChannel
-    destination: str
+    destination: Text
 
     @field_validator("destination")
     @classmethod
@@ -204,7 +205,7 @@ class InvitationCreate(BaseModel):
 class TokenBody(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    token: str
+    token: Text
 
 
 class AcceptBody(TokenBody):
@@ -269,6 +270,52 @@ def _token_status(row: GatheringInvitationPending, now: datetime) -> str:
     if row.expires_at <= now:
         return "expired"
     return "valid"
+
+
+async def _consume_pending(
+    db: AsyncSession, pending_id: UUID, now: datetime, *, unexpired: bool = True
+) -> bool:
+    """THE CONSUME — one guarded UPDATE whose rowcount decides (CK-77.2's
+    shape; every acceptance since CK-107). A second acceptance of the same
+    link waits on this row's lock and then finds it spent, and an acceptance
+    a revoke beat finds no row to stamp — so a token is spent once, and
+    never both spent and withdrawn (the table's CHECK). Never an assignment
+    on a row read earlier: two requests at once would both see it unspent.
+    `unexpired=False` is the backstop's fresh consume, which spends a link
+    whose acceptance already landed, as it always has."""
+    conditions = [
+        GatheringInvitationPending.id == pending_id,
+        GatheringInvitationPending.consumed_at.is_(None),
+        GatheringInvitationPending.revoked_at.is_(None),
+    ]
+    if unexpired:
+        conditions.append(GatheringInvitationPending.expires_at > now)
+    consumed = await db.execute(
+        update(GatheringInvitationPending)
+        .where(*conditions)
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    return consumed.rowcount > 0
+
+
+async def _spent_answer(
+    db: AsyncSession, pending_id: UUID, gathering_id: UUID, person_id: UUID, now: datetime
+) -> dict:
+    """What a consume that found nothing says: the row read again under its
+    own status — `revoked`, `expired`, or `used`, which is `already_accepted`
+    where the caller holds an invitation row (a double tap)."""
+    fresh = (
+        await db.execute(
+            select(GatheringInvitationPending)
+            .where(GatheringInvitationPending.id == pending_id)
+            .execution_options(populate_existing=True)
+        )
+    ).scalar_one()
+    status = _token_status(fresh, now)
+    if status == "used" and await _holds_invitation_row(db, gathering_id, person_id):
+        return {"status": "already_accepted", "gathering_id": str(gathering_id)}
+    return {"status": status, "gathering_id": None}
 
 
 @router.post("/gatherings/{gathering_id}/invitations", status_code=201)
@@ -497,7 +544,13 @@ async def revoke_invitation(
     is stamped, never deleted (it keeps feeding the rate tally; the reaper
     removes it an hour after the forced expiry). Idempotent: revoking an
     already-revoked invitation is a 204. A consumed invitation is not pending
-    and gets the same 404 as a missing or foreign id."""
+    and gets the same 404 as a missing or foreign id.
+
+    THE STAMP IS ONE GUARDED UPDATE (CK-107): an acceptance that lands first
+    leaves no row to stamp, and the revoke answers the 404 a consumed
+    invitation draws — never a row both spent and withdrawn, which the
+    table's CHECK refused as a 500; a second revoke at once finds the first's
+    stamp and answers 204, keeping the first's instant."""
     now = datetime.now(timezone.utc)
     row = await db.get(GatheringInvitationPending, invitation_id)
     if row is None or row.consumed_at is not None:
@@ -506,11 +559,33 @@ async def revoke_invitation(
     # The organisers' act (CK-68 — revoking is delegable, co-hosts §4).
     if gathering is None or not await may_administer(db, gathering, ctx):
         raise _not_found()
-    if row.revoked_at is None:
-        row.revoked_at = now
-        if row.expires_at > now:
-            row.expires_at = now
-        await db.commit()
+    if row.revoked_at is not None:
+        return
+    stamped = await db.execute(
+        update(GatheringInvitationPending)
+        .where(
+            GatheringInvitationPending.id == invitation_id,
+            GatheringInvitationPending.consumed_at.is_(None),
+            GatheringInvitationPending.revoked_at.is_(None),
+        )
+        .values(
+            revoked_at=now,
+            expires_at=func.least(GatheringInvitationPending.expires_at, now),
+        )
+        .execution_options(synchronize_session=False)
+    )
+    if stamped.rowcount == 0:
+        fresh = (
+            await db.execute(
+                select(GatheringInvitationPending.consumed_at).where(
+                    GatheringInvitationPending.id == invitation_id
+                )
+            )
+        ).scalar_one_or_none()
+        if fresh is not None:
+            raise _not_found()
+        return
+    await db.commit()
 
 
 @router.post("/invitations/preview")
@@ -614,7 +689,8 @@ async def accept_invitation(
             now=now,
         )
 
-    row.consumed_at = now
+    if not await _consume_pending(db, pending_id, now):
+        return await _spent_answer(db, pending_id, gathering_id, person_id, now)
     existing = await db.scalar(
         select(GatheringInvitation.id).where(
             GatheringInvitation.gathering_id == gathering_id,
@@ -635,12 +711,10 @@ async def accept_invitation(
         # Two accepts for the same (gathering, person) racing: the partial
         # unique index held, so the invitation row exists — consume the token
         # in a fresh transaction and report the idempotent outcome. The
-        # pending row is reloaded by its captured id (`db.get` issues its own
-        # SELECT); nothing loaded before the rollback is read.
+        # pending row is consumed by its captured id, through the guarded
+        # UPDATE (CK-107); nothing loaded before the rollback is read.
         await db.rollback()
-        fresh = await db.get(GatheringInvitationPending, pending_id)
-        if fresh is not None and fresh.consumed_at is None and fresh.revoked_at is None:
-            fresh.consumed_at = datetime.now(timezone.utc)
+        if await _consume_pending(db, pending_id, datetime.now(timezone.utc), unexpired=False):
             await db.commit()
         return {"status": "already_accepted", "gathering_id": str(gathering_id)}
     return {
@@ -692,29 +766,8 @@ async def _accept_into_group_gathering(
     concurrent join wrote first is a member's row, and stands."""
     if await _lock_setting(db, gathering_id) is None:
         return {"status": "revoked", "gathering_id": None}
-    consumed = await db.execute(
-        update(GatheringInvitationPending)
-        .where(
-            GatheringInvitationPending.id == pending_id,
-            GatheringInvitationPending.consumed_at.is_(None),
-            GatheringInvitationPending.revoked_at.is_(None),
-            GatheringInvitationPending.expires_at > now,
-        )
-        .values(consumed_at=now)
-        .execution_options(synchronize_session=False)
-    )
-    if consumed.rowcount == 0:
-        fresh = (
-            await db.execute(
-                select(GatheringInvitationPending)
-                .where(GatheringInvitationPending.id == pending_id)
-                .execution_options(populate_existing=True)
-            )
-        ).scalar_one()
-        status = _token_status(fresh, now)
-        if status == "used" and await _holds_invitation_row(db, gathering_id, person_id):
-            return {"status": "already_accepted", "gathering_id": str(gathering_id)}
-        return {"status": status, "gathering_id": None}
+    if not await _consume_pending(db, pending_id, now):
+        return await _spent_answer(db, pending_id, gathering_id, person_id, now)
     if await _holds_invitation_row(db, gathering_id, person_id):
         await db.commit()
         return {"status": "already_accepted", "gathering_id": str(gathering_id)}

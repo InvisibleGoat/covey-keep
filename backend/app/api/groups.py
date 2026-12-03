@@ -135,6 +135,7 @@ from app.models import (
     Membership,
     Person,
 )
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["groups"])
 
@@ -214,7 +215,7 @@ def _clean_name(value: str) -> str:
 class GroupCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    name: str
+    name: Text
     # Schema-valid for four values, endpoint-accepted for one (the CK-25 SMS
     # shape): absent defaults to HOUSEHOLD, and anything else is refused by
     # the validator below with a field-level 422 — so the refusal lands on
@@ -244,7 +245,7 @@ class GroupPatch(BaseModel):
     # move the row across the rung-2 gate the create validator enforces.
     model_config = ConfigDict(extra="forbid")
 
-    name: Optional[str] = None
+    name: Optional[Text] = None
 
     @field_validator("name")
     @classmethod

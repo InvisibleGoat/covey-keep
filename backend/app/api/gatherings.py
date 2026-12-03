@@ -198,6 +198,7 @@ from app.models import (
 from app.services import publication
 from app.services.chat_reading import end_chat_access
 from app.services.group_chat import setting_line
+from app.text import AwareInstant, Text
 from app.services.groups import invite_group_members, place_group_members
 # `keep` alone: no keeper read here since CK-77 — keeping lets no one in, and
 # neither `keeps_gathering` nor `resolved_keeper_of` may be imported by a
@@ -371,10 +372,10 @@ class OccurrenceIn(BaseModel):
 
     # AwareDatetime: a timestamp without a zone is a field-level 422, never an
     # asyncpg encoding error surfacing as a 500 (the columns are timestamptz).
-    starts_at: AwareDatetime
-    ends_at: Optional[AwareDatetime] = None
-    location: Optional[str] = None
-    map_url: Optional[str] = None
+    starts_at: AwareInstant
+    ends_at: Optional[AwareInstant] = None
+    location: Optional[Text] = None
+    map_url: Optional[Text] = None
 
     @field_validator("location")
     @classmethod
@@ -395,11 +396,11 @@ class GatheringCreate(BaseModel):
     # and still report against their OWN field (a field-level 422, not a
     # body-level one).
     gathering_type: GatheringType
-    title: str
+    title: Text
     # validate_default=True: the validator must run when the field is ABSENT
     # too — a memorial with no name at all is the case the CHECK constraint
     # would otherwise catch as an IntegrityError-turned-500.
-    memorial_decedent_name: Optional[str] = Field(default=None, validate_default=True)
+    memorial_decedent_name: Optional[Text] = Field(default=None, validate_default=True)
     occurrences: list[OccurrenceIn] = Field(min_length=1)
     # The belongs-to link (CK-76): the group this gathering is created IN,
     # or absent for a standalone gathering — creation then is exactly what
@@ -489,8 +490,8 @@ class GatheringPatch(BaseModel):
     # created a gathering whose photographs could never be published.
     model_config = ConfigDict(extra="forbid")
 
-    title: Optional[str] = None
-    memorial_decedent_name: Optional[str] = None
+    title: Optional[Text] = None
+    memorial_decedent_name: Optional[Text] = None
     rsvp_list_visibility: Optional[RSVPListVisibility] = None
     # Tri-state, and every value is a real request: True gates, False opens
     # ("open regardless of what my group later says" — accepted, and
@@ -561,10 +562,10 @@ class OccurrencePatch(BaseModel):
     # (every one already nullable). starts_at is NOT NULL, so its explicit
     # null is refused below. The endpoint reads model_fields_set to tell the
     # two Nones apart.
-    starts_at: Optional[AwareDatetime] = None
-    ends_at: Optional[AwareDatetime] = None
-    location: Optional[str] = None
-    map_url: Optional[str] = None
+    starts_at: Optional[AwareInstant] = None
+    ends_at: Optional[AwareInstant] = None
+    location: Optional[Text] = None
+    map_url: Optional[Text] = None
 
     @field_validator("starts_at")
     @classmethod

@@ -109,6 +109,7 @@ from app.models import (
     RSVPListVisibility,
     RSVPResponse,
 )
+from app.text import Text
 
 router = APIRouter(prefix="", tags=["rsvps"])
 
@@ -133,7 +134,7 @@ def _clean_companion_name(value: str) -> str:
     return value
 
 
-CompanionName = Annotated[str, AfterValidator(_clean_companion_name)]
+CompanionName = Annotated[Text, AfterValidator(_clean_companion_name)]
 
 
 class RSVPIn(BaseModel):

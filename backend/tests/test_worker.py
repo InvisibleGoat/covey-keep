@@ -133,6 +133,10 @@ from tests.conftest import TEST_DATABASE_URL
 from tests.test_keeping import _mk_account, _mk_gathering
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
+# A child Python's limit is for what HANGS, never for what is slow (CK-107; the
+# code root's first Gotcha): at 60 s these two each failed a full run on a
+# stalled machine with nothing hung.
+SUBPROCESS_LIMIT = 300
 MB = 1_000_000
 
 # A real photograph carrying EXIF GPS and an orientation tag (see
@@ -494,7 +498,7 @@ def test_worker_boots_with_only_its_six_variables():
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert probe.returncode == 0, probe.stderr
     assert probe.stdout.split() == ["False", "False"], probe.stdout
@@ -537,7 +541,7 @@ def test_the_web_settings_are_still_required_at_the_web_services_boot():
         env=env,
         capture_output=True,
         text=True,
-        timeout=60,
+        timeout=SUBPROCESS_LIMIT,
     )
     assert probe.returncode == 0, probe.stderr
     assert probe.stdout.strip() == "ValidationError"
