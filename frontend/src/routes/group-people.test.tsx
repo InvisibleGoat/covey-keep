@@ -31,6 +31,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState, type Person } from '../auth/context'
 import { networkErrors } from '../lib/formErrors'
+import { possessive } from '../lib/possessive'
 import type { ShareDevice } from '../lib/groupJoining'
 import {
   CO_ADMIN_HINT,
@@ -855,7 +856,7 @@ const REFUSALS: {
 ]
 
 for (const refusal of REFUSALS) {
-  test(`${refusal.title}: the line lands on ${refusal.row}’s row, from the code, and nothing is re-read`, async () => {
+  test(`${refusal.title}: the line lands on ${possessive(refusal.row)} row, from the code, and nothing is re-read`, async () => {
     const mock = stubServer(makeServer(refusal.seat), refusal.over)
     renderPage()
     await loaded()

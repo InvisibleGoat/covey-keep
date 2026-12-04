@@ -113,9 +113,12 @@ from tests.test_worker import worker, worker_settings  # noqa: F401 — fixtures
 
 BACKEND_DIR = pathlib.Path(__file__).resolve().parent.parent
 FIXTURES = BACKEND_DIR / "tests" / "fixtures" / "media"
+# A child process's limit is for what hangs, never for what is slow: one
+# named constant, the suite's 300 s (CK-108; the code root's first Gotcha).
+SUBPROCESS_LIMIT = 300
 # The verifier's total at 0037 (test_covers.py says how it got here): 438 at
-# 0036, 458 since CK-92's twenty, 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live.
-VERIFIER_TOTAL = 501
+# 0036, 458 since CK-92's twenty, 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
+VERIFIER_TOTAL = 502
 UPLOAD_KEYS = {"cover_image", "upload"}
 IMAGE_BODY_KEYS = {"id", "status", "failure_reason"}
 
@@ -369,7 +372,7 @@ def test_the_import_boundary_holds_for_the_cover_ladder():
         "print('app.services.covers' in sys.modules, loaded)"
     )
     result = subprocess.run(
-        [sys.executable, "-c", probe], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", probe], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=SUBPROCESS_LIMIT
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "True []", result.stdout

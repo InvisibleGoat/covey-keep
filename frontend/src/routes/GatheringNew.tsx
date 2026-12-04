@@ -25,7 +25,7 @@ import {
   noErrors,
   type FormErrors,
 } from '../lib/formErrors'
-import { GATHERING_TYPES, type Gathering } from '../lib/gatherings'
+import { OFFERED_GATHERING_TYPES, type Gathering } from '../lib/gatherings'
 import { initials, type Group, type GroupMember } from '../lib/groups'
 import {
   createRefusalMessage,
@@ -234,7 +234,7 @@ export function GatheringNew({
           onChange={(event) => setGatheringType(event.target.value)}
         >
           {gatheringType === '' && <option value="">Choose a type…</option>}
-          {GATHERING_TYPES.map((type) => (
+          {OFFERED_GATHERING_TYPES.map((type) => (
             <option key={type.value} value={type.value}>
               {type.label}
             </option>

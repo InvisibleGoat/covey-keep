@@ -25,8 +25,8 @@ import graph is what it was before CK-58. (Since CK-83a it also calls
 and sqlalchemy alone.) NOTHING HERE MAY IMPORT
 `ingest`, `processing`, `storage` or botocore: the moment it does, the
 coupling is back, one import away and invisible until someone measures.
-`ingest.py` imports THIS module (the ladder reads whole from the module
-that runs it), never the reverse.
+Neither imports the other since CK-108, which dropped `ingest.py`'s
+re-export of the mark: the worker imports each for what it runs.
 
 THE SWEEP (`sweep_expired_bin`) is the bin's automatic half: the removed
 photographs whose retrieval window — `REMOVED_BIN`, the number
@@ -59,8 +59,10 @@ window closed — THE FIRST PATH IN THE PRODUCT THAT DESTROYS A PHOTOGRAPH
 WITHOUT A PERSON ASKING, which is why it ships dark behind a switch the
 operator turns on deliberately, and why it only marks: every destruction
 still passes through the one audited routine. The row survives with its
-provenance and its words (bin record §7.2), invisible from the moment
-the caller commits. Nothing is logged here; the worker logs a count.
+provenance and none of its words: since CK-108 the mark clears its file
+name and caption and deletes its tags (database-schema decision 56; the
+bin record §7.2 as amended), and it is invisible from the moment the
+caller commits. Nothing is logged here; the worker logs a count.
 """
 
 from __future__ import annotations
@@ -70,7 +72,7 @@ from datetime import datetime
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import Gathering, Media, MediaDerivative, MediaStatus, Post, PublicationState
+from app.models import Gathering, Media, MediaDerivative, MediaStatus, MediaTag, Post, PublicationState
 from app.services.covers import clear_covers_of
 from app.services.retention import REMOVED_BIN
 
@@ -88,17 +90,29 @@ async def mark_for_destruction(db: AsyncSession, row: Media) -> bool:
     uncounted, False when it was not `ready` at that instant — and then
     NOTHING was written.
 
-    Three steps, in this order, and the second and third only if the first
-    took:
+    Four steps, in this order, and the last three only if the first took:
 
       1. The guarded mark — `UPDATE media … WHERE id = :id AND status =
-         'ready'` — to `destroying`, with the four job columns RESET.
-      2. The one `UPDATE gatherings` that drops `photo_count` and
+         'ready'` — to `destroying`, with the four job columns RESET and,
+         since CK-108, `filename` and `caption` cleared.
+      2. Since CK-108, the photograph's `media_tags` rows deleted.
+      3. The one `UPDATE gatherings` that drops `photo_count` and
          `total_bytes` together.
-      3. Since CK-83a, `services/covers.py::clear_covers_of` — every
+      4. Since CK-83a, `services/covers.py::clear_covers_of` — every
          gathering's or group's cover that is this photograph goes back
          to no cover (a photograph that stops being published never lives
          on as a cover).
+
+    A DELETED PHOTOGRAPH'S WORDS GO WITH IT, AT THE MARK (CK-108;
+    Steven's decision of 2026-12-03; database-schema decision 56). Until
+    then a destroyed row kept its file name, caption and tags, seen by
+    nobody (the bin record §7.2 as first written). Cleared here, at the
+    mark, never at `destroyed`: a row that never reaches `destroyed` — a
+    spent destruction stays at `destroying` with its `last_error` — would
+    otherwise keep its words for ever, and the mark is the moment the
+    person's choice, or the window, took. Both callers clear through this
+    one copy. A refused mark writes nothing, so a photograph that is not
+    `ready` keeps every word.
 
     THE `status = 'ready'` GUARD IS THIS FUNCTION'S, NOT THE CALLER'S.
     The endpoint's `_removal_refusal` also tests the rung — for the 409
@@ -117,13 +131,14 @@ async def mark_for_destruction(db: AsyncSession, row: Media) -> bool:
     409; the sweep's "someone got there first", which is not an error).
     Nothing here reads a gathering's setting, a quota or a publication
     state: `publication_state` keeps whatever it had (bin record §7.2),
-    and the row survives, words and all — invisible from the moment the
-    caller commits, because `api/media.py::_visible_media` excludes the
-    rung."""
+    and the row survives with its provenance and without its words —
+    invisible from the moment the caller commits, because
+    `api/media.py::_visible_media` excludes the rung."""
     # The guarded mark. The job columns are RESET, not carried: a
     # photograph that took two attempts to ingest still gets three to be
     # destroyed, and a stale `last_error` from an ingest retry would read
-    # as a destruction failure the moment the row changed jobs.
+    # as a destruction failure the moment the row changed jobs. The words
+    # go in the same statement (CK-108), so no marked row ever holds them.
     result = await db.execute(
         update(Media)
         .where(Media.id == row.id, Media.status == MediaStatus.READY)
@@ -133,11 +148,18 @@ async def mark_for_destruction(db: AsyncSession, row: Media) -> bool:
             available_at=None,
             claimed_at=None,
             last_error=None,
+            filename=None,
+            caption=None,
         )
         .execution_options(synchronize_session=False)
     )
     if result.rowcount != 1:
         return False
+    # Its tags, in the same transaction, after the guard has taken: a
+    # refused mark has returned above with nothing written (CK-108).
+    await db.execute(
+        delete(MediaTag).where(MediaTag.media_id == row.id).execution_options(synchronize_session=False)
+    )
     # ONE statement, both columns, in the same transaction as the mark
     # (CK-51a's increment, run backwards). The byte figure is the row's own
     # derivative rows — what was actually stored — summed inside the

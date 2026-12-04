@@ -63,6 +63,7 @@ from tests.test_chat_reactions import _long_in_the_group, _without_a_membership
 from tests.test_double_requests import _until_the_route_waits_or_finishes
 from tests.test_gatherings import _account_for, _signed_in_headers
 from tests.test_gatherings import _create as _create_standalone
+from tests.test_gatherings import _plant_memorial
 from tests.test_group_gatherings import _create_in_group
 from tests.test_group_membership import ADMIN, CO_ADMIN, MEMBER, _cast, _group_404, _leave, _person_id, _remove
 from tests.test_groups import MISSING
@@ -1049,9 +1050,8 @@ async def test_chats_new_names_a_gathering_by_host_by_co_host_and_by_invitation(
     for headers in (cast.member, world.co_host, cast.admin):
         new = await _new(client, headers)
         assert new["gatherings"] == [gid] and container not in new["gatherings"]
-    memorial = await _create_in_group(
-        client, cast.member, cast.group_id, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_in_group(client, cast.member, cast.group_id, title="For Edith")
+    await _plant_memorial(db_session_factory, memorial["id"], "Edith")
     await _sent(await _xsend(client, cast.member, memorial["id"], "We miss her"))
     assert set((await _new(client, cast.admin))["gatherings"]) == {gid, memorial["id"]}
 
@@ -1159,3 +1159,36 @@ async def test_a_deleted_accounts_positions_are_gone_though_its_memberships_stay
         assert await db.scalar(text("SELECT count(*) FROM memberships WHERE person_id = :p"), {"p": person}) == 1
         assert await db.scalar(text("SELECT count(*) FROM gathering_invitations WHERE person_id = :p"), {"p": person}) == 1
         assert await db.scalar(select(Gathering.id).where(Gathering.id == UUID(gid))) is not None
+
+
+async def test_a_deletions_lock_on_the_messages_it_stamps_is_for_no_key_update_in_the_order_of_their_ids(
+    db_session_factory,
+):
+    """CK-108, the eighth doc audit's §18 item 10: `forget_in_every_chat`
+    locks the live messages a deleted account reacted to before it stamps
+    them, and the lock is `FOR NO KEY UPDATE` — what `with_for_update(
+    key_share=True)` compiles to, and what is meant. The UPDATE that follows
+    takes that lock anyway; taking it first, in the order of the ids, is
+    what makes two deletions take turns. A `FOR KEY SHARE` lock (CK-104's
+    fix-up report called it that) conflicts with no other, so two deletions
+    would not take turns at all. Read from the statement as it is sent."""
+    from uuid import uuid4
+
+    from app.services.chat_reading import forget_in_every_chat
+
+    statements: list[str] = []
+
+    def record(conn, cursor, statement, parameters, context, executemany):
+        statements.append(statement)
+
+    event.listen(engine.sync_engine, "before_cursor_execute", record)
+    try:
+        async with db_session_factory() as db:
+            await forget_in_every_chat(db, uuid4())
+            await db.rollback()
+    finally:
+        event.remove(engine.sync_engine, "before_cursor_execute", record)
+    (locking,) = [s for s in statements if re.search(r"\bFOR\b.*\b(UPDATE|SHARE)\b", s)]
+    assert locking.lstrip().startswith("SELECT posts.id")
+    assert re.search(r"ORDER BY posts\.id\s+FOR NO KEY UPDATE OF posts\s*$|ORDER BY posts\.id\s+FOR NO KEY UPDATE\s*$", locking), locking
+    assert "KEY SHARE" not in locking

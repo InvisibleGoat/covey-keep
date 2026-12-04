@@ -426,12 +426,20 @@ class GatheringCreate(BaseModel):
     @field_validator("gathering_type")
     @classmethod
     def _not_a_container(cls, value: GatheringType) -> GatheringType:
-        # A group's chat container (CK-102; the chat record P5) is made by
-        # services/group_chat.py alone, never by a person: refused here, a
-        # field-level 422 before anything is written. The other validators
-        # read the type from info.data, find none and report nothing more.
+        # Two types no person creates, each refused here, a field-level 422
+        # before anything is written; the other validators read the type from
+        # info.data, find none and report nothing more. A group's chat
+        # container (CK-102; the chat record P5) is made by
+        # services/group_chat.py alone. A memorial is SHELVED (CK-108;
+        # Steven's decision of 2026-12-03): nobody can make one, with a name
+        # or without, alone or in a group. A memorial made
+        # before keeps its page, its label, its chat and its edit path, and
+        # the code that serves it (`_decedent_iff_memorial` below, the
+        # exemptions, the CHECK, the label) stays, reached by no create.
         if value == GatheringType.GROUP_MEDIA:
             raise ValueError("a group's chat is made with the group, never created as a gathering")
+        if value == GatheringType.MEMORIAL:
+            raise ValueError("A memorial can't be created.")
         return value
 
     @field_validator("title")

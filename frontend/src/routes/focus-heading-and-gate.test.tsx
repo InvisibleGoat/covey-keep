@@ -30,6 +30,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 import { clearCoverPictures } from '../lib/covers'
+import { possessive } from '../lib/possessive'
 import { POLL_INTERVAL_MS } from '../lib/media'
 import { setToken } from '../lib/session'
 import { dropFocusToBody, gate, settle } from '../test-support/focus'
@@ -425,14 +426,14 @@ describe('on the photos world', () => {
     ['a row', rowEditor],
     ['the viewer', viewerEditor],
   ] as const) {
-    test(`§5 (Q3) ${where}'s editor: a chip's Remove puts focus on the Remove of the chip now in its place`, async () => {
+    test(`§5 (Q3) ${possessive(where)} editor: a chip's Remove puts focus on the Remove of the chip now in its place`, async () => {
       const form = await openEditor()
       await pressRemove(form, 'Dawn')
       expect(chips(form)).toEqual(['Remove tag Dock', 'Remove tag Pier'])
       expect(document.activeElement).toBe(removeOf(form, 'Pier'))
     })
 
-    test(`§5 (Q3) ${where}'s editor: the last chip's Remove puts focus on the previous chip's, and the only chip's on Add a tag`, async () => {
+    test(`§5 (Q3) ${possessive(where)} editor: the last chip's Remove puts focus on the previous chip's, and the only chip's on Add a tag`, async () => {
       const form = await openEditor()
       await pressRemove(form, 'Pier')
       expect(document.activeElement).toBe(removeOf(form, 'Dawn'))
@@ -443,7 +444,7 @@ describe('on the photos world', () => {
       expect(document.activeElement).toBe(within(form).getByLabelText('Add a tag'))
     })
 
-    test(`§5 (Q4) ${where}'s editor: Add tag puts focus on the cleared Add a tag field`, async () => {
+    test(`§5 (Q4) ${possessive(where)} editor: Add tag puts focus on the cleared Add a tag field`, async () => {
       const form = await openEditor()
       const entry = within(form).getByLabelText('Add a tag') as HTMLInputElement
       fireEvent.change(entry, { target: { value: 'Porch' } })

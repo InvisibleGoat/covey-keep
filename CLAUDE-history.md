@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.19.0
-**Last Updated:** 2026-12-03
+**Version:** 1.20.0
+**Last Updated:** 2026-12-04
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.20.0** (2026-12-04): One section appended at the code-root `CLAUDE.md` 1.138.0 (Phase CK-108), under its rule 1 — the changelog keeps its newest four entries: the entry 1.134.1 (2026-11-27, CK-105's fix-up), as it stood in v1.137.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.20.0 added and the section heading are new. 1,018,150 → 1,022,274 bytes.
 - **1.19.0** (2026-12-03): One section appended at the code-root `CLAUDE.md` 1.137.0 (the eighth doc audit's fix batch 4), under its rule 1 — the changelog keeps its newest four entries: the entry 1.134.0 (2026-11-27, Phase CK-105), as it stood in v1.136.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.19.0 added and the section heading are new. 1,011,012 → 1,018,150 bytes.
 - **1.18.0** (2026-12-02): One section appended at the code-root `CLAUDE.md` 1.136.0 (Phase CK-107), under its rule 1 — the changelog keeps its newest four entries: the entry 1.133.1 (2026-11-26, CK-104's fix-up), as it stood in v1.135.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.18.0 added and the section heading are new. 1,006,176 → 1,011,012 bytes.
 - **1.17.0** (2026-11-28): One section appended at the code-root `CLAUDE.md` 1.135.0 (Phase CK-106), under its rule 1 — the changelog keeps its newest four entries: the entry 1.133.0 (2026-11-26, Phase CK-104), as it stood in v1.134.1. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.17.0 added and the section heading are new. 998,249 → 1,006,176 bytes.
@@ -66,6 +67,8 @@
 **What 1.18.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.136.0 (2026-12-02, Phase CK-107) under its rule 1: the changelog entry 1.133.1 (CK-104's fix-up), as it stood in v1.135.0. Verbatim, proved against `CLAUDE.md` at `ee44663` by CK-53's six conditions.
 
 **What 1.19.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.137.0 (2026-12-03, the eighth doc audit's fix batch 4) under its rule 1: the changelog entry 1.134.0 (Phase CK-105), as it stood in v1.136.0. Verbatim, proved against `CLAUDE.md` at `9131e35` by CK-53's six conditions.
+
+**What 1.20.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.138.0 (2026-12-04, Phase CK-108) under its rule 1: the changelog entry 1.134.1 (CK-105's fix-up), as it stood in v1.137.0. Verbatim, proved against `CLAUDE.md` at `a38deed` by CK-53's six conditions.
 
 ---
 ## The `**Source:**` line, as it stood in `CLAUDE.md` v1.87.0
@@ -1129,3 +1132,16 @@ The three Deploys bullets that carried no amendment mark, so the 1.89.0 rewrite 
   **Found and not fixed:** while a gap is below, the button's dot is lit whatever lies beyond it; the dot's pace reads `GET /chats/new` once a minute on every signed-in page while the tab is visible; React's touch area is not capped at its sides; a chat's header and the menu still keep a count until the page is opened again (CK-103's). The report lists every one.
 
   Not pushed. The push redeploys Netlify and both Render services, their code unchanged; no migration, so no verifier run is owed. **The phone is `(rh)`'s**: a keyboard opening at the foot, the picker at 320, and a mark sent with `keepalive` as a phone's tab goes. Report: `D:\projects\temp\CK-105-report.md`.
+
+## Changelog entry 1.134.1, as it stood in `CLAUDE.md` v1.137.0
+
+- **1.134.1** (2026-11-27): **CK-105's fix-up after review: two pins, and the last mark sent as the tab is hidden** — at Steven's answer of 2026-11-27 (*"Yes, fix first"*, to *"Fix the three before the push?"*), relayed by the planning session. Its review found two rules CK-105 built with no test that fails without them — the thread's own size changing while its newest is in view keeps the newest in view (a keyboard opening at the foot), and a message taken out never lights the button's dot — and, read against THE DESIGN's §6, a mark still owed sent with `keepalive` on unmount alone, where on a phone the page going is the tab hidden first: an app closed from the switcher never unmounts, and the second's gap may never open. Rule 1 moved the entry 1.132.1 to `CLAUDE-history.md`, which takes 1.16.0. One code commit; in the Hub, one (`reference/frontend/components.md` 1.62.1 — the second pair's reading place). **Frontend; no route, field, word, class or stored thing:**
+  - **changed:** `components/useChat.ts` (`sendMark`: while the tab is hidden, one owed goes at once with `keepalive`, outside the second's gap, as soon as none is out, and the gap restarts from it; the hidden branch of `onVisibility` calls it) and `test-support/chatWorld.ts` (the stub scroller's `resize`: the thread's own height changed, with the scroll event the browser fires);
+  - **tests:** 4 new in `routes/chat-reading.test.tsx` — a keyboard opening at the foot and closing again, the same change scrolled up, an arrival at the foot moving nothing, and an organiser's dot gone once the message below is taken out — and 4 in `components/useChat.test.tsx` — hidden with one owed, with nothing owed, with one out, and the pace on the return;
+  - **untouched:** `useThreadScroll.ts`, the backend (1177 tests, not run again), every route, field and word, the notice at version 6, `render.yaml`, both locks, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
+
+  **2009 frontend tests in 94 files** (2001 before): **8 new**. Red first against `a188920`, each run alone: 3 of the 4 hidden-mark tests; the fourth, nothing owed, holds there by design, nothing being sent while the tab is hidden at all; and the four thread pins hold there by design, the code being right and unpinned, so each one's plant is its proof. **9 mutations, each compiling and caught by a named failing test**: the six the brief named, the review's two survivors among them, and three more (the keyboard rule on any change while the newest is in view, the flush held to the gap, the gap not restarted). Build and lint clean (`index-C155K0Vk.js`, `index-BxlQCktk.css`, 1013.69 KiB precache, 11 entries).
+
+  **Built otherwise than the brief, with its reason**: where a mark is out as the tab is hidden, the owed one goes the moment it lands, with `keepalive`, and does not wait on the second's gap as on a visible page, because a hidden page's timer may never fire; and the flush restarts the gap, so back on a visible page the next mark waits a second from it.
+
+  Not pushed; it rides the push that carries `a188920`, which redeploys Netlify and both Render services as it already did; no migration, so no verifier run is owed. **The phone is still `(rh)`'s**: a keyboard opening at the foot, and a mark sent as the app is closed from the switcher. Report: `D:\projects\temp\CK-105-fix-up-report.md`.

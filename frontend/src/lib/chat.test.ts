@@ -367,14 +367,19 @@ describe('the calls', () => {
       [429, { code: 'something_else', message: 'x' }, 'other'],
       [429, 'too_many_messages', 'other'],
       [400, 'x', 'other'],
-      [500, 'x', 'other'],
     ]
     for (const [status, detail, reason] of answers) {
       stub(() => ({ status, body: { detail } }))
       expect(await sendMessage(GROUP, 'x')).toEqual({ status: 'refused', reason })
     }
-    stub(() => ({ status: 500 }))
-    expect(await sendMessage(GROUP, 'x')).toEqual({ status: 'refused', reason: 'other' })
+    // A server's failure is no refusal (CK-108): a 5xx may have come after the
+    // message was written, so it is a lost answer, as a dropped connection is.
+    for (const status of [500, 502, 503]) {
+      stub(() => ({ status, body: { detail: { code: 'too_many_messages' } } }))
+      expect(await sendMessage(GROUP, 'x')).toEqual({ status: 'unreachable' })
+      stub(() => ({ status }))
+      expect(await sendMessage(GROUP, 'x')).toEqual({ status: 'unreachable' })
+    }
     stub(() => ({ status: 404, body: {} }))
     expect(await sendMessage(GROUP, 'x')).toEqual({ status: 'notFound' })
     stub(() => new TypeError('Failed to fetch'))

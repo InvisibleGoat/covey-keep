@@ -32,8 +32,10 @@ The load-bearing pins:
   `destroyed` — observed from a second session at the moment of the
   delete, the mirror of CK-36's ordering pin — and the retry over absent
   objects succeeds rather than erroring;
-- a destroyed row keeps its words (bin record §7.2) and is reachable by
-  no list, no search and no act;
+- a destroyed row keeps no words from the mark on — its filename, caption
+  and tags go in the marking transaction, by Delete permanently and by
+  the sweep alike (CK-108; until then the bin record §7.2 kept them) —
+  and is reachable by no list, no search and no act;
 - the quota frees: the keeper's usage drops by one photograph at the mark.
 """
 
@@ -94,6 +96,9 @@ from tests.test_worker import (
 )
 
 LAYER_BYTES = sum(size for _, size, _ in LAYER_SPECS.values())
+# A child process's limit is for what hangs, never for what is slow: one
+# named constant, the suite's 300 s (CK-108; the code root's first Gotcha).
+SUBPROCESS_LIMIT = 300
 
 
 @pytest.fixture
@@ -287,26 +292,51 @@ async def test_a_destroyed_photograph_is_invisible_to_everyone_at_once(
     assert patched.status_code == 404
 
 
-async def test_a_destroyed_photograph_keeps_its_words_and_no_search_can_reach_them(
+async def _words(db_session_factory, media_id: str) -> tuple:
+    """(filename, caption, tags) — what a person wrote about one photograph."""
+    async with db_session_factory() as db:
+        row = await db.get(Media, UUID(media_id))
+        tags = sorted(
+            (await db.execute(select(MediaTag.tag).where(MediaTag.media_id == UUID(media_id)))).scalars()
+        )
+        return (row.filename, row.caption, tags)
+
+
+async def _give_words(db_session_factory, cast, media_id: str, filename: str, caption: str, tags: list[str]) -> None:
+    async with db_session_factory() as db:
+        await db.execute(
+            text("UPDATE media SET filename = :f, caption = :c WHERE id = :id"),
+            {"f": filename, "c": caption, "id": UUID(media_id)},
+        )
+        for tag in tags:
+            db.add(MediaTag(media_id=UUID(media_id), tag=tag, added_by_person_id=cast.uploader_person_id))
+        await db.commit()
+
+
+async def test_a_destroyed_photograph_keeps_no_words_from_the_mark_and_no_search_can_reach_any(
     client, capsys, db_session_factory
 ):
-    # Bin record §7.2, as amended at 1.5.0: the row survives WITH its
-    # filename, caption and tags — *a photograph captioned "Jenny at bat"
-    # was deleted* is an audit trail where *something was deleted* is not
-    # — and the property that makes that safe is that nothing can reach
-    # them. Both halves asserted, because one without the other is a bug
-    # in whichever direction.
+    # THE PIN MOVED AT CK-108, with its reason (Steven, 2026-12-03, WON
+    # 1.382.0): until then the bin record §7.2 kept a destroyed row's
+    # filename, caption and tags as an audit trail, and this test pinned
+    # them present. Now they go AT THE MARK — the moment Delete permanently
+    # is pressed — in the marking statement's own transaction, so a
+    # destruction that stalls at `destroying` keeps none either. The row
+    # stays, with its ids and dates, and still nothing can reach it.
     cast = await _cast(client, capsys, db_session_factory)
     doomed = await _photograph(
         db_session_factory, cast, publication_state=PublicationState.LIVE
     )
+    kept = await _photograph(db_session_factory, cast, publication_state=PublicationState.LIVE)
     await _resync_counts(db_session_factory, cast.gathering_id)
+    await _give_words(db_session_factory, cast, doomed, "IMG_0042.HEIC", "Jenny at bat", [])
     patched = await client.patch(
         f"/media/{doomed}",
         json={"caption": "Jenny at bat", "tags": ["jenny", "rounders"]},
         headers=cast.uploader,
     )
     assert patched.status_code == 200, patched.text
+    await _give_words(db_session_factory, cast, kept, "IMG_0043.HEIC", "Jenny on base", ["jenny"])
     assert doomed in _ids(
         await client.get(
             f"/gatherings/{cast.gathering_id}/media",
@@ -315,19 +345,18 @@ async def test_a_destroyed_photograph_keeps_its_words_and_no_search_can_reach_th
         )
     )
 
-    assert (await _destroy(client, cast.uploader, doomed)).status_code == 200
+    destroyed = await _destroy(client, cast.uploader, doomed)
+    assert destroyed.status_code == 200, destroyed.text
+    # Not even the answer to the press carries them.
+    assert (destroyed.json()["filename"], destroyed.json()["caption"]) == (None, None)
 
     row = await _row(db_session_factory, doomed)
-    assert row.caption == "Jenny at bat"
-    assert row.filename is None or isinstance(row.filename, str)
+    assert row.status is MediaStatus.DESTROYING  # the worker has not run
+    assert await _words(db_session_factory, doomed) == (None, None, [])
     assert row.uploader_person_id == cast.uploader_person_id
-    async with db_session_factory() as db:
-        tags = sorted(
-            (
-                await db.execute(select(MediaTag.tag).where(MediaTag.media_id == UUID(doomed)))
-            ).scalars()
-        )
-    assert tags == ["jenny", "rounders"]
+    assert row.gathering_id == UUID(cast.gathering_id)
+    # Another photograph's words are its own.
+    assert await _words(db_session_factory, kept) == ("IMG_0043.HEIC", "Jenny on base", ["jenny"])
     # And nobody can read any of it — the search runs inside the audience
     # rule (CK-39), and the audience rule now excludes the rung. (The
     # keeper is outside the audience since CK-77 and draws the gathering
@@ -339,11 +368,11 @@ async def test_a_destroyed_photograph_keeps_its_words_and_no_search_can_reach_th
                 params={"q": term},
                 headers=headers,
             )
-            assert _ids(found) == []
+            assert doomed not in _ids(found)
 
 
 # --- the marking statement, called directly (CK-58) --------------------------
-# `ingest.mark_for_destruction` is the ONE copy of the mark-and-decrement,
+# `destruction.mark_for_destruction` is the ONE copy of the mark-and-decrement,
 # extracted from `destroy_media` so the 30-day sweep (CK-59) can be its
 # second caller without re-typing the statement that keeps the two counts
 # from diverging. The endpoint tests above prove it through its first
@@ -357,7 +386,7 @@ async def _mark(db_session_factory, media_id: str) -> bool:
     transaction, committed by the caller afterwards."""
     async with db_session_factory() as db:
         row = await db.get(Media, UUID(media_id))
-        applied = await ingest.mark_for_destruction(db, row)
+        applied = await destruction.mark_for_destruction(db, row)
         await db.commit()
     return applied
 
@@ -383,6 +412,7 @@ async def test_mark_for_destruction_refuses_a_row_that_is_not_ready_and_writes_n
             {"why": ingest.ERROR_OBJECT_MISSING, "id": UUID(failed)},
         )
         await db.commit()
+    await _give_words(db_session_factory, cast, in_flight, "IMG_7.HEIC", "Still uploading", ["later"])
     before = await _resync_counts(db_session_factory, cast.gathering_id)
     assert before == (1, LAYER_BYTES)
     history = await _job_columns(db_session_factory, failed)
@@ -393,6 +423,8 @@ async def test_mark_for_destruction_refuses_a_row_that_is_not_ready_and_writes_n
         assert (await _row(db_session_factory, media_id)).status is rung
         assert await _counts(db_session_factory, cast.gathering_id) == before
     assert await _job_columns(db_session_factory, failed) == history
+    # Nor its words (CK-108): they go only after the guard has taken.
+    assert await _words(db_session_factory, in_flight) == ("IMG_7.HEIC", "Still uploading", ["later"])
     await _invariants_hold(db_session_factory, cast.gathering_id)
     # And the `ready` row beside them is untouched — the guard is per row.
     assert (await _row(db_session_factory, live)).status is MediaStatus.READY
@@ -466,9 +498,9 @@ async def test_mark_for_destruction_called_twice_marks_once_and_the_counts_move_
 
     async with db_session_factory() as db:
         row = await db.get(Media, UUID(doomed))
-        assert await ingest.mark_for_destruction(db, row) is True
+        assert await destruction.mark_for_destruction(db, row) is True
         assert row.status is MediaStatus.READY  # the object is stale, on purpose
-        assert await ingest.mark_for_destruction(db, row) is False
+        assert await destruction.mark_for_destruction(db, row) is False
         await db.commit()
     assert await _counts(db_session_factory, cast.gathering_id) == (0, 0)
 
@@ -1075,7 +1107,7 @@ def _verifier() -> tuple[int, int, int, str]:
         env=env,
         capture_output=True,
         text=True,
-        timeout=180,
+        timeout=SUBPROCESS_LIMIT,
     )
     tally = re.search(r"(\d+) passed, (\d+) failed", proc.stdout)
     assert tally, proc.stdout + proc.stderr
@@ -1154,25 +1186,25 @@ async def test_the_verifier_asserts_a_destroying_row_that_spent_an_attempt_and_i
     # fifty-three (cover_images' shape, each subject's cover_image_id and the
     # widened CHECK's definition, and eleven data lines), so 438; CK-92
     # added twenty (the outside-invitation setting's shape, `from_outside`'s,
-    # the dismissals table's, and two data lines), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live.
+    # the dismissals table's, and two data lines), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
     await plant(1, False, None)
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (500, 1, 1), out
+    assert (passed, failed, code) == (501, 1, 1), out
     assert f"FAIL  {label}" in out and "1 destroying media row(s)" in out
 
     # Passes with the reason present — what the release now writes.
     await plant(1, False, ingest.ERROR_CREDENTIAL_REJECTED)
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (501, 0, 0), out
+    assert (passed, failed, code) == (502, 0, 0), out
     assert f"PASS  {label}" in out
 
     # Must NOT fire on a fresh mark (attempts 0, no reason: nothing is
     # wrong with it) ...
     await plant(0, False, None)
-    assert _verifier()[:3] == (501, 0, 0)
+    assert _verifier()[:3] == (502, 0, 0)
     # ... nor on a held row: the claim writes no reason, the outcome will.
     await plant(1, True, None)
-    assert _verifier()[:3] == (501, 0, 0)
+    assert _verifier()[:3] == (502, 0, 0)
 
 
 async def test_a_stalled_destruction_is_reclaimed_and_the_abandoned_attempt_counted(
@@ -1381,6 +1413,8 @@ async def test_the_sweep_marks_at_the_window_and_not_a_second_before(client, cap
         removed_at=now - REMOVED_BIN - timedelta(seconds=1),
     )
     assert await _resync_counts(db_session_factory, cast.gathering_id) == (3, 3 * LAYER_BYTES)
+    for n, media_id in enumerate((inside, at_the_window, past)):
+        await _give_words(db_session_factory, cast, media_id, f"IMG_{n}.HEIC", f"Caption {n}", [f"tag{n}"])
 
     assert await _sweep(db_session_factory, now) == 2
 
@@ -1397,6 +1431,9 @@ async def test_the_sweep_marks_at_the_window_and_not_a_second_before(client, cap
         assert row.removed_at is not None
         assert await _job_columns(db_session_factory, media_id) == (0, None, None, None)
         assert len(await _layer_keys(db_session_factory, media_id)) == 3  # the worker's to take
+        # CK-108: the sweep marks through the one statement, so its words go too.
+        assert await _words(db_session_factory, media_id) == (None, None, [])
+    assert await _words(db_session_factory, inside) == ("IMG_0.HEIC", "Caption 0", ["tag0"])
     # The same instant marks nothing more; a second later the third row's
     # window has closed too.
     assert await _sweep(db_session_factory, now) == 0

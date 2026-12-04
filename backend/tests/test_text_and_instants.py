@@ -61,8 +61,10 @@ BODY_FIELDS = [
     ("a key in a passkey's credential", "POST", "/auth/passkey/complete",
      lambda x: {"credential": {x: "a"}}, ["body", "credential"], False),
     ("gathering's title", "POST", "/gatherings", lambda x: _gathering(title=x), ["body", "title"], True),
+    # On a potluck since CK-108, the memorial refused at its type: the text
+    # type still refuses at this field before the field's own rule runs.
     ("decedent's name", "POST", "/gatherings",
-     lambda x: _gathering(gathering_type="memorial", memorial_decedent_name=x), ["body", "memorial_decedent_name"], True),
+     lambda x: _gathering(memorial_decedent_name=x), ["body", "memorial_decedent_name"], True),
     ("a new date's place", "POST", "/gatherings",
      lambda x: _gathering(occurrences=[{"starts_at": STARTS, "location": x}]), ["body", "occurrences", 0, "location"], True),
     ("a new date's map link", "POST", "/gatherings",

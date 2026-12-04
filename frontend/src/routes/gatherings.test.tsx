@@ -1,4 +1,4 @@
-// CK-17 gathering-surface pins: the decedent field mirrors the type, the
+// CK-17 gathering-surface pins: the form offers no memorial since CK-108, the
 // backend's 422s land inline on the right field (and unmappable ones still
 // render), the empty list is a real screen, and the detail 404 is one
 // undistinguishing not-found screen.
@@ -7,6 +7,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import { AuthContext, type AuthState, type Person } from '../auth/context'
 import { wallClockToInstant } from '../lib/datetime'
+import { gatheringTypeLabel } from '../lib/gatherings'
 import { withEmptyChat } from '../test-support/chat'
 import { GatheringDetail } from './GatheringDetail'
 import { GatheringNew } from './GatheringNew'
@@ -50,19 +51,27 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-test('the decedent field appears and disappears with the memorial type', () => {
+// The memorial is shelved (CK-108): nobody can make one, so the form offers
+// it nowhere and draws no decedent's field; a memorial made before keeps its
+// label (gathering-page.test.tsx pins it on the page).
+test('the form offers no Memorial and no decedent field, and a memorial still reads Memorial', () => {
   renderWithAuth(<GatheringNew />)
+  const select = screen.getByLabelText<HTMLSelectElement>(/type of gathering/i)
+  // The placeholder first, while nothing is chosen, then the types.
+  const options = [...select.options]
+  expect(options.map((o) => o.value)).toEqual([
+    '',
+    'potluck',
+    'hosted',
+    'hosted_with_help',
+    'simple',
+    'wedding',
+    'season',
+    'church_gathering',
+  ])
+  expect(options.some((o) => /memorial/i.test(o.textContent ?? ''))).toBe(false)
   expect(screen.queryByLabelText(/decedent/i)).toBeNull()
-
-  fireEvent.change(screen.getByLabelText(/type of gathering/i), {
-    target: { value: 'memorial' },
-  })
-  expect(screen.getByLabelText(/decedent/i)).toBeTruthy()
-
-  fireEvent.change(screen.getByLabelText(/type of gathering/i), {
-    target: { value: 'potluck' },
-  })
-  expect(screen.queryByLabelText(/decedent/i)).toBeNull()
+  expect(gatheringTypeLabel('memorial')).toBe('Memorial')
 })
 
 test('the form states the profile zone next to the time fields', () => {
@@ -79,8 +88,8 @@ test('a 422 lands on the field it names, and times post in the profile zone', as
         JSON.stringify({
           detail: [
             {
-              loc: ['body', 'memorial_decedent_name'],
-              msg: "Value error, a memorial requires the decedent's name",
+              loc: ['body', 'gathering_type'],
+              msg: "Value error, A memorial can't be created.",
               type: 'value_error',
             },
           ],
@@ -93,30 +102,31 @@ test('a 422 lands on the field it names, and times post in the profile zone', as
 
   renderWithAuth(<GatheringNew />)
   fireEvent.change(screen.getByLabelText(/type of gathering/i), {
-    target: { value: 'memorial' },
+    target: { value: 'potluck' },
   })
-  fireEvent.change(screen.getByLabelText(/^title$/i), { target: { value: 'For Granddad' } })
+  fireEvent.change(screen.getByLabelText(/^title$/i), { target: { value: 'Summer potluck' } })
   fireEvent.change(screen.getByLabelText(/^starts$/i), {
     target: { value: '2026-09-01T18:00' },
   })
-  // The decedent name stays blank — the submit must still go out (the
-  // backend's 422 is the authority; nothing client-side pre-empts it).
+  // The server's refusal of a memorial (CK-108) is the authority, from a tab
+  // on an older bundle or anything else; it lands on the type's field.
   fireEvent.click(screen.getByRole('button', { name: /create gathering/i }))
 
-  const error = await screen.findByText("A memorial requires the decedent's name")
-  expect(error.id).toBe('error-memorial_decedent_name')
-  expect(screen.getByLabelText(/decedent/i).getAttribute('aria-describedby')).toBe(
-    'error-memorial_decedent_name',
+  const error = await screen.findByText("A memorial can't be created.")
+  expect(error.id).toBe('error-gathering_type')
+  expect(screen.getByLabelText(/type of gathering/i).getAttribute('aria-describedby')).toBe(
+    'error-gathering_type',
   )
 
   // The posted wall clock was interpreted in the PROFILE zone, not the
   // runner's — the zones differ, so a browser-zone conversion would not match.
   const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
   const body = JSON.parse(init.body as string) as {
-    memorial_decedent_name: string | null
+    gathering_type: string
     occurrences: { starts_at: string }[]
   }
-  expect(body.memorial_decedent_name).toBeNull()
+  expect(body.gathering_type).toBe('potluck')
+  expect('memorial_decedent_name' in body).toBe(false)
   expect(body.occurrences[0].starts_at).toBe(wallClockToInstant('2026-09-01T18:00', profileZone))
 })
 

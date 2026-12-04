@@ -92,7 +92,7 @@ from app.models import (
 )
 from app.services import keeping
 from app.services.storage import PRESIGN_TTL, quarantine_key
-from tests.test_gatherings import _account_for, _create, _field_errors, _signed_in_headers
+from tests.test_gatherings import _account_for, _create, _create_memorial, _field_errors, _signed_in_headers
 from tests.test_invitations import _accept, _invite_token
 from tests.test_keeper_shape import _mk_group
 
@@ -652,9 +652,7 @@ async def test_a_keeperless_gathering_refuses_uploads(client, capsys, db_session
     # sits after the subject check exactly as it did under the host gate.
     headers = await _signed_in_headers(client, capsys, "host@example.com")
     potluck = await _create(client, headers)
-    memorial = await _create(
-        client, headers, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith")
     async with db_session_factory() as db:
         await db.execute(
             update(Gathering)
@@ -750,9 +748,7 @@ async def test_memorial_is_exempt_from_the_account_quota_and_refused_above_its_c
     monkeypatch.setattr(keeping, "MEMORIAL_CEILING_PHOTOGRAPHS", 3)
     headers = await _signed_in_headers(client, capsys, "mourner@example.com")
     potluck = await _create(client, headers)
-    memorial = await _create(
-        client, headers, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith")
     # The keeper is over their account quota through the potluck...
     async with db_session_factory() as db:
         await _set_photo_count(db, potluck["id"], 3)
@@ -793,9 +789,7 @@ async def test_a_memorial_ignores_its_keepers_quota_and_keeps_its_ceiling(
     host_addr, keeper_addr = "host@example.com", "mourner@example.com"
     headers_host = await _signed_in_headers(client, capsys, host_addr)
     headers_keeper = await _signed_in_headers(client, capsys, keeper_addr)
-    memorial = await _create(
-        client, headers_host, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers_host, db_session_factory, decedent="Edith")
     keepers_potluck = await _create(client, headers_keeper)
     async with db_session_factory() as db:
         keeper_account = await _account_for(db, keeper_addr)
@@ -1204,9 +1198,7 @@ async def test_account_bin_count_has_no_production_caller(
     monkeypatch.setattr(keeping, "MEMORIAL_CEILING_PHOTOGRAPHS", 1)
     headers = await _signed_in_headers(client, capsys, "hotpath@example.com")
     created = await _create(client, headers)
-    memorial = await _create(
-        client, headers, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith")
     assert (await _intents(client, headers, created["id"], [_item(MB)])).status_code == 201
     assert (await _intents(client, headers, memorial["id"], [_item(MB)])).status_code == 201
     over = await _intents(client, headers, memorial["id"], [_item(MB)])
@@ -1260,9 +1252,7 @@ async def test_a_memorial_is_bounded_at_five_thousand_photographs_with_in_flight
     # one more is refused — the in-flight rows count toward it.
     assert keeping.MEMORIAL_CEILING_PHOTOGRAPHS == 5_000
     headers = await _signed_in_headers(client, capsys, "fivethousand@example.com")
-    memorial = await _create(
-        client, headers, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith")
     async with db_session_factory() as db:
         await _set_photo_count(db, memorial["id"], keeping.MEMORIAL_CEILING_PHOTOGRAPHS - 2)
     admitted = await _intents(client, headers, memorial["id"], [_item(MAX_UPLOAD_BYTES), _item(40_000)])
@@ -1551,9 +1541,7 @@ async def test_only_the_keepers_room_form_carries_keeper_space_full(
     headers_keeper, headers_cousin, created = await _host_and_invitee(
         client, capsys, keeper_addr, cousin_addr
     )
-    memorial = await _create(
-        client, headers_keeper, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith"
-    )
+    memorial = await _create_memorial(client, headers_keeper, db_session_factory, decedent="Edith")
     async with db_session_factory() as db:
         await _set_photo_count(db, created["id"], 8)
     assert media_api.KEEPER_SPACE_FULL == "keeper_space_full"

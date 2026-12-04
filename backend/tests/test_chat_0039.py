@@ -65,9 +65,11 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # The verifier stood at 484 at head 0038 (CK-102); 16 of these lines took it
 # to 500 at CK-104, and THE PIN MOVED at its fix-up, with its reason: a removal
 # takes the message's reactions, and one more data line says no message that
-# isn't live carries one. 501 is the count every verifier pin in the suite
-# reads since.
-assert VERIFIER_TOTAL == 484 + NEW_LINES == 501
+# isn't live carries one: 501. THE PIN MOVED again at CK-108, with its
+# reason: one data line says no photograph being or been destroyed keeps a
+# file name, a caption or a tag (tests/test_destroyed_words.py). 502 is the
+# count every verifier pin in the suite reads since.
+assert VERIFIER_TOTAL == 484 + NEW_LINES + 1 == 502
 
 
 # --- the round trip -------------------------------------------------------------------
@@ -116,7 +118,10 @@ async def _shape(db_session_factory) -> dict:
 
 
 AT_0039 = {
-    "head": "0039",
+    # THE PIN MOVED at CK-108, with its reason: the head is 0040 (a destroyed
+    # photograph's words), which touches nothing of 0039's; its shape is what
+    # is checked, unchanged.
+    "head": "0040",
     "labels": KINDS,
     "stamp": ["timestamp with time zone:YES"],
     "reactions": {"post_id:NO", "person_id:NO", "kind:NO", "created_at:NO"},

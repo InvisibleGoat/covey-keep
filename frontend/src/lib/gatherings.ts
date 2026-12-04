@@ -175,6 +175,12 @@ export function gatheringTypeLabel(value: string): string {
   return GATHERING_TYPES.find((t) => t.value === value)?.label ?? value
 }
 
+// The types the New gathering form offers: every type but the memorial,
+// which is shelved (CK-108; Steven's decision of 2026-12-03) — the API
+// refuses to make one. GATHERING_TYPES keeps it, so a memorial made before
+// still reads Memorial wherever its type is named.
+export const OFFERED_GATHERING_TYPES = GATHERING_TYPES.filter((t) => t.value !== 'memorial')
+
 // The photos-only view's two lines (CK-80): on a list item in place of the
 // date, and beneath the header of the gathering's own page. Neither says
 // why, names who chose, or promises anything: the person sees the

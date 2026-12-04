@@ -541,7 +541,7 @@ describe('sending', () => {
     [422, { detail: [{ type: 'string_too_long', loc: ['body', 'body'] }] }, 'That message is too long. Shorten it and send again.'],
     [422, { detail: [{ type: 'value_error', loc: ['body', 'body'] }] }, 'Something went wrong. Nothing was sent — try again.'],
     [429, { detail: { code: 'too_many_messages', message: 'x' } }, "That's a lot of messages in a minute. Wait a moment, then send it again."],
-    [500, {}, 'Something went wrong. Nothing was sent — try again.'],
+    [400, {}, 'Something went wrong. Nothing was sent — try again.'],
   ])('a %i keeps the words, with its line beneath the box until the next keystroke', async (status, body, line) => {
     stage('POST', /chat$/, { status, body })
     await openChatAt(GROUP)
@@ -562,7 +562,7 @@ describe('sending', () => {
     ['422, too long', { status: 422, body: { detail: [{ type: 'string_too_long', loc: ['body', 'body'] }] } }, 'That message is too long. Shorten it and send again.'],
     ['422', { status: 422, body: { detail: [{ type: 'value_error', loc: ['body', 'body'] }] } }, 'Something went wrong. Nothing was sent — try again.'],
     ['429', { status: 429, body: { detail: { code: 'too_many_messages', message: 'x' } } }, "That's a lot of messages in a minute. Wait a moment, then send it again."],
-    ['500', { status: 500 }, 'Something went wrong. Nothing was sent — try again.'],
+    ['400', { status: 400 }, 'Something went wrong. Nothing was sent — try again.'],
     ['answer lost', { network: true }, "Couldn't reach the server. Check your connection and try again."],
   ])('a refusal (%s) keeps what was typed while it waited too', async (_name, how, line) => {
     const hold = await pressSend('Hello', how)
@@ -604,6 +604,33 @@ describe('sending', () => {
     await check()
     expect(box().value).toBe('')
     expect(screen.queryByRole('alert')).toBeNull()
+  })
+
+  // A 5xx is no refusal (CK-108): the server may have written the message
+  // before it failed, so the page checks, as for an answer that never came.
+  test.each([500, 502, 503])('a %i checks at once, and was sent where the check brings it', async (status) => {
+    stage('POST', /chat$/, { status })
+    await openChatAt(GROUP)
+    const before = asked(/since=/).length
+    say('group:g-1', mine('m', 0, { body: 'Hello' }))
+    type('Hello')
+    fireEvent.click(sendButton())
+    await waitFor(() => expect(box().value).toBe(''))
+    expect(asked(/since=/).length).toBe(before + 1)
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(within(thread()).getByText('Hello')).toBeTruthy()
+  })
+
+  test.each([500, 502, 503])('a %i the check does not bring keeps the words with the network’s line', async (status) => {
+    stage('POST', /chat$/, { status })
+    await openChatAt(GROUP)
+    const before = asked(/since=/).length
+    type('Hello')
+    fireEvent.click(sendButton())
+    expect(text(await screen.findByRole('alert'))).toContain("Couldn't reach the server. Check your connection and try again.")
+    expect(asked(/since=/).length).toBe(before + 1)
+    expect(box().value).toBe('Hello')
+    expect(screen.queryByText('Something went wrong. Nothing was sent — try again.')).toBeNull()
   })
 
   test('and clears neither where the words have been changed', async () => {

@@ -253,8 +253,8 @@ two attempts to ingest still gets three to be destroyed. THE MARKING
 STATEMENT IS `services/destruction.py::mark_for_destruction` (extracted
 from the API at CK-58 into this module, and moved out at CK-59: the API
 importing this module for it pulled `processing` — Pillow — into the web
-process, and destruction.py needs the models alone; it is re-exported
-here so the ladder reads whole): one copy with two callers —
+process, and destruction.py needs the models alone): one copy with two
+callers —
 `api/media.py::destroy_media` today, a person's choice, and the 30-day
 sweep from CK-59, the clock — because re-typing it in the worker is how
 the two counts diverge, and CK-54's whole shape was chosen so the
@@ -318,10 +318,11 @@ and lives beside it there. The three layers die as a unit, as
 the removal
 rule has always required, because the `media_derivatives` rows carry no
 lifecycle of their own to diverge. The `media` row survives with its
-provenance AND its words (bin record §7.2): a caption is not a likeness,
-the row is invisible by construction once it leaves the counted rung, and
-*a photograph captioned "Jenny at bat" was deleted* is an audit trail
-where *something was deleted* is not. It logs
+provenance and none of its words: since CK-108 the mark clears its file
+name and caption and deletes its tags (database-schema decision 56; the
+bin record §7.2 as amended), so a row on this ladder holds no word a
+person wrote about it, and it is invisible by construction once it
+leaves the counted rung. It logs
 ONE line, since CK-51b — the monitor at the publish UPDATE: a row id, the
 stored byte count, the cost model and their ratio, nothing else (the
 worker logs media ids and outcomes — a row id is not personal data; a key
@@ -355,12 +356,6 @@ from app.models import (
 )
 from app.models.enums import PUBLICATION_STATE
 from app.services import processing, publication
-# The entry to the destruction ladder lives in services/destruction.py
-# since CK-59 (CK-58 put it here, and the API importing this module for it
-# pulled processing — Pillow — into the web process). Re-exported so the
-# ladder reads whole from the module that runs it — claim_next, this entry,
-# handle_destroying — and so CK-58's pins resolve it by this name unedited.
-from app.services.destruction import mark_for_destruction  # noqa: F401
 from app.services.keeping import PHOTOGRAPH_BYTES
 from app.services.processing import Rendition, Undecodable
 from app.services.storage import (
@@ -935,8 +930,8 @@ async def handle_destroying(
 
     # 2. ONE transaction: the guarded rung first, so a claim lost to a
     # reclaim writes nothing at all, then the derivative rows that now
-    # describe nothing. The row itself survives, words and all (bin record
-    # §7.2) — it is invisible because of the rung, not because it is empty.
+    # describe nothing. The row itself survives, its words already gone at
+    # the mark (CK-108) — invisible because of the rung, and empty of words.
     applied = await _settle(
         db,
         row,

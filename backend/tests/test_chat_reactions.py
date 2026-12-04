@@ -64,6 +64,7 @@ from tests.test_chat import (
 from tests.test_chat_container import _container
 from tests.test_double_requests import _until_the_route_waits_or_finishes
 from tests.test_gatherings import _create as _create_standalone
+from tests.test_gatherings import _create_memorial, _plant_memorial
 from tests.test_group_gatherings import _create_in_group
 from tests.test_group_membership import ADMIN, MEMBER, _cast, _leave, _person_id
 from tests.test_groups import MISSING
@@ -164,10 +165,9 @@ async def _old_message(db_session_factory, group_id: str, address: str = MEMBER,
     return await _plant_message(db_session_factory, container, address, body, at="now() - interval '1 hour'")
 
 
-async def _memorial(client, headers, **overrides) -> dict:
-    return await _create_standalone(
-        client, headers, gathering_type="memorial", title="For Edith", memorial_decedent_name="Edith Hanson", **overrides
-    )
+async def _memorial(client, headers, db_session_factory) -> dict:
+    """A standalone memorial, planted (CK-108: the route refuses the type)."""
+    return await _create_memorial(client, headers, db_session_factory, decedent="Edith Hanson")
 
 
 # --- adding and taking away, by seat ------------------------------------------------------
@@ -545,17 +545,9 @@ async def test_a_memorials_reactions_never_carry_a_number(client, capsys, db_ses
     in a standalone memorial and in a group's. Everywhere else the number is
     there."""
     cast = await _cast(client, capsys, db_session_factory)
-    standalone = (await _memorial(client, cast.admin))["id"]
-    in_group = (
-        await _create_in_group(
-            client,
-            cast.admin,
-            cast.group_id,
-            gathering_type="memorial",
-            title="For Edith",
-            memorial_decedent_name="Edith Hanson",
-        )
-    )["id"]
+    standalone = (await _memorial(client, cast.admin, db_session_factory))["id"]
+    in_group = (await _create_in_group(client, cast.admin, cast.group_id, title="For Edith"))["id"]
+    await _plant_memorial(db_session_factory, in_group, "Edith Hanson")
     ordinary = (await _create_in_group(client, cast.admin, cast.group_id, title="Sunday dinner"))["id"]
     for gid in (standalone, in_group):
         message = (await _sent(await _xsend(client, cast.admin, gid, "We miss her")))["id"]
@@ -654,7 +646,7 @@ async def test_who_reacted_is_names_alone_oldest_first_in_the_kinds_order(client
         response = await _who(client, headers, message)
         assert response.status_code == 200 and response.json() == expected
     # A memorial's is the same answer: there is no number in it to withhold.
-    memorial = (await _memorial(client, cast.admin))["id"]
+    memorial = (await _memorial(client, cast.admin, db_session_factory))["id"]
     message = (await _sent(await _xsend(client, cast.admin, memorial, "We miss her")))["id"]
     await _reacted(await _react(client, cast.admin, message, "heart"))
     assert (await _who(client, cast.admin, message)).json() == {

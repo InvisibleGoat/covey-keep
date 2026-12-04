@@ -154,12 +154,14 @@ test("a gathering's 422 on two fields puts focus on the first the form draws", a
   expect(document.activeElement).toBe(screen.getByLabelText('Ends (optional)'))
 })
 
-test("a memorial's 422 on the decedent's name puts focus on that field", async () => {
+// The form offers no memorial since CK-108; the server's refusal of one
+// lands on the type, where it is chosen.
+test("a gathering's 422 on its type puts focus on the type field", async () => {
   await open('/gatherings/new', 'New gathering')
-  fillGathering('memorial')
-  createGathering = { status: 422, detail: [field(['memorial_decedent_name'])] }
+  fillGathering()
+  createGathering = { status: 422, detail: [field(['gathering_type'])] }
   await held(createButton())
-  expect(document.activeElement).toBe(screen.getByLabelText("Decedent's name"))
+  expect(document.activeElement).toBe(screen.getByLabelText('Type of gathering'))
 })
 
 test('a 422 with no field on screen puts focus back on Create gathering', async () => {

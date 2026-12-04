@@ -482,6 +482,10 @@ export async function sendMessage(place: ChatPlace, words: string): Promise<Send
     })
     if (response.ok) return { status: 'sent', item: (await response.json()) as ChatItem }
     if (response.status === 404) return { status: 'notFound' }
+    // A server's failure is no refusal (CK-108): a 5xx may come after the
+    // message was written, so it is a lost answer, as a dropped connection
+    // is, and the hook checks at once whether it went.
+    if (response.status >= 500) return { status: 'unreachable' }
     return { status: 'refused', reason: await refusalOf(response) }
   } catch {
     return { status: 'unreachable' }

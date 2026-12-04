@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0039"
+EXPECTED_REVISION = "0040"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -1443,6 +1443,30 @@ async def verify(conn, ck: Checks) -> None:
         )
     else:
         ck.check(False, "media derivative integrity", "media/media_derivatives missing")
+
+    print("\n-- a destroyed photograph's words (0040, CK-108) --")
+    if {"media", "media_tags"} <= tables:
+        # Since CK-108 the marking statement clears a photograph's file name
+        # and caption and deletes its tags in the transaction that marks it
+        # `destroying` (services/destruction.py::mark_for_destruction), and
+        # 0040 did the same once for every row already marked or destroyed
+        # (database-schema decision 56). So no row on either rung holds a
+        # word a person wrote about it; a row here is a mark that went
+        # around the one statement, or one the old instance made in the
+        # deploy's window. Detail prints the count only, never a word.
+        wordy = await scalar(
+            conn,
+            "SELECT count(*) FROM media m WHERE m.status IN ('destroying', 'destroyed') "
+            "AND (m.filename IS NOT NULL OR m.caption IS NOT NULL "
+            "OR EXISTS (SELECT 1 FROM media_tags t WHERE t.media_id = m.id))",
+        )
+        ck.check(
+            wordy == 0,
+            "no photograph being or been destroyed keeps a file name, a caption or a tag",
+            f"{wordy} photograph(s) being or been destroyed still holding words",
+        )
+    else:
+        ck.check(False, "a destroyed photograph's words", "media/media_tags missing")
 
     print("\n-- media publish integrity (CK-36) --")
     if {"media", "media_derivatives", "gatherings"} <= tables:

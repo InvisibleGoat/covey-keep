@@ -171,8 +171,10 @@ BOTH_INDEXES = {"ix_gatherings_keeper_account_id", "ix_groups_keeper_account_id"
 # CK-102, gives `posts` a kind, its remover and the hold's CHECKs and adds
 # the `group_media` label, and touches neither; 0039, CK-104, creates
 # `post_reactions` and `chat_read_positions` and adds
-# `posts.reactions_updated_at`, and touches neither.)
-HEAD = "0039"
+# `posts.reactions_updated_at`, and touches neither; 0040, CK-108, clears
+# the words of every photograph being or been destroyed, and touches
+# neither.)
+HEAD = "0040"
 
 
 async def test_0024_round_trip_backfills_the_count_and_the_downgrade_is_genuine(

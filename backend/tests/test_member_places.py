@@ -105,6 +105,9 @@ from tests.test_photo_count import HEAD, _migrate, at_head_afterwards  # noqa: F
 from tests.test_rsvps import _get_rsvps, _put_rsvp
 
 BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+# A child process's limit is for what hangs, never for what is slow: one
+# named constant, the suite's 300 s (CK-108; the code root's first Gotcha).
+SUBPROCESS_LIMIT = 300
 
 # The verifier's total, pinned as a number (the CK-57 convention): 339 at
 # CK-76; CK-77 adds twenty-three (the places table's shape — the table, four
@@ -119,8 +122,8 @@ BACKEND_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # cover_image_id and the widened CHECK's definition, and eleven data lines),
 # so 438; and CK-92 adds twenty (the outside-invitation setting's shape,
 # `from_outside`'s, the dismissals table's, and two data lines; the
-# members-only line narrowed in place), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live.
-VERIFIER_TOTAL = 501
+# members-only line narrowed in place), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
+VERIFIER_TOTAL = 502
 
 LOGISTICS_FIELDS = ("occurrences", "rsvp_list_visibility")
 SUMMARY_FIELDS = ("next_occurrence", "occurrence_count")
@@ -859,7 +862,7 @@ async def test_the_backup_admin_column_is_gone_and_alembic_check_is_clean_with_n
     env = dict(os.environ)
     env["PYTHONIOENCODING"] = "utf-8"
     proc = subprocess.run(
-        [sys.executable, "-m", "alembic", "check"], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=180
+        [sys.executable, "-m", "alembic", "check"], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=SUBPROCESS_LIMIT
     )
     assert proc.returncode == 0, proc.stdout + proc.stderr
     assert "No new upgrade operations detected" in proc.stdout + proc.stderr

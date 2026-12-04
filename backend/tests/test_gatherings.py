@@ -12,8 +12,9 @@ CK-13 deletion lapse now has a real, API-created subject instead of a fixture.
 """
 
 from datetime import datetime, timezone
+from uuid import UUID
 
-from sqlalchemy import event, func, select
+from sqlalchemy import event, func, select, text
 
 from app.db import engine
 from app.models import (
@@ -54,6 +55,33 @@ async def _create(client, headers, **overrides) -> dict:
     response = await client.post("/gatherings", json=body, headers=headers)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+# The memorial is shelved (CK-108; Steven, 2026-12-03): `POST /gatherings`
+# refuses the type, and a memorial is what the dev deploy's existing ones are,
+# a gathering whose row says so. A test that needs one plants it: an ordinary
+# gathering made through the route, then its type and decedent's name written
+# together in one statement, which the CHECK allows.
+MEMORIAL_SQL = "UPDATE gatherings SET gathering_type = 'memorial', memorial_decedent_name = :name WHERE id = :id"
+
+
+async def _plant_memorial(db_session_factory, gathering_id: str, decedent: str = "Edith Hanson") -> None:
+    async with db_session_factory() as db:
+        await db.execute(text(MEMORIAL_SQL), {"name": decedent, "id": UUID(gathering_id)})
+        await db.commit()
+
+
+async def _create_memorial(
+    client, headers, db_session_factory, *, decedent: str = "Edith Hanson", **overrides
+) -> dict:
+    """A standalone memorial, planted: made as a potluck, then turned into a
+    memorial; the body is the gathering's detail read after."""
+    made = await _create(client, headers, title=overrides.pop("title", "For Edith"), **overrides)
+    await _plant_memorial(db_session_factory, made["id"], decedent)
+    detail = await client.get(f"/gatherings/{made['id']}", headers=headers)
+    assert detail.status_code == 200, detail.text
+    assert detail.json()["gathering_type"] == "memorial"
+    return detail.json()
 
 
 async def _account_for(db, address: str) -> Account:
@@ -206,40 +234,53 @@ async def test_an_org_hosted_gathering_reads_gated_by_the_backstop(
     assert item["requires_approval_override"] is None
 
 
-# --- the memorial gate, both directions ---------------------------------------
+# --- the memorial: shelved, and the decedent's name ---------------------------
+# Until CK-108 this was "the memorial gate, both directions": a memorial
+# needed a decedent's name, and anything else refused one. Since CK-108 a
+# create cannot reach the memorial direction — the type itself is refused at
+# `gathering_type`, with the one line THE WORDS approved — so that direction
+# went, and the other stays with a potluck. The memorial exemptions stay, read
+# on a planted memorial, and the PATCH tests below plant theirs.
+
+MEMORIAL_REFUSED = "A memorial can't be created."
 
 
-async def test_memorial_requires_decedent_name_both_directions(
+async def test_a_memorial_cannot_be_created_with_a_name_without_one_or_in_a_group(
+    client, capsys, db_session_factory
+):
+    headers = await _signed_in_headers(client, capsys, "memorialist@example.com")
+    group = await client.post("/groups", json={"name": "The Hansons"}, headers=headers)
+    assert group.status_code == 201, group.text
+    occurrences = [{"starts_at": "2026-09-01T18:00:00+00:00"}]
+    async with db_session_factory() as db:
+        before = await db.scalar(select(func.count()).select_from(Gathering))
+    for extra in (
+        {"memorial_decedent_name": "Edith Hanson"},
+        {},
+        {"memorial_decedent_name": "   "},
+        {"memorial_decedent_name": "Edith Hanson", "group_id": group.json()["id"]},
+    ):
+        response = await client.post(
+            "/gatherings",
+            json={"gathering_type": "memorial", "title": "For Edith", "occurrences": occurrences, **extra},
+            headers=headers,
+        )
+        assert response.status_code == 422, (extra, response.text)
+        (error,) = response.json()["detail"]
+        assert error["loc"] == ["body", "gathering_type"], extra
+        assert error["type"] == "value_error"
+        assert error["msg"] == f"Value error, {MEMORIAL_REFUSED}"
+    async with db_session_factory() as db:
+        assert await db.scalar(select(func.count()).select_from(Gathering)) == before
+
+
+async def test_only_a_memorial_carries_a_decedents_name_and_a_planted_one_keeps_its_exemptions(
     client, capsys, db_session_factory
 ):
     headers = await _signed_in_headers(client, capsys, "memorialist@example.com")
     occurrences = [{"starts_at": "2026-09-01T18:00:00+00:00"}]
 
-    # A memorial without a decedent name is a field-level 422 from the
-    # Pydantic layer — never the CHECK constraint surfacing as a 500.
-    response = await client.post(
-        "/gatherings",
-        json={"gathering_type": "memorial", "title": "For Edith", "occurrences": occurrences},
-        headers=headers,
-    )
-    assert response.status_code == 422
-    assert "memorial_decedent_name" in _field_errors(response)
-
-    # A blank name is no name.
-    response = await client.post(
-        "/gatherings",
-        json={
-            "gathering_type": "memorial",
-            "title": "For Edith",
-            "memorial_decedent_name": "   ",
-            "occurrences": occurrences,
-        },
-        headers=headers,
-    )
-    assert response.status_code == 422
-    assert "memorial_decedent_name" in _field_errors(response)
-
-    # And only a memorial carries one.
+    # Only a memorial carries one.
     response = await client.post(
         "/gatherings",
         json={
@@ -253,16 +294,11 @@ async def test_memorial_requires_decedent_name_both_directions(
     assert response.status_code == 422
     assert "memorial_decedent_name" in _field_errors(response)
 
-    body = await _create(
-        client,
-        headers,
-        gathering_type="memorial",
-        title="For Edith",
-        memorial_decedent_name="Edith Hanson",
-    )
+    body = await _create_memorial(client, headers, db_session_factory, decedent="Edith Hanson")
     assert body["memorial_decedent_name"] == "Edith Hanson"
 
-    # The CK-13 exemptions hold untouched for an API-created memorial: kept,
+    # The CK-13 exemptions hold untouched for a memorial the route made kept
+    # (the dev deploy's are such, and a planted one is the same row): kept,
     # yet excluded from usage and never stamped into grace.
     async with db_session_factory() as db:
         account = await _account_for(db, "memorialist@example.com")
@@ -479,15 +515,9 @@ async def test_patch_gathering_stamps_updated_at_and_limits_the_surface(
         assert gathering.title == "Renamed potluck"
 
 
-async def test_patch_decedent_name_only_on_a_memorial(client, capsys):
+async def test_patch_decedent_name_only_on_a_memorial(client, capsys, db_session_factory):
     headers = await _signed_in_headers(client, capsys, "corrector@example.com")
-    memorial = await _create(
-        client,
-        headers,
-        gathering_type="memorial",
-        title="For Edith",
-        memorial_decedent_name="Edith Hansen",
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith Hansen")
     response = await client.patch(
         f"/gatherings/{memorial['id']}",
         json={"memorial_decedent_name": "Edith Hanson"},
@@ -1007,13 +1037,7 @@ async def test_gathering_patch_refuses_explicit_null_on_both_fields(
     refusal), and it is already NULL on everything else. The absent leg holds
     too: a title-only patch leaves the decedent's name alone."""
     headers = await _signed_in_headers(client, capsys, "keeper@example.com")
-    memorial = await _create(
-        client,
-        headers,
-        gathering_type="memorial",
-        title="For Edith",
-        memorial_decedent_name="Edith Hanson",
-    )
+    memorial = await _create_memorial(client, headers, db_session_factory, decedent="Edith Hanson")
 
     response = await client.patch(
         f"/gatherings/{memorial['id']}",

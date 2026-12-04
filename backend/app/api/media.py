@@ -1303,13 +1303,12 @@ def _visible_media(ctx: AuthContext, now: datetime):
 
     (1) A ROW IN DESTRUCTION IS VISIBLE TO NOBODY (CK-54), whatever its
     publication state. The
-    bin record §7.2 keeps a destroyed photograph's `media` row — its
-    filename, its caption, its tags — for the audit trail, on the stated
-    ground that *a photograph captioned "Jenny at bat" was deleted* records
-    what was lost where *something was deleted* does not; the property that
-    makes that safe is that THE WORDS ARE UNREACHABLE BY ANY LIST, SEARCH
-    OR SURFACE, and that record says it "follows from the row leaving
-    `ready`". It does not follow on its own — every branch above turns on
+    bin record §7.2 kept a destroyed photograph's `media` row — and until
+    CK-108 its filename, its caption and its tags, which the mark now
+    clears (database-schema decision 56). The row is still kept, with its
+    provenance, and it must be UNREACHABLE BY ANY LIST, SEARCH OR SURFACE;
+    that record says it "follows from the row leaving `ready`". It does
+    not follow on its own — every branch above turns on
     `publication_state`, so a destroyed `live` row would go on being
     listed. So the exclusion is written here, in the one criterion both
     read endpoints (and the words patch, and the review acts) apply, rather
@@ -2397,12 +2396,11 @@ async def destroy_media(
     second. The room is freed the moment this returns; the worker deletes
     the three published objects and commits `destroyed` within a poll.
 
-    THE ROW SURVIVES, WORDS AND ALL (bin record §7.2): filename, caption,
-    tags, uploader, gathering, timestamps. A caption is not a likeness, and
-    *a photograph captioned "Jenny at bat" was deleted* is an audit trail
-    where *something was deleted* is not — and the row is unreachable from
-    the moment this commits, because `_visible_media` excludes the
-    destruction rungs.
+    THE ROW SURVIVES, WITHOUT ITS WORDS (CK-108; database-schema decision
+    56): uploader, gathering, timestamps; its filename and caption cleared
+    and its tags deleted by the mark, so the answer here carries neither.
+    It is unreachable from the moment this commits, because
+    `_visible_media` excludes the destruction rungs.
 
     WHAT THIS DOES NOT REACH, so no copy may claim it does: a photograph
     already in a PRINTED BOOK (consent record §1's edge — the print file is

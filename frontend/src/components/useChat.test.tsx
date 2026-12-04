@@ -596,7 +596,7 @@ describe('sending', () => {
     for (const [status, detail, reason] of [
       [422, [{ type: 'string_too_long' }], 'too_long'],
       [429, { code: 'too_many_messages' }, 'too_many'],
-      [500, 'x', 'other'],
+      [400, 'x', 'other'],
     ] as const) {
       const sent = await start<SendResult>(() => chat.send('Hello'))
       await last(/chat$/, 'POST').answer(status, { detail })
@@ -617,6 +617,34 @@ describe('sending', () => {
     expect([sent.value, ids()]).toEqual([{ status: 'sent' }, ['old', 'm']])
     expect([chat.newest, chat.settled]).toEqual([newest + 1, null])
   })
+
+  // A 5xx is a lost answer, never a refusal (CK-108): the server may have
+  // written the message before it failed, so the check says which.
+  for (const status of [500, 502, 503]) {
+    it(`answered ${status}, checks at once, and was sent where that brings its words`, async () => {
+      const old = mine('old', '14:00:01.000000', 'Hello')
+      await openGroup(chatPage([old]))
+      const sent = await start<SendResult>(() => chat.send('Hello'))
+      await last(/chat$/, 'POST').answer(status, { detail: 'x' })
+      expect(checks()).toHaveLength(1)
+      expect(sent.value).toBeNull()
+      const newest = chat.newest
+      await last(CHECK).answer(200, chatChanges([mine('m', '15:00:01.000000', 'Hello'), old]))
+      expect([sent.value, ids()]).toEqual([{ status: 'sent' }, ['old', 'm']])
+      expect([chat.newest, chat.settled]).toEqual([newest + 1, null])
+    })
+
+    it(`answered ${status}, was not sent where the check brings no message of the caller’s with those words`, async () => {
+      const old = mine('old', '14:00:01.000000', 'Hello')
+      await openGroup(chatPage([old]))
+      const sent = await start<SendResult>(() => chat.send('Hello'))
+      await last(/chat$/, 'POST').answer(status, { detail: 'x' })
+      expect(checks()).toHaveLength(1)
+      await last(CHECK).answer(200, chatChanges([old, at('theirs', '15:00:01.000000', { body: 'Hello' })]))
+      expect(sent.value).toEqual({ status: 'refused', reason: 'unreachable' })
+      expect(ids()).toEqual(['old', 'theirs'])
+    })
+  }
 
   it('whose answer was lost was not sent where no message of the caller’s has those words', async () => {
     const old = mine('old', '14:00:01.000000', 'Hello')

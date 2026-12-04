@@ -94,7 +94,11 @@ async def forget_in_every_chat(db: AsyncSession, person_id: UUID) -> None:
     stamped, so an open chat drops them at its next check; a held message's
     reactions are shown to nobody, so only a live one is. The messages are
     locked in the order of their ids first, so two accounts deleted at once
-    take turns. Never commits."""
+    take turns. The lock is `FOR NO KEY UPDATE`, which is what
+    `with_for_update(key_share=True)` asks for and what is meant: two
+    deletions wait on each other's, and a new reaction's foreign key,
+    which takes `FOR KEY SHARE`, never waits on it (pinned by its SQL in
+    tests/test_chat_reading.py, CK-108). Never commits."""
     await db.execute(delete(ChatReadPosition).where(ChatReadPosition.person_id == person_id))
     reacted_to = select(PostReaction.post_id).where(PostReaction.person_id == person_id)
     live = Post.publication_state == PublicationState.LIVE

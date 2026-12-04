@@ -106,6 +106,9 @@ from tests.test_media_reads import _url as _media_url
 from tests.test_race_backstops import _sql, _stage
 
 BACKEND_DIR = pathlib.Path(__file__).resolve().parent.parent
+# A child process's limit is for what hangs, never for what is slow: one
+# named constant, the suite's 300 s (CK-108; the code root's first Gotcha).
+SUBPROCESS_LIMIT = 300
 MISSING = "00000000-0000-0000-0000-000000000000"
 SHARED = "shared@example.com"
 LEFT = "left@example.com"
@@ -114,8 +117,8 @@ URL_KEYS = {"layer", "content_type", "size_bytes", "url", "method", "expires_in"
 # The verifier's total at 0035: 361 at CK-77, and CK-83a's twenty-four — the
 # six cover columns' shapes on gatherings and groups (nullability, the two
 # FKs each with no delete rule, cover_set_at's type, the CHECKs and the
-# partial indexes: ten a table) and four data lines; 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live.
-VERIFIER_TOTAL = 501
+# partial indexes: ten a table) and four data lines; 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
+VERIFIER_TOTAL = 502
 
 
 def _now() -> datetime:
@@ -1018,7 +1021,7 @@ def test_the_import_boundary_holds():
         "print('app.api.covers' in sys.modules, 'app.services.covers' in sys.modules, loaded)"
     )
     result = subprocess.run(
-        [sys.executable, "-c", probe], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=60
+        [sys.executable, "-c", probe], cwd=BACKEND_DIR, env=env, capture_output=True, text=True, timeout=SUBPROCESS_LIMIT
     )
     assert result.returncode == 0, result.stderr
     assert result.stdout.strip() == "True True []", result.stdout
