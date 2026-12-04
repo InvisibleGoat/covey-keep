@@ -69,7 +69,7 @@ What is DERIVED, and never stored, is unchanged in its rule:
   window) — and a surface that shows this number as "your photos" is the
   defect the bin record §4 exists to prevent. Since CK-54 the two columns
   DO drop, in one statement, where a photograph is destroyed
-  (api/media.py's marking statement); removal alone still frees nothing.
+  (services/destruction.py::mark_for_destruction); removal alone still frees nothing.
 - Grace state is derived from ONE timestamp (`last_keeper_left_at`) plus the
   policy constants below — never persisted. Under one keeper "the last
   keeper left" and "the keeper left" are the same event, so the stamp's
@@ -483,8 +483,8 @@ async def keep(
     TRANSFER — atomic, needing the recipient's headroom, its own act with
     its own surface (record §4) — and this function is not it. Nothing
     written on refusal. A gathering that belongs to a group has no keeper of
-    its own to write (the CHECK refuses the row); keeping the group is Arc
-    B's surface."""
+    its own to write (the CHECK refuses the row); the group's keeper keeps
+    it, written at the group's creation since CK-75."""
     now = now or datetime.now(timezone.utc)
     if gathering.keeper_account_id is not None:
         raise ValueError(

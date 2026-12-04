@@ -26,9 +26,9 @@ their gatherings); a newcomer's rows for the group's UPCOMING gatherings
 are written when they join (services/groups.py, called by the two
 admission paths). A group gathering never
 moves between groups and never gains a group after creation (the archive
-record §9; `GatheringPatch` forbids the field). It is MEMBERS ONLY until
-sharing outside the group ships: api/invitations.py refuses an emailed
-invitation to it with a 409 `members_only`. Every gathering body carries
+record §9; `GatheringPatch` forbids the field). It is MEMBERS ONLY while
+its outside invitations are off (CK-92), the default: api/invitations.py
+then refuses an emailed invitation to it with a 409 `members_only`. Every gathering body carries
 `group` — `{"id", "name"}` or null — and, since CK-83a, `cover` —
 `{"source": "photo", "media_id", "set_at"}` or null, the memory view
 included (set and cleared by api/covers.py; cleared too when the photograph

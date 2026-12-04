@@ -137,16 +137,16 @@ PURGE_GRACE = timedelta(hours=1)
 # must never grow one: a windowed count would hide the older rows that
 # still consume the allowance (no route reads it since CK-65 — the
 # refusal's bin clause is retired — and its next reader, a sweep-gated
-# keeper surface, needs the same rule). Past this window a removed
-# photograph is invisible to everyone and still charged; the 30-day SWEEP
-# that makes the two clocks coincide is Phase B. CK-54 built the
-# destruction they both reach.
+# keeper surface, needs the same rule). At this window the sweep (CK-59,
+# on since 2026-10-19) marks a removed photograph for destruction, so the
+# two clocks coincide. CK-54 built the destruction they both reach.
 #
-# ONE NUMBER, TWO READERS (CK-58; bin record §6 — the CK-34 discipline of
+# ONE NUMBER, FOUR READERS (CK-58; bin record §6 — the CK-34 discipline of
 # two mechanisms on one constant). `api/media.py::_visible_media` reads it
 # as the window in which the uploader can still see, and so retrieve, a
-# removed photograph; the sweep (CK-59, in the worker) will read it as the
-# age at which a removed photograph is marked for destruction. Those are
+# removed photograph; the bin sweep (CK-59, in the worker) reads it as the
+# age at which a removed photograph is marked for destruction; since CK-102
+# the chat's hold and the message sweep read it the same two ways. Those are
 # two clocks that must show one number — a bin a person can still see into
 # after the sweep has emptied it, or one emptied before they could, is the
 # defect — and a second copy of the number is how they drift, arriving
@@ -154,7 +154,7 @@ PURGE_GRACE = timedelta(hours=1)
 # definition). It lives HERE, not in the router, because the worker must
 # not import the API layer, and retention is its subject. It is NOT a
 # purge_stale input: the sweep destroys through the marking statement
-# (services/ingest.py::mark_for_destruction), never through a purge, and
+# (services/destruction.py::mark_for_destruction, since CK-59), never through a purge, and
 # a removed photograph is content, not an ephemeral row.
 REMOVED_BIN = timedelta(days=30)
 

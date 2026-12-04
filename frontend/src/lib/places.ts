@@ -27,8 +27,9 @@ export type Place = 'invited' | 'shared_with' | 'left_out'
 // The three choices, in the order a member's row offers them.
 export const PLACES: readonly Place[] = ['invited', 'shared_with', 'left_out']
 
-// THE ONE TABLE. *Sees the photos* stays true when posts arrive, where
-// "Photos only" would not; *Kept a surprise* says the person won't know,
+// THE ONE TABLE. *Sees the photos* was chosen over "Photos only" for when
+// posts arrived; since CK-102 a member only shared with reads no gathering's
+// chat, and it holds. *Kept a surprise* says the person won't know,
 // without the harshness of "excluded" (record §11).
 export const PLACE_LABELS: Record<Place, string> = {
   invited: 'Invited',

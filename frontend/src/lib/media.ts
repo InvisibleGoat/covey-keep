@@ -696,9 +696,10 @@ export function mediaStateMessage(
       // and any co-hosts" from the host's seat (true whether or not co-hosts
       // exist), "the host and co-hosts" from a co-host's. Neither says
       // ANYTHING about what happens at the window's end — not "deleted
-      // after", not "emptied", not "cleared" — because nothing is enforced
-      // there today: the automatic clear (CK-59's sweep) ships switched
-      // off, and until it is on nothing clears a bin. What IS enforced is
+      // after", not "emptied", not "cleared" — because nothing was enforced
+      // there when it was written: the automatic clear (CK-59's sweep)
+      // shipped switched off. It has been on since 2026-10-19, and whether
+      // these lines should now say so is a copy decision not yet made. What IS enforced is
       // that at the window's close the reader stops seeing the photograph
       // and can no longer put it back, and "you can put it back for N more
       // days" claims exactly that and no more. (Until CK-64: "Removed.

@@ -283,10 +283,10 @@ class Gathering(Base):
     # never show it as "your photos" (charged = visible + in the bin; only
     # this one is a column). NEITHER COLUMN IS DECREMENTED ON REMOVAL: a
     # removed photograph holds its layers, and removal frees nothing.
-    # DESTRUCTION DOES, since CK-54: api/media.py's marking statement drops
-    # both columns TOGETHER, in one statement, as this one raises them -
+    # DESTRUCTION DOES, since CK-54: services/destruction.py::mark_for_destruction
+    # drops both columns TOGETHER, in one statement, as this one raises them -
     # and a later writer that decrements only one would diverge them. The
-    # 30-day SWEEP that destroys on a clock is Phase B and owes the same
+    # 30-day sweep (CK-59) destroys on a clock through that same
     # one statement. Same
     # reasoning as total_bytes under the never-stored rule: a maintained
     # fact about THIS gathering, an input to the account-level sum computed

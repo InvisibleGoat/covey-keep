@@ -163,12 +163,12 @@ which only one is the gathering's ordinary read audience:
            the resolved keeper was a term here), never a left-out member.
            Since CK-41 the state of every photograph in a gathering that
            resolves open through the publication ladder (every gathering
-           today); since CK-43 also what the host's publish writes where a
+           whose host has not turned review on); since CK-43 also what the host's publish writes where a
            gathering resolves gated.
   pending  THE UPLOADER AND THE HOST, AND NOBODY ELSE — a co-host is
            nobody here (CK-68: reserved, co-hosts §4). A row not yet
            `ready`, or a `ready` one in a gathering that resolves gated
-           (none on the deploy until a host can gate one — CK-44). The
+           (a host gates one by turning review on, CK-44). The
            machine finished (`ready`); the person did not approve. A keeper is not an approver, and an
            invitation grants visibility of the gathering, never of
            unreviewed media (record §5; the-book-model §10: publication is

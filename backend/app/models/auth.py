@@ -131,7 +131,7 @@ class WebauthnChallenge(Base):
 
 class TosAcceptance(Base):
     """Affirmative ToS acceptance, captured at account creation (roadmap §2).
-    The copy doesn't exist yet; the versioned record does."""
+    The copy is routes/Tos.tsx (version 6); this row records the version accepted."""
 
     __tablename__ = "tos_acceptances"
 

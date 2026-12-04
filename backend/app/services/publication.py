@@ -32,7 +32,8 @@ answer wins, and a rung with no producer answers None and is passed over.
                    The host's explicit choice, and it outranks everything
                    beneath it, the backstop included: the admin owns the
                    switch and we never do (record §5). Producer: CK-44's
-                   override surface. Nothing writes it until then.
+                   `requires_approval_override` on PATCH /gatherings/{id},
+                   the host's alone.
 
   2. GROUP         The home group's default — ONE group, the belongs-to
                    link (decisions/2026-09-02-groups-as-homes.md §3), never
@@ -88,7 +89,8 @@ answer wins, and a rung with no producer answers None and is passed over.
                    rung higher. Producer of a `true`: the templates work,
                    which adds TEAM / CONGREGATION rows carrying it.
 
-  4. JOIN_SHAPE    How a person gets in — the only rung with a producer.
+  4. JOIN_SHAPE    How a person gets in. Rungs 1 (CK-44) and 3 (CK-76)
+                   have producers too.
                    PRIVATE (a specific invitation, or membership of an
                    invited group) → open: the people in the gathering
                    invited each other, and publication does not wait.
@@ -102,8 +104,8 @@ answer wins, and a rung with no producer answers None and is passed over.
 Every gathering in the database is privately joined and person-hosted (or
 hostless); a groupless one resolves OPEN at rung 4, and since CK-76 a
 gathering in a household group resolves OPEN at rung 3 — so every one
-resolves open, and `live`, a state no media row had ever held before 0019,
-is reachable.
+inherits open, and only its host's own setting (rung 1, CK-44) gates one;
+`live`, a state no media row had ever held before 0019, is reachable.
 
 What "open" means, and does not (record §6, §9): open means `ready → live`
 on processing completion. It does not mean reviewed. A gathering that
@@ -139,9 +141,9 @@ class JoinShape(str, Enum):
 
 
 class Source(str, Enum):
-    """Which rung answered. Returned with every resolution so CK-44's
-    accuracy statement (record §5) can say what the host is overriding
-    without re-deriving the ladder."""
+    """Which rung answered. Returned with every resolution; no body carries
+    it, because CK-44's accuracy statement needed only the inherited
+    answer."""
 
     HOST = "HOST"
     GROUP = "GROUP"
@@ -172,9 +174,10 @@ def resolve(
     host_setting     rung 1 — gatherings.requires_approval (NULL = inherit)
     group_default    rung 2 — the home group's default (always None today)
     template_default rung 3 — the type's template via the home group
-                     (always None today)
-    join_shape       rung 4 — PRIVATE opens, PUBLIC gates (the only rung
-                     with a producer; PRIVATE everywhere today)
+                     (False for a household group's gathering since CK-76;
+                     None for a standalone one)
+    join_shape       rung 4 — PRIVATE opens, PUBLIC gates (PRIVATE
+                     everywhere today; PUBLIC has no producer yet)
     host_kind        the backstop's fact — the host account's kind, None
                      for a hostless (claimable) gathering, which the
                      backstop does not fire on (there is no organisation

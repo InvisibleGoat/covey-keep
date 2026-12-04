@@ -101,8 +101,8 @@ import { useViewerEntry } from './useViewerEntry'
 // 2. THE COPY IS DERIVED FROM publication_state, NEVER FIXED. A `pending`
 //    row is visible to its uploader and the host, and nobody else
 //    (decisions/2026-09-09-who-may-see-an-unapproved-photograph.md); for a
-//    private, person-owned gathering — every gathering today — the worker
-//    moves a ready row to `live` on completion with no review step ever
+//    gathering that resolves open — its host has not turned review on
+//    (CK-44) — the worker moves a ready row to `live` on completion with no review step
 //    (decisions/2026-09-09-consent-gate-defaults.md §1, built at CK-41). So
 //    for a gathering that resolves OPEN no copy here implies a reviewer, an
 //    approval queue, or a "waiting for approval" — nobody reviews, and the

@@ -835,9 +835,9 @@ async def handle_claimed(
     # statement beside this one. Removal decrements NEITHER - a removed
     # photograph keeps its layers in the bin (removed and still stored,
     # whatever its age) - and since CK-54 DESTRUCTION decrements both, in
-    # one statement, the mirror of this one: api/media.py's marking
+    # one statement, the mirror of this one: services/destruction.py's marking
     # statement, where the row leaves `ready` and the two columns drop
-    # together. The 30-day SWEEP that does this on a clock is Phase B.
+    # together. The 30-day sweep (CK-59) calls the same one on a clock.
     await db.execute(
         update(Gathering)
         .where(Gathering.id == row.gathering_id)

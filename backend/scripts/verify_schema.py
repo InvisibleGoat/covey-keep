@@ -1569,11 +1569,11 @@ async def verify(conn, ck: Checks) -> None:
         #
         # DELIBERATELY NOT ASSERTED: "no ready+pending row exists in a
         # gathering that resolves open." It is true the instant 0019 runs
-        # and CK-44 can legitimately break it — a host who turns review
-        # off later does not retroactively publish what waited, and
-        # whether they may is CK-44's decision to make. That check belongs
-        # to CK-41's deploy verification (WORKING-ON-NOW check (dy)), run
-        # once, not to a standing verifier.
+        # and CK-44 can legitimately break it — CK-44 decided that a host
+        # who turns review off later publishes nothing that waited, so this
+        # stays unasserted. That check belonged to CK-41's deploy
+        # verification (WORKING-ON-NOW check (dy)), run once, not to a
+        # standing verifier.
         live_unready = await scalar(
             conn,
             "SELECT count(*) FROM media WHERE publication_state = 'live' "
@@ -3534,9 +3534,9 @@ async def verify(conn, ck: Checks) -> None:
         # writes one. A held message is deleted by the sweep at its window,
         # so the count can fall; never a failure.
         "posts",
-        # `post_reactions` and `chat_read_positions` join at CK-104 (0039):
-        # zero on the deploy until the chat's next screens write one. Neither
-        # is reaped; each falls with what it hangs on.
+        # `post_reactions` and `chat_read_positions` join at CK-104 (0039),
+        # written since CK-105's screens. Neither is reaped; each falls with
+        # what it hangs on.
         "post_reactions",
         "chat_read_positions",
         "billing_customers",

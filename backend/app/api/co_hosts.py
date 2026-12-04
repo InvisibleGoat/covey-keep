@@ -28,8 +28,8 @@ account id the host could not already read, and the list below carries the
 same handle beside a display name and nothing else. Two consequences,
 recorded rather than discovered: a KEEPER who holds no accepted invitation
 has no handle the host can read and cannot be made a co-host through this
-surface (every keeper on the deploy is the host — the sponsorship shape
-exists only by psql — and the keeper surface is the trigger); and an
+surface (a group's gathering is kept by the group's keeper, who need not
+host it, CK-76 — and the keeper surface is the trigger); and an
 ANONYMIZED invitee is refused, because deletion ends co-hosting
 (services/keeping.py's deletion leg) and a later add must not undo it.
 
