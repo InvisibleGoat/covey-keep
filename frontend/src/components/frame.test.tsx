@@ -198,7 +198,7 @@ test('the two chats carry the frame and neither bar (CK-103): one <main>, the me
   }
 })
 
-test('no frameless route carries the frame — sign-in, the callback, the three landings, the notice, the email-change result, the account-deleted screen and the catch-all', async () => {
+test('no frameless route carries the frame — sign-in, the callback, the three landings, the notice, the email-change result, the deletion link page, the account-deleted screen and the catch-all', async () => {
   const frameless: [string, AuthState][] = [
     ['/', signedOut],
     ['/auth/callback', signedOut],
@@ -208,12 +208,15 @@ test('no frameless route carries the frame — sign-in, the callback, the three 
     ['/tos', signedOut],
     ['/email-change', signedOut],
     ['/account-deleted', signedOut],
+    // The deletion link's page (CK-109), unguarded as /email-change is.
+    ['/account-deletion', signedOut],
     ['/zz-ck82-nowhere', signedOut],
     // Signed in, the routes outside the frame stay outside too.
     ['/invitations/accept', signedIn],
     ['/groups/join', signedIn],
     ['/tos', signedIn],
     ['/email-change', signedIn],
+    ['/account-deletion', signedIn],
     ['/zz-ck82-nowhere', signedIn],
   ]
   for (const [address, auth] of frameless) {

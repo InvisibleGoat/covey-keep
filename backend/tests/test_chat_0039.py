@@ -24,7 +24,7 @@ from uuid import UUID
 
 from sqlalchemy import text
 
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_chat_container import _container
 from tests.test_chat_schema import _assert_green, _assert_red, _planted, _planted_many
 from tests.test_gatherings import _signed_in_headers
@@ -67,9 +67,10 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # takes the message's reactions, and one more data line says no message that
 # isn't live carries one: 501. THE PIN MOVED again at CK-108, with its
 # reason: one data line says no photograph being or been destroyed keeps a
-# file name, a caption or a tag (tests/test_destroyed_words.py). 502 is the
-# count every verifier pin in the suite reads since.
-assert VERIFIER_TOTAL == 484 + NEW_LINES + 1 == 502
+# file name, a caption or a tag (tests/test_destroyed_words.py): 502; and
+# CK-109's six on the deletion links make 508, the count every verifier pin
+# in the suite reads since.
+assert VERIFIER_TOTAL == 484 + NEW_LINES + 1 + 6 == 508
 
 
 # --- the round trip -------------------------------------------------------------------
@@ -119,9 +120,10 @@ async def _shape(db_session_factory) -> dict:
 
 AT_0039 = {
     # THE PIN MOVED at CK-108, with its reason: the head is 0040 (a destroyed
-    # photograph's words), which touches nothing of 0039's; its shape is what
+    # photograph's words), which touches nothing of 0039's, and again at CK-109,
+    # the head 0041 (the deletion links); its shape is what
     # is checked, unchanged.
-    "head": "0040",
+    "head": "0041",
     "labels": KINDS,
     "stamp": ["timestamp with time zone:YES"],
     "reactions": {"post_id:NO", "person_id:NO", "kind:NO", "created_at:NO"},
@@ -326,7 +328,7 @@ async def test_the_verifiers_0039_data_lines_pass_and_each_fails_on_its_plant(cl
     ):
         marked = await client.put(address, json={"through": through}, headers=headers)
         assert marked.status_code == 204, (address, marked.text)
-    deleted = await client.post("/me/delete", json=DELETE_BODY, headers=joiner)
+    deleted = await delete_account(client, joiner)
     assert deleted.status_code == 204, deleted.text
     async with db_session_factory() as db:
         join_line = await db.scalar(text("SELECT id FROM posts WHERE kind::text = 'joined'"))

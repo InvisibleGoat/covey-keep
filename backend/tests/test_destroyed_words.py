@@ -32,8 +32,9 @@ VERSIONS = Path(__file__).resolve().parents[1] / "alembic" / "versions"
 LABEL = "no photograph being or been destroyed keeps a file name, a caption or a tag"
 
 # 501 at head 0039 (CK-104's fix-up); CK-108's one data line makes 502, the
-# count every verifier pin in the suite reads since.
-assert VERIFIER_TOTAL == 501 + 1 == 502
+# count every verifier pin in the suite read until CK-109's six made 508
+# (tests/test_account_deletion_link.py).
+assert VERIFIER_TOTAL == 501 + 1 + 6 == 508
 
 
 async def _words(db_session_factory, media_id: str) -> tuple:

@@ -89,6 +89,7 @@ from app.services.storage import (
     quarantine_key,
 )
 from app.worker import IDLE_JITTER, IDLE_POLL, Poll, poll_cover_once, run
+from tests.test_account_deletion import delete_account
 from tests.test_covers import (
     GATHERINGS,
     GROUPS,
@@ -117,8 +118,8 @@ FIXTURES = BACKEND_DIR / "tests" / "fixtures" / "media"
 # named constant, the suite's 300 s (CK-108; the code root's first Gotcha).
 SUBPROCESS_LIMIT = 300
 # The verifier's total at 0037 (test_covers.py says how it got here): 438 at
-# 0036, 458 since CK-92's twenty, 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
-VERIFIER_TOTAL = 502
+# 0036, 458 since CK-92's twenty, 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
+VERIFIER_TOTAL = 508
 UPLOAD_KEYS = {"cover_image", "upload"}
 IMAGE_BODY_KEYS = {"id", "status", "failure_reason"}
 
@@ -1086,7 +1087,7 @@ async def test_the_uploader_deleting_their_account_leaves_the_cover(
     images = {}
     for kind in (GATHERINGS, GROUPS):
         images[kind] = await _ready_cover(client, db_session_factory, store, worker, w.co_admin, kind, _subject(w, kind))
-    deleted = await client.post("/me/delete", json={"confirm": "DELETE"}, headers=w.co_admin)
+    deleted = await delete_account(client, w.co_admin)
     assert deleted.status_code == 204, deleted.text
     for kind in (GATHERINGS, GROUPS):
         _media_id, cover_image_id, _set_at, set_by = await _pointer(db_session_factory, kind, _subject(w, kind))

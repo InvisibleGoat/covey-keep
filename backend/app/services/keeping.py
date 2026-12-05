@@ -86,7 +86,7 @@ What is DERIVED, and never stored, is unchanged in its rule:
 
 Live callers: gathering creation (api/gatherings.py, CK-16) via keep — the
 creator becomes keeper in the same transaction that births the gathering —
-the account deletion path (profile.py) via
+the account deletion path (services/account_deletion.py) via
 lapse_kept_statuses — which since CK-68 also ends the account's CO-HOSTING
 (its `gathering_co_hosts` rows deleted in the same transaction that
 relinquishes host; co-hosts §8), and the upload-intent endpoint (api/media.py, CK-34;
@@ -743,7 +743,7 @@ async def lapse_kept_statuses(
     gathering that just lost its keeper is stamped exactly as unkeep would
     stamp it — an anonymized account cannot answer for a gathering's
     photographs. Called from the account deletion transaction
-    (profile.py); the caller commits.
+    (services/account_deletion.py); the caller commits.
 
     Four writes, each guarded on the column — or, for the fourth, on the
     co-host relation's own key — and never on a keeper relation:

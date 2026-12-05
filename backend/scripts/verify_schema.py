@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0040"
+EXPECTED_REVISION = "0041"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3518,6 +3518,80 @@ async def verify(conn, ck: Checks) -> None:
         ck.check(kept_places == 0, "no reading position is a deleted account's", f"{kept_places} left behind")
     else:
         ck.check(False, "reactions and reading positions integrity", "a table is missing")
+
+    # --- Deletion links (CK-109, 0041) ---------------------------------------
+    # One asked-for deletion: a person's id, a token's hash and three times.
+    # No address, no IP, no session (database-schema decision 57).
+    print("\n-- deletion links (CK-109, 0041) --")
+    link_columns = columns.get("account_deletion_requests", {})
+    ck.check(
+        link_columns
+        == {
+            "id": False,
+            "person_id": False,
+            "token_hash": False,
+            "expires_at": False,
+            "consumed_at": True,
+            "created_at": False,
+        },
+        "account_deletion_requests holds id, person_id, token_hash, expires_at, consumed_at (nullable) "
+        "and created_at, and nothing else",
+        f"found {link_columns!r}",
+    )
+    link_fks = sorted(
+        tuple(row)
+        for row in (
+            await conn.execute(
+                text(
+                    "SELECT c.confrelid::regclass::text, c.confdeltype::text FROM pg_constraint c "
+                    "JOIN pg_class t ON t.oid = c.conrelid "
+                    "WHERE t.relname = 'account_deletion_requests' AND c.contype = 'f'"
+                )
+            )
+        ).all()
+    )
+    ck.check(
+        link_fks == [("people", "a")],
+        "account_deletion_requests references people alone, with no delete rule",
+        f"found {link_fks!r}",
+    )
+    link_index = await index_shape(conn, "ix_account_deletion_requests_person_id")
+    ck.check(
+        link_index is not None
+        and link_index[0] == "account_deletion_requests"
+        and link_index[1].endswith("(person_id)"),
+        "index ix_account_deletion_requests_person_id is on account_deletion_requests (person_id)",
+        f"found {link_index!r}",
+    )
+    link_unique = await index_shape(conn, "uq_account_deletion_requests_token_hash")
+    ck.check(
+        link_unique is not None
+        and link_unique[0] == "account_deletion_requests"
+        and "UNIQUE" in link_unique[1]
+        and link_unique[1].endswith("(token_hash)"),
+        "account_deletion_requests.token_hash is unique",
+        f"found {link_unique!r}",
+    )
+
+    # DATA. A link is spent exactly when its person is deleted: the deletion
+    # consumes one link and deletes every other of the person's, run out or
+    # not, in its one transaction, and nothing else consumes one.
+    if {"account_deletion_requests", "people"} <= tables:
+        waiting = await scalar(
+            conn,
+            "SELECT count(*) FROM account_deletion_requests r JOIN people p ON p.id = r.person_id "
+            "WHERE p.anonymized_at IS NOT NULL AND r.consumed_at IS NULL",
+        )
+        ck.check(waiting == 0, "no deletion link waits for a deleted account", f"{waiting} waiting")
+        spent = await scalar(
+            conn,
+            "SELECT count(*) FROM account_deletion_requests r JOIN people p ON p.id = r.person_id "
+            "WHERE p.anonymized_at IS NULL AND r.consumed_at IS NOT NULL",
+        )
+        ck.check(spent == 0, "no deletion link is spent for a live account", f"{spent} spent")
+    else:
+        ck.check(False, "no deletion link waits for a deleted account", "a table is missing")
+        ck.check(False, "no deletion link is spent for a live account", "a table is missing")
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

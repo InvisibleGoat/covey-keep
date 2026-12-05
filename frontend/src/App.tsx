@@ -4,6 +4,7 @@ import { AppUpdateProvider } from './components/AppUpdateProvider'
 import { Frame } from './components/Frame'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
 import { RequireAuth } from './components/RequireAuth'
+import { AccountDeletion } from './routes/AccountDeletion'
 import { AccountDeleted } from './routes/AccountDeleted'
 import { AuthCallback } from './routes/AuthCallback'
 import { Calendar } from './routes/Calendar'
@@ -97,6 +98,7 @@ function App() {
         <Route path="/invitations/accept" element={<InvitationAccept />} />
         <Route path="/tos" element={<Tos />} />
         <Route path="/email-change" element={<EmailChangeResult />} />
+        <Route path="/account-deletion" element={<AccountDeletion />} />
         <Route path="/account-deleted" element={<AccountDeleted />} />
         {/* The catch-all NEVER navigates (CK-75.1): it renders a screen and
             keeps the address — path, query and fragment — exactly as it

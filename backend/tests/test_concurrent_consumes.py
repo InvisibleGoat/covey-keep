@@ -17,7 +17,7 @@ import logging
 from datetime import datetime, timezone
 from uuid import UUID
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, select, text, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
@@ -414,3 +414,44 @@ async def test_a_group_invitation_revoked_twice_at_once_answers_both_204(
     assert staged["fired"], "the race was not staged — the hook never fired"
     assert response.status_code == 204, response.text
     assert (await _pending_group_row(db_session_factory)).revoked_at == first
+
+
+# --- an account's deletion link, confirmed twice -------------------------------------
+
+
+async def test_one_deletion_link_confirmed_twice_at_once_deletes_the_account_once_and_answers_the_second_used(
+    client, capsys, db_session_factory, monkeypatch
+):
+    """The page's Delete my account pressed twice, or the link opened in two
+    tabs and pressed in both (CK-109). The first confirm runs whole, staged
+    after the second's read of the link and its person: Stripe, the consume,
+    the anonymization, one commit. The second has read the link live and its
+    person not yet deleted; its guarded consume finds the row spent and it
+    answers `used` with nothing written — never a second run of the
+    contract over a person already deleted."""
+    from tests.test_account_deletion import confirm_deletion, deletion_token
+
+    address = "twotabs@example.com"
+    headers = await _signed_in_headers(client, capsys, address)
+    token = await deletion_token(client, headers)
+    person_id = await _person_id(db_session_factory, address)
+    first: dict = {}
+
+    async def competitor() -> None:
+        first["response"] = await confirm_deletion(client, token)
+
+    staged = _stage(monkeypatch, when=_select_from("account_deletion_requests"), competitor=competitor)
+    second = await confirm_deletion(client, token)
+    assert staged["fired"], "the race was not staged — the hook never fired"
+    assert first["response"].status_code == 204, first["response"].text
+    assert second.status_code == 409, second.text
+    assert second.json()["detail"]["code"] == "used"
+    async with db_session_factory() as db:
+        person = await db.get(Person, person_id)
+        assert person.anonymized_at is not None and person.email is None
+        stamped = person.anonymized_at
+    # The second wrote nothing: the first's stamp stands, and one row, spent once.
+    async with db_session_factory() as db:
+        assert (await db.get(Person, person_id)).anonymized_at == stamped
+        rows = (await db.execute(text("SELECT consumed_at FROM account_deletion_requests"))).all()
+    assert len(rows) == 1 and rows[0][0] is not None

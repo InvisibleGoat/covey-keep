@@ -19,7 +19,7 @@ from uuid import UUID
 from sqlalchemy import event, text
 
 from app.db import engine
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_co_hosts import _add as _add_co_host
 from tests.test_gatherings import _create, _signed_in_headers
 from tests.test_group_gatherings import _create_in_group, _invitation_id
@@ -137,7 +137,7 @@ async def test_a_gathering_with_no_host_counts_everyone_invited(client, capsys, 
     aside, and the deleted host, anonymized, is not counted."""
     cast = await _cast(client, capsys, db_session_factory)
     created = await _create_in_group(client, cast.member, cast.group_id)
-    deleted = await client.post("/me/delete", json=DELETE_BODY, headers=cast.member)
+    deleted = await delete_account(client, cast.member)
     assert deleted.status_code in (200, 204), deleted.text
     async with db_session_factory() as db:
         assert (
@@ -152,7 +152,7 @@ async def test_an_anonymized_person_is_not_counted(client, capsys, db_session_fa
     cast = await _cast(client, capsys, db_session_factory)
     created = await _create_in_group(client, cast.member, cast.group_id)
     assert await _invited(client, cast.member, created["id"]) == 2
-    deleted = await client.post("/me/delete", json=DELETE_BODY, headers=cast.co_admin)
+    deleted = await delete_account(client, cast.co_admin)
     assert deleted.status_code in (200, 204), deleted.text
     async with db_session_factory() as db:
         # Their invitation row is kept: the count is what leaves them out.

@@ -11,7 +11,8 @@
 //   field, a 429 or any other failure to the button, a success to the
 //   pending sentence;
 // - Cancel the change: a failure to the button, a success to the email field;
-// - Delete my account: a failure to the button, DELETE kept;
+// - Email me the link (CK-109; the typed DELETE gone): a landed ask to
+//   Send a new link, a 429 or any other failure back to the button;
 // - Add a passkey: a failure, a cancel or a success to Add a passkey;
 // - Remove: a failure to that Remove, a success to the next passkey's
 //   Remove, else Add a passkey;
@@ -86,7 +87,7 @@ function stubServer() {
     if (p === '/me/profile' && method === 'PATCH') return answer('profile', () => json(200, PERSON))
     if (p === '/me/email-change' && method === 'POST') return answer('email', () => new Response(null, { status: 202 }))
     if (p === '/me/email-change' && method === 'DELETE') return answer('emailCancel', () => new Response(null, { status: 204 }))
-    if (p === '/me/delete' && method === 'POST') return answer('delete', () => new Response(null, { status: 204 }))
+    if (p === '/me/account-deletion' && method === 'POST') return answer('delete', () => json(202, { detail: 'sent' }))
     if (p === '/me/passkeys') return json(200, { passkeys: world.passkeys })
     if (p === '/me/passkeys/register/begin') return answer('pkBegin', () => json(200, { challenge: 'c', rp: { name: 'x' } }))
     if (p === '/me/passkeys/register/complete') {
@@ -271,7 +272,7 @@ test('a landed Cancel the change puts focus on the email field', async () => {
 test('a person who moved on while Send waited keeps their place on its success', async () => {
   await openSettings()
   fireEvent.change(emailField(), { target: { value: 'new@example.com' } })
-  const elsewhere = screen.getByLabelText(/Type DELETE to confirm/)
+  const elsewhere = screen.getByRole('button', { name: 'Email me the link' })
   await held('email', sendLink(), elsewhere)
   expect(screen.getByText(/We sent a confirmation link to/)).toBeTruthy()
   expect(document.activeElement).toBe(elsewhere)
@@ -281,17 +282,44 @@ test('a person who moved on while Send waited keeps their place on its success',
 // Delete my account
 // ---------------------------------------------------------------------------
 
-test('a failed Delete my account puts focus back on the button, DELETE kept, the line an alert', async () => {
+// MOVED at CK-109, with its reason: the card deletes nothing now (Steven's
+// Q2: the typed DELETE goes); it asks for the link, so its one press is
+// Email me the link, and the deletion's own press is on the link's page
+// (routes/account-deletion.test.tsx).
+
+test('a failed Email me the link puts focus back on the button, the line an alert', async () => {
   await openSettings()
-  const field = screen.getByLabelText(/Type DELETE to confirm/) as HTMLInputElement
-  fireEvent.change(field, { target: { value: 'DELETE' } })
   world.status.delete = 500
-  const button = screen.getByRole('button', { name: 'Delete my account' })
+  const button = screen.getByRole('button', { name: 'Email me the link' })
   await held('delete', button)
   expect(document.activeElement).toBe(button)
-  expect(field.value).toBe('DELETE')
   const zone = screen.getByRole('region', { name: 'Delete your account' })
-  expect(within(zone).getByRole('alert').textContent).toBe('Something went wrong deleting your account. Try again.')
+  expect(within(zone).getByRole('alert').textContent).toBe('Something went wrong. Nothing was sent — try again.')
+})
+
+test('a refused Email me the link (429) puts focus back on the button, the line an alert', async () => {
+  await openSettings()
+  world.status.delete = 429
+  const button = screen.getByRole('button', { name: 'Email me the link' })
+  await held('delete', button)
+  expect(document.activeElement).toBe(button)
+  const zone = screen.getByRole('region', { name: 'Delete your account' })
+  expect(within(zone).getByRole('alert').textContent).toBe(
+    "You've asked for several links just now. Try again in a few minutes.",
+  )
+})
+
+test('a landed Email me the link puts focus on Send a new link', async () => {
+  await openSettings()
+  await held('delete', screen.getByRole('button', { name: 'Email me the link' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Send a new link' }))
+})
+
+test('a person who moved on while Email me the link waited keeps their place', async () => {
+  await openSettings()
+  await held('delete', screen.getByRole('button', { name: 'Email me the link' }), emailField())
+  expect(screen.getByRole('button', { name: 'Send a new link' })).toBeTruthy()
+  expect(document.activeElement).toBe(emailField())
 })
 
 // ---------------------------------------------------------------------------

@@ -17,7 +17,15 @@
 // The fix: the deletion navigates FIRST, carrying a one-shot signal in the
 // navigation's state, and the confirmation screen clears the session once it
 // has rendered — only on that signal, which it then spends. A direct visit to
-// /account-deleted, signed in or out, never signs anyone out. Everything here
+// /account-deleted, signed in or out, never signs anyone out.
+//
+// MOVED at CK-109, with its reason: an account is deleted from the page its
+// email's link opens (/account-deletion), never from Settings, whose card
+// only asks for the link. The deletion here goes through that page; the
+// order it pins — the confirmation, THEN the session gone — is unchanged,
+// and the signal is sent only because this device is signed in as the
+// account the link deletes (routes/account-deletion.test.tsx pins the other
+// two devices). Everything here
 // renders the app's real route table with the real `AuthProvider` over the
 // real session store (`lib/session.ts`), so `RequireAuth` is in the tree
 // exactly as it is in the app — the harness of CK-75.1's red-first test.
@@ -32,6 +40,7 @@ import { ACCOUNT_DELETED_SIGNAL } from '../lib/accountDeleted'
 import { getToken, setToken } from '../lib/session'
 import signalSource from '../lib/accountDeleted.ts?raw'
 import deletedSource from './AccountDeleted.tsx?raw'
+import pageSource from './AccountDeletion.tsx?raw'
 import settingsSource from './Settings.tsx?raw'
 
 // The copy, as rendered literals — CK-8's, word for word.
@@ -43,6 +52,7 @@ const LINE_TWO =
 const BACK = 'Back to sign in'
 
 const TOKEN = 'test-session-token'
+const CONFIRM = '/auth/account-deletion/confirm'
 
 const person = {
   id: 'person-1',
@@ -98,7 +108,10 @@ function stubServer(deleteStatus = 204) {
     const path = url.replace(/^https?:\/\/[^/]+/, '')
     const method = init?.method ?? 'GET'
     calls.push({ method, path, tokenAtCall: getToken() })
-    if (method === 'POST' && path === '/me/delete') {
+    if (method === 'POST' && path === '/auth/account-deletion/preview') {
+      return Promise.resolve(json(200, { status: 'ready', email: person.email }))
+    }
+    if (method === 'POST' && path === CONFIRM) {
       if (deleteStatus === 204) deleted = true
       return Promise.resolve(new Response(null, { status: deleteStatus }))
     }
@@ -178,16 +191,15 @@ function expectConfirmationCopy() {
   expect(screen.getByRole('link', { name: BACK }).getAttribute('href')).toBe('/')
 }
 
-async function signedInAtSettings() {
+async function signedInAtTheLink() {
   setToken(TOKEN)
-  renderAppAt('/settings')
-  // RequireAuth shows its loading branch until /auth/me answers.
-  await screen.findByRole('heading', { level: 1, name: 'Settings' })
-  expect(authStatus()).toBe('signedIn')
+  window.location.hash = '#token=link-token'
+  renderAppAt('/account-deletion')
+  await screen.findByRole('heading', { level: 1, name: 'Delete your account?' })
+  await waitFor(() => expect(authStatus()).toBe('signedIn'))
 }
 
-function typeDeleteAndConfirm() {
-  fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: 'DELETE' } })
+function pressDelete() {
   const button = screen.getByRole('button', { name: 'Delete my account' })
   expect(button.hasAttribute('disabled')).toBe(false)
   fireEvent.click(button)
@@ -208,10 +220,10 @@ afterEach(() => {
 // The fix: the deletion lands on the confirmation, and THEN the session goes.
 // ---------------------------------------------------------------------------
 
-test('deleting the account through Settings lands on /account-deleted with the heading, and only then is the session gone — never the sign-in form', async () => {
+test('deleting the account from its link lands on /account-deleted with the heading, and only then is the session gone — never the sign-in form', async () => {
   const { calls } = stubServer()
-  await signedInAtSettings()
-  typeDeleteAndConfirm()
+  await signedInAtTheLink()
+  pressDelete()
 
   // The defect read {location: '/', heading: 'CoveyKeep', signInForm: true}.
   await waitFor(() =>
@@ -235,10 +247,10 @@ test('deleting the account through Settings lands on /account-deleted with the h
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(HEADING)
   expect(signInFormShowing()).toBe(false)
 
-  // The path never passed through `/`: /settings, then /account-deleted —
-  // first carrying the deletion's signal, then with it spent.
+  // The path never passed through `/`: the link's page, then
+  // /account-deleted — first carrying the deletion's signal, then with it spent.
   expect(visits.map((v) => v.pathname)).not.toContain('/')
-  expect(visits[0]).toEqual({ pathname: '/settings', state: null })
+  expect(visits[0]).toEqual({ pathname: '/account-deletion', state: null })
   const landing = visits.filter((v) => v.pathname === '/account-deleted')
   expect(landing.length).toBeGreaterThanOrEqual(2)
   expect(landing[0].state).toEqual({ accountDeleted: true })
@@ -246,9 +258,9 @@ test('deleting the account through Settings lands on /account-deleted with the h
 
   // THE WINDOW: between the 204 and the clear the token is still stored
   // while the server has anonymized the person, so any bearer request in it
-  // would 401 and end the session at /settings. Nothing is sent after the
-  // delete — the deletion is the last request this page ever makes.
-  const deleteIndex = calls.findIndex((c) => c.method === 'POST' && c.path === '/me/delete')
+  // would 401 and end the session early. Nothing is sent after the delete —
+  // the deletion is the last request this page ever makes.
+  const deleteIndex = calls.findIndex((c) => c.method === 'POST' && c.path === CONFIRM)
   expect(deleteIndex).toBeGreaterThan(-1)
   expect(calls[deleteIndex].tokenAtCall).toBe(TOKEN)
   expect(calls.slice(deleteIndex + 1)).toEqual([])
@@ -305,16 +317,16 @@ test("the copy is CK-8's, as literals: the heading, the two lines, Back to sign 
 
 test('a failed deletion reads the failure line with the session untouched and no navigation', async () => {
   const { calls } = stubServer(500)
-  await signedInAtSettings()
-  typeDeleteAndConfirm()
-  expect(await screen.findByText('Something went wrong deleting your account. Try again.')).toBeTruthy()
-  expect(locationText()).toBe('/settings')
+  await signedInAtTheLink()
+  pressDelete()
+  expect(await screen.findByText('Something went wrong. Nothing was deleted — try again.')).toBeTruthy()
+  expect(locationText()).toBe('/account-deletion')
   expect(authStatus()).toBe('signedIn')
   expect(getToken()).toBe(TOKEN)
-  expect(visits.map((v) => v.pathname)).toEqual(['/settings'])
-  // The control is live again for another try, with the typed value kept.
+  expect(visits.map((v) => v.pathname)).toEqual(['/account-deletion'])
+  // The control is live again for another try.
   expect(screen.getByRole('button', { name: 'Delete my account' }).hasAttribute('disabled')).toBe(false)
-  expect(calls.filter((c) => c.path === '/me/delete')).toHaveLength(1)
+  expect(calls.filter((c) => c.path === CONFIRM)).toHaveLength(1)
 })
 
 // ---------------------------------------------------------------------------
@@ -349,17 +361,21 @@ test('the signal is one boolean and nothing else, and neither the deletion path 
   expect(ACCOUNT_DELETED_SIGNAL).toEqual({ accountDeleted: true })
   expect(Object.keys(ACCOUNT_DELETED_SIGNAL)).toEqual(['accountDeleted'])
 
-  // The deletion path: the handler's body alone, because the rest of
-  // Settings legitimately shows the person's own email address.
-  const handler = functionBody(stripComments(settingsSource), 'handleDelete')
+  // The deletion path: the link page's press handler (CK-109; Settings'
+  // until then, which now names neither the signal nor the route). The
+  // handler legitimately sends the link's token and compares the account's
+  // address, so the identifying-word scan moved to what the navigation
+  // carries: the signal or nothing, chosen on one line.
+  const settings = stripComments(settingsSource)
+  expect(settings).not.toMatch(/ACCOUNT_DELETED_SIGNAL|account-deleted/)
+  const handler = functionBody(stripComments(pageSource), 'handleDelete')
   expect(handler).toContain('navigate(')
   expect(handler).toContain('ACCOUNT_DELETED_SIGNAL')
-  // The handler no longer ends the session itself — the screen does.
+  // The handler never ends the session itself — the screen does.
   expect(handler).not.toMatch(/clearToken|signOut|removeItem/)
-  for (const word of IDENTIFYING) expect(handler).not.toMatch(word)
-  // One state object goes out, and it is the signal.
-  const states = handler.match(/state:\s*\w+/g) ?? []
-  expect(states).toEqual(['state: ACCOUNT_DELETED_SIGNAL'])
+  expect(handler).toMatch(/const state = \w+ \? ACCOUNT_DELETED_SIGNAL : null/)
+  expect(handler).toMatch(/navigate\('\/account-deleted', \{ replace: true, state \}\)/)
+  expect(handler.match(/\bstate\b/g)).toHaveLength(2)
 
   // The confirmation screen and the signal's module: no identifier read,
   // stored, sent or shown.

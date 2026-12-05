@@ -6,30 +6,17 @@ from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, field_validator, model_validator
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import RATE_WINDOW
-from app.api.billing import BILLING_UNAVAILABLE
 from app.api.deps import AuthContext, client_ip, get_auth_context, get_db, normalize_email
 from app.brand import PRODUCT_NAME
 from app.config import settings
-from app.models import (
-    BillingCustomer,
-    EmailChangeRequest,
-    MagicLinkToken,
-    Person,
-    Session,
-    Subscription,
-    WebauthnChallenge,
-    WebauthnCredential,
-)
+from app.models import AccountDeletionRequest, EmailChangeRequest, Person
 from app.security import hash_token
-from app.services import billing
-from app.services.chat_reading import forget_in_every_chat
+from app.services.account_deletion import ANONYMIZED_DISPLAY_NAME
 from app.services.email import send_email
-from app.services.groups import lapse_group_roles
-from app.services.keeping import lapse_kept_statuses
 from app.services.retention import purge_stale
 from app.text import Text
 
@@ -53,10 +40,17 @@ EMAIL_CHANGE_RESPONSE = {
     "detail": "If that address can receive email, a confirmation link is on its way."
 }
 
-# The neutral historical label an anonymized person's contributions are
-# attributed to (decision record 2026-08-19). Deliberately lowercase — it
-# reads as a description in "shared by a former member", not as a name.
-ANONYMIZED_DISPLAY_NAME = "a former member"
+# A deletion link (CK-109): an hour, like the email change's, because the
+# person may open it on another device; the same window and ceiling as
+# /auth/request-link, keyed per person — constants of their own, the same
+# values.
+ACCOUNT_DELETION_TOKEN_TTL = timedelta(hours=1)
+ACCOUNT_DELETION_RATE_WINDOW = RATE_WINDOW
+MAX_ACCOUNT_DELETION_REQUESTS_PER_PERSON = 5
+
+# The one /me/account-deletion success body: it names no token and no
+# address.
+ACCOUNT_DELETION_RESPONSE = {"detail": "A link to delete your account is on its way."}
 
 
 @lru_cache(maxsize=1)
@@ -285,138 +279,86 @@ async def cancel_email_change(
     await db.commit()
 
 
-class DeleteAccountBody(BaseModel):
+class AccountDeletionAsk(BaseModel):
+    """The ask carries nothing (CK-109): no typed word, no address — the
+    link goes to the account's own address, and the proof is that inbox.
+    `{}` or no body at all; any field a 422."""
+
     model_config = ConfigDict(extra="forbid")
 
-    confirm: Text
 
-    @field_validator("confirm")
-    @classmethod
-    def _typed_confirmation(cls, value: str) -> str:
-        # The literal string, exactly — no trimming, no case-folding. The
-        # typed confirmation is the whole point of the field; a forgiving
-        # match would quietly weaken it.
-        if value != "DELETE":
-            raise ValueError('account deletion requires the exact confirmation "DELETE"')
-        return value
-
-
-@router.post("/delete", status_code=204)
-async def delete_account(
-    body: DeleteAccountBody,
+@router.post("/account-deletion", status_code=202)
+async def request_account_deletion(
+    body: Optional[AccountDeletionAsk] = None,
     ctx: AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
-) -> None:
-    """Account deletion by anonymization (CK-8, decision record 2026-08-19).
-
-    Identity and auth material are destroyed; contributions stay where they
-    are, attributed to the anonymized row — cascade deletion would let any
-    member hollow out every group they ever contributed to. Irreversibility is
-    a requirement: nothing derived from the old address (hash, fingerprint)
-    may be stored anywhere. `tos_acceptances` is deliberately retained — the
-    audit record of contract formation, now pointing at a row with no PII.
-
-    THE DELETION CONTRACT'S FIRST OUTBOUND CALL (CK-73; paid-tiers record
-    §8). An account that has a Stripe customer has its customer DELETED at
-    Stripe — which cancels its subscriptions at once (services/billing.py's
-    citation) — BEFORE the anonymization transaction opens. If Stripe
-    cannot be reached, or refuses for any reason but "already gone", the
-    deletion is refused with a 503 and NOTHING below runs: a person must
-    never be left deleted on our side and still billed on Stripe's. The
-    order is the safe one — if Stripe succeeded and the transaction then
-    failed, a retry finds the customer gone (`resource_missing`, a
-    success) and completes. Then the transaction below deletes the local
-    billing rows: the ids name a Stripe object that no longer exists, and a
-    row about a person who is gone is data with no purpose. A webhook that
-    arrives afterwards for that customer finds no row and is dropped.
-    """
+) -> dict:
+    """Ask to delete the account (CK-109; the content-removal record §5.1
+    item 2): a live session asks, and a link goes to the account's OWN
+    address. Nothing is deleted here — a borrowed laptop can ask, and only
+    the inbox can delete. The link opens a frontend page,
+    `${APP_BASE_URL}/account-deletion#token=<raw>`, its token in the URL
+    FRAGMENT, which rides no request, so a mail scanner fetching the link
+    sends no token anywhere; the page deletes only on the person's press
+    (`POST /auth/account-deletion/confirm`, api/auth.py)."""
     person = ctx.person
-    old_email = person.email
     now = datetime.now(timezone.utc)
 
-    # Stripe first (the docstring). Read-only on our side until it answers;
-    # a refusal here leaves the person exactly as they were.
-    customer = await db.scalar(
-        select(BillingCustomer).where(BillingCustomer.account_id == person.account_id)
-    )
-    if customer is not None:
-        try:
-            await billing.close_customer(customer.provider_customer_id)
-        except billing.ProviderError:
-            raise HTTPException(
-                503,
-                detail={
-                    "code": BILLING_UNAVAILABLE,
-                    "message": "your plan couldn't be closed just now, so nothing was deleted; try again in a moment",
-                },
-            )
+    # Reap deletion links more than PURGE_GRACE past expiry, the email
+    # change's way: keyed off expires_at, NEVER consumed_at, with
+    # PURGE_GRACE > RATE_WINDOW, so the count below tallies superseded rows.
+    await purge_stale(db, AccountDeletionRequest, AccountDeletionRequest.expires_at, now)
 
-    person.email = None
-    person.display_name = ANONYMIZED_DISPLAY_NAME
-    person.timezone = None
-    person.anonymized_at = now
-    person.updated_at = now
+    # Rate limit per person, every row counted.
+    request_count = await db.scalar(
+        select(func.count())
+        .select_from(AccountDeletionRequest)
+        .where(
+            AccountDeletionRequest.person_id == person.id,
+            AccountDeletionRequest.created_at > now - ACCOUNT_DELETION_RATE_WINDOW,
+        )
+    )
+    if request_count >= MAX_ACCOUNT_DELETION_REQUESTS_PER_PERSON:
+        raise HTTPException(429, "Too many deletion links asked for. Try again later.")
 
-    # Hard-delete (not revoke) every piece of auth material: all email-change
-    # requests (their rows carry unverified addresses — leaving them behind
-    # would be retained PII after a promised erasure, CK-9), all sessions —
-    # every device, not just this one — and any magic-link tokens for the old
-    # address, consumed or not, since their rows carry the address itself.
-    # Requests go first: their requested_session_id FK references sessions.
+    # A new link supersedes any outstanding one: only the newest works.
     await db.execute(
-        delete(EmailChangeRequest).where(EmailChangeRequest.person_id == person.id)
-    )
-    await db.execute(delete(Session).where(Session.person_id == person.id))
-    if old_email is not None:
-        await db.execute(delete(MagicLinkToken).where(MagicLinkToken.email == old_email))
-    # Passkeys too (CK-10): a credential outliving the account it
-    # authenticates is worse than orphaned PII, and pending enrolment
-    # challenges go with it. (Sign-in challenges have person_id NULL, belong
-    # to no one, and die by TTL — nothing of this person's is in them.)
-    await db.execute(
-        delete(WebauthnCredential).where(WebauthnCredential.person_id == person.id)
-    )
-    await db.execute(
-        delete(WebauthnChallenge).where(WebauthnChallenge.person_id == person.id)
-    )
-    # Keeping, hosting and co-hosting lapse (services/keeping.py::
-    # lapse_kept_statuses — CK-13, against the keeper column since CK-49b):
-    # host is relinquished everywhere; the keeper column goes NULL on every
-    # gathering and group the account kept, each non-memorial gathering
-    # stamped `last_keeper_left_at` as an unkeep stamps it; and the account's
-    # co-host rows are deleted (CK-68). An anonymized account keeps, hosts
-    # and co-hosts nothing. (The accounts row itself is retained: it carries
-    # no PII, and the person's gatherings and contributions still reference
-    # it.)
-    await lapse_kept_statuses(db, person.account_id, now=now)
-    # The person's group roles lapse (CK-45, succession since CK-75;
-    # services/groups.py): a former member administers nothing — on each
-    # group this person administered the longest-serving co-admin becomes
-    # the admin, or `admin_person_id` goes NULL where there is none; the
-    # person's co-admin rows and OPEN join requests are deleted; memberships
-    # RETAINED, attributed to the anonymized row like every contribution
-    # (the retired `backup_admin_person_id` was dropped at 0034, CK-77 —
-    # nothing ever set it). A PERSON fact, beside
-    # the account-spine lapse above — the two are keyed on different ids
-    # on purpose.
-    await lapse_group_roles(db, person.id)
-    # What the person kept in their chats (CK-104; services/chat_reading.py):
-    # how far they had read in each, and the reactions they left, whose
-    # messages are stamped so an open chat drops them at its next check.
-    # Deleted, not retained: a reaction has no words to keep, and its name
-    # is gone; the messages themselves stay, under *a former member*.
-    await forget_in_every_chat(db, person.id)
-    # The billing rows (CK-73): Stripe's customer is already gone (above),
-    # so the ids here name nothing and the rows describe nobody — deleted,
-    # not retained (no billing row survives an account's deletion;
-    # verifier-asserted). Subscriptions first: nothing references them,
-    # and the order reads as the dependency would.
-    await db.execute(delete(Subscription).where(Subscription.account_id == person.account_id))
-    await db.execute(
-        delete(BillingCustomer).where(BillingCustomer.account_id == person.account_id)
+        update(AccountDeletionRequest)
+        .where(
+            AccountDeletionRequest.person_id == person.id,
+            AccountDeletionRequest.consumed_at.is_(None),
+            AccountDeletionRequest.expires_at > now,
+        )
+        .values(expires_at=now)
     )
 
-    # One commit = one transaction: anonymization, auth-material deletion,
-    # the kept-status lapse, the group roles' lapse, the chats' places and
-    # reactions and the billing rows' deletion land together or not at all.
+    raw_token = secrets.token_urlsafe(32)
+    db.add(
+        AccountDeletionRequest(
+            person_id=person.id,
+            token_hash=hash_token(raw_token),
+            expires_at=now + ACCOUNT_DELETION_TOKEN_TTL,
+        )
+    )
+    # Commit before the send, as every link does: the row exists whether or
+    # not delivery works.
     await db.commit()
+
+    if person.email is not None:
+        link = f"{settings.app_base_url}/account-deletion#token={raw_token}"
+        await send_email(
+            to=person.email,
+            subject=f"Delete your {PRODUCT_NAME} account?",
+            body=(
+                f"Someone signed in to your {PRODUCT_NAME} account asked to delete it.\n\n"
+                "If that was you, open this link. Your account is deleted only when you "
+                "confirm on the page it opens:\n"
+                f"{link}\n\n"
+                "Deleting your account removes your email address and your name. Your photos, "
+                "messages and answers stay in their groups and gatherings, under "
+                f'"{ANONYMIZED_DISPLAY_NAME}". This cannot be undone.\n\n'
+                "The link works for 1 hour and can be used once. If you didn't ask for this, "
+                "ignore this email and nothing will be deleted."
+            ),
+        )
+    return ACCOUNT_DELETION_RESPONSE

@@ -22,6 +22,7 @@ from sqlalchemy import func, select
 
 from app.api.deps import SESSION_ABSOLUTE_CAP, SESSION_TTL
 from app.models import Person, Session, WebauthnChallenge, WebauthnCredential
+from tests.test_account_deletion import delete_account
 from tests.test_auth import _sign_in
 
 RP_ID = "localhost"
@@ -432,7 +433,7 @@ async def test_deletion_purges_credentials_and_challenges(
     ).status_code == 200
 
     assert (
-        await client.post("/me/delete", json={"confirm": "DELETE"}, headers=headers)
+        await delete_account(client, headers)
     ).status_code == 204
 
     async with db_session_factory() as db:

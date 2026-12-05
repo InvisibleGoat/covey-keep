@@ -1,8 +1,9 @@
+import re
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select, text
 
-from app.api.profile import ANONYMIZED_DISPLAY_NAME
+from app.api import profile as profile_router
 from app.models import (
     Account,
     AccountKind,
@@ -18,10 +19,56 @@ from app.models import (
     TosAcceptance,
 )
 from app.models.enums import GatheringType, GroupType, PostKind, PublicationState
+from app.services.account_deletion import ANONYMIZED_DISPLAY_NAME
 from app.services.keeping import keep
 from tests.test_auth import _capture_link, _sign_in
 
-DELETE_BODY = {"confirm": "DELETE"}
+# Deleting an account takes a link from its email since CK-109: a live
+# session asks, the link goes to the account's own address with its token in
+# the fragment of a frontend page, and the page's own POST deletes. Until
+# CK-109 one request did it, `POST /me/delete` with the typed word DELETE
+# (CK-8); every test in the suite that deleted an account moved to the three
+# helpers below, its assertions on the contract kept whole.
+ASK = "/me/account-deletion"
+PREVIEW = "/auth/account-deletion/preview"
+CONFIRM = "/auth/account-deletion/confirm"
+_LINK_TOKEN = re.compile(r"/account-deletion#token=([A-Za-z0-9_\-]+)")
+
+
+async def deletion_token(client, headers) -> str:
+    """Ask for the link as `headers`' person and read its token from the one
+    email the ask sends. The send is captured in place of the console print,
+    so a test reading the console afterwards finds nothing new there; the
+    email itself is pinned in test_account_deletion_link.py."""
+    sent: list[tuple[str, str]] = []
+    real = profile_router.send_email
+
+    async def capture(*, to: str, subject: str, body: str) -> bool:
+        sent.append((to, body))
+        return True
+
+    profile_router.send_email = capture
+    try:
+        response = await client.post(ASK, headers=headers)
+    finally:
+        profile_router.send_email = real
+    assert response.status_code == 202, response.text
+    assert len(sent) == 1, sent
+    match = _LINK_TOKEN.search(sent[0][1])
+    assert match, sent[0][1]
+    return match.group(1)
+
+
+async def confirm_deletion(client, token: str):
+    """The link's page pressing Delete my account: unauthenticated, the
+    token in the body."""
+    return await client.post(CONFIRM, json={"token": token})
+
+
+async def delete_account(client, headers):
+    """Delete `headers`' person's account the whole way: ask, read the
+    token, confirm. Answers the confirm's response."""
+    return await confirm_deletion(client, await deletion_token(client, headers))
 
 
 async def _signed_in_headers(client, capsys, address: str) -> dict:
@@ -30,7 +77,9 @@ async def _signed_in_headers(client, capsys, address: str) -> dict:
 
 
 async def test_delete_requires_auth(client):
-    assert (await client.post("/me/delete", json=DELETE_BODY)).status_code == 401
+    # Asking needs a live session; the confirm needs the token instead.
+    assert (await client.post(ASK)).status_code == 401
+    assert (await client.post(CONFIRM, json={})).status_code == 422
 
 
 async def test_delete_anonymizes_and_destroys_auth_material(
@@ -48,7 +97,7 @@ async def test_delete_anonymizes_and_destroys_auth_material(
     )
     await _capture_link(client, capsys, address)
 
-    response = await client.post("/me/delete", json=DELETE_BODY, headers=headers)
+    response = await delete_account(client, headers)
     assert response.status_code == 204
 
     async with db_session_factory() as db:
@@ -72,7 +121,7 @@ async def test_delete_anonymizes_and_destroys_auth_material(
 async def test_jwt_minted_before_deletion_rejected(client, capsys):
     headers = await _signed_in_headers(client, capsys, "tokenkeeper@example.com")
     assert (await client.get("/me/profile", headers=headers)).status_code == 200
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+    assert (await delete_account(client, headers)).status_code == 204
     # The signature is still valid and the JWT unexpired — the deleted
     # sessions row (and the anonymized-person gate behind it) must reject it.
     assert (await client.get("/me/profile", headers=headers)).status_code == 401
@@ -82,7 +131,7 @@ async def test_jwt_minted_before_deletion_rejected(client, capsys):
 async def test_anonymized_person_rejected_even_with_live_session(
     client, capsys, db_session_factory
 ):
-    # Defence in depth: /me/delete hard-deletes sessions, so this state should
+    # Defence in depth: the deletion hard-deletes sessions, so this state should
     # never occur — but the auth gate must 401 on anonymized_at alone, so the
     # guarantee doesn't depend on the deletion transaction being the only path.
     headers = await _signed_in_headers(client, capsys, "raced@example.com")
@@ -101,7 +150,7 @@ async def test_resignup_creates_new_unrelated_person(client, capsys, db_session_
     headers = await _signed_in_headers(client, capsys, address)
     async with db_session_factory() as db:
         old_id = (await db.execute(select(Person))).scalars().one().id
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+    assert (await delete_account(client, headers)).status_code == 204
 
     # Same address, fresh sign-up: a NEW person with no tie to the old one —
     # this is what email = NULL on the anonymized row buys.
@@ -128,19 +177,24 @@ async def test_resignup_creates_new_unrelated_person(client, capsys, db_session_
 
 
 async def test_wrong_confirmation_changes_nothing(client, capsys, db_session_factory):
+    """MOVED at CK-109, with its reason: the typed word is gone (Steven's
+    Q2) — the email round trip and the press on its page are the check — so
+    a typed body is refused at the ask, whose model takes no field, and
+    `POST /me/delete` is gone. A wrong, empty or absent token refuses at the
+    confirm. None of it deletes anything."""
     address = "hesitant@example.com"
     headers = await _signed_in_headers(client, capsys, address)
-    # Case, whitespace, emptiness, absence, extra fields: all 4xx, no effect.
     for bad_body in (
+        {"confirm": "DELETE"},
         {"confirm": "delete"},
-        {"confirm": "Delete"},
-        {"confirm": " DELETE "},
-        {"confirm": ""},
-        {},
-        {"confirm": "DELETE", "extra": True},
+        {"extra": True},
     ):
-        response = await client.post("/me/delete", json=bad_body, headers=headers)
+        response = await client.post(ASK, json=bad_body, headers=headers)
         assert response.status_code == 422, bad_body
+    assert (await client.post("/me/delete", json={"confirm": "DELETE"}, headers=headers)).status_code == 404
+    for bad_body in ({"token": "not-the-token"}, {"token": ""}, {}, {"token": None}):
+        response = await client.post(CONFIRM, json=bad_body)
+        assert response.status_code in (409, 422), bad_body
     async with db_session_factory() as db:
         person = (await db.execute(select(Person))).scalars().one()
         assert person.email == address
@@ -199,7 +253,7 @@ async def test_contributions_survive_deletion(client, capsys, db_session_factory
         )
         await db.commit()
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+    assert (await delete_account(client, headers)).status_code == 204
 
     async with db_session_factory() as db:
         # Every contribution row survives, still attributed to the (now
@@ -269,7 +323,7 @@ async def test_deletion_lapses_kept_statuses(client, capsys, db_session_factory)
         account_id, other_id = account.id, other.id
         solo_id, sponsored_id = solo.id, sponsored.id
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+    assert (await delete_account(client, headers)).status_code == 204
 
     async with db_session_factory() as db:
         # The deleted account keeps nothing; the other keeper's column stands.
@@ -397,7 +451,7 @@ async def test_deletion_relinquishes_group_admin_and_retains_memberships(
                 )
             )
         ) == 0
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+    assert (await delete_account(client, headers)).status_code == 204
 
     async with db_session_factory() as db:
         own = (await db.execute(select(Group).where(Group.id == own_group_id))).scalars().one()

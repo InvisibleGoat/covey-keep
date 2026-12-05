@@ -33,7 +33,7 @@ from sqlalchemy import event, select, text
 from app.db import engine
 from app.models import Account, Gathering
 from app.services.keeping import unkeep
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_chat import (
     EXTREMES,
     JOINER,
@@ -449,7 +449,7 @@ async def _ending(name: str, client, capsys, db_session_factory) -> Ending:
             elif name == "removed":
                 await status(await _remove(client, cast.admin, cast.group_id, world.invitee_membership), 204)
             else:
-                await status(await client.post("/me/delete", json=DELETE_BODY, headers=reader), 204)
+                await status(await delete_account(client, reader), 204)
 
         chat, other = container, None if name == "account" else gid
     elif name == "place":
@@ -1153,7 +1153,7 @@ async def test_a_deleted_accounts_positions_are_gone_though_its_memberships_stay
     person = await _person_id(db_session_factory, INVITEE)
     await _mark_newest(client, world.invitee, f"/groups/{cast.group_id}")
     await _mark_newest(client, world.invitee, f"/gatherings/{gid}")
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=world.invitee)).status_code == 204
+    assert (await delete_account(client, world.invitee)).status_code == 204
     assert await _positions(db_session_factory) == {}
     async with db_session_factory() as db:
         assert await db.scalar(text("SELECT count(*) FROM memberships WHERE person_id = :p"), {"p": person}) == 1

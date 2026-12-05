@@ -92,7 +92,7 @@ log = logging.getLogger("covey-keep.billing")
 ALREADY_SUBSCRIBED = "already_subscribed"
 # The provider did not answer, or refused: try again. Carried by the
 # checkout and portal 503s, by the webhook's 503 (so Stripe retries), and
-# by the deletion leg's (api/profile.py) — one code for "Stripe is the
+# by the deletion leg's (services/account_deletion.py) — one code for "Stripe is the
 # reason", the storage_unavailable shape.
 BILLING_UNAVAILABLE = "billing_unavailable"
 

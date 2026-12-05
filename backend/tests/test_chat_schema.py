@@ -68,9 +68,10 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # 484 at 0038. THE PIN MOVED at CK-104, with its reason: 0039's sixteen
 # lines (tests/test_chat_0039.py) take the total to 500, and the CK-104
 # fix-up's one more to 501; CK-108's one data line on a destroyed
-# photograph's words (tests/test_destroyed_words.py) to 502.
+# photograph's words (tests/test_destroyed_words.py) to 502; CK-109's six on
+# the deletion links (tests/test_account_deletion_link.py) to 508.
 assert 458 + NEW_LINES == 484
-assert VERIFIER_TOTAL == 458 + NEW_LINES + 18
+assert VERIFIER_TOTAL == 458 + NEW_LINES + 24
 
 
 async def _sql(db_session_factory, sql: str, params: dict | None = None) -> None:
@@ -156,10 +157,10 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
     # THE PIN MOVED at CK-104, with its reason: the head is 0039 (reactions and
     # reading positions), so the round trip from head passes down through it;
     # 0038's shape is what is checked, unchanged. Again at CK-108, the head
-    # being 0040.
+    # being 0040, and at CK-109, the head being 0041.
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0040",
+        "head": "0041",
         "columns": {"kind:NO", "body:YES", "removed_by_person_id:YES"},
         "post_kind": 1,
         "label": 1,

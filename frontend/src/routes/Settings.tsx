@@ -1,10 +1,17 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { FieldError, FormLevelErrors } from '../components/FieldError'
 import { PasskeySection } from '../components/PasskeySection'
 import { firstFieldWithError, useFocusRequest } from '../components/useFocusRequest'
-import { ACCOUNT_DELETED_SIGNAL } from '../lib/accountDeleted'
+import {
+  askForDeletionLink,
+  CARD_EXPLAINER,
+  LINK_NOT_SENT,
+  linkSent,
+  TOO_MANY_LINKS,
+  whereTheLinkGoes,
+} from '../lib/accountDeletion'
 import { authFetch } from '../lib/api'
 import { planLine, readBilling, type Billing } from '../lib/billing'
 import { describedBy, errorsFromResponse, noErrors, type FormErrors } from '../lib/formErrors'
@@ -35,7 +42,6 @@ function formLine(message: string): FormErrors {
 
 export function Settings() {
   const { person, updatePerson } = useAuth()
-  const navigate = useNavigate()
   const [displayName, setDisplayName] = useState(person?.display_name ?? '')
   // Pre-select the stored zone; a never-captured profile falls back to the
   // browser-detected one so the select opens on something sensible.
@@ -51,8 +57,11 @@ export function Settings() {
   const [emailErrors, setEmailErrors] = useState<FormErrors>(noErrors)
   // Cancelling an outstanding change is not a form: its one failure line.
   const [cancelError, setCancelError] = useState<string | null>(null)
-  const [deleteConfirm, setDeleteConfirm] = useState('')
-  const [deleteState, setDeleteState] = useState<'idle' | 'deleting' | 'failed'>('idle')
+  // Deleting the account (CK-109): this card asks for the link and deletes
+  // nothing; the account is deleted on the page the link opens.
+  const [linkSentOnce, setLinkSentOnce] = useState(false)
+  const [asking, setAsking] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
   // Your plan (CK-74): the current allowance and price, read from
   // GET /billing — the screen keeps no numbers of its own. A failed read
   // leaves the link alone; the plan screen says the rest.
@@ -72,6 +81,7 @@ export function Settings() {
   const cancelButton = useRef<HTMLButtonElement>(null)
   const deleteSection = useRef<HTMLElement>(null)
   const deleteButton = useRef<HTMLButtonElement>(null)
+  const sendNewButton = useRef<HTMLButtonElement>(null)
   const focusInProfile = useFocusRequest(profileForm)
   const focusInEmail = useFocusRequest(emailSection)
   const focusInDelete = useFocusRequest(deleteSection)
@@ -192,36 +202,21 @@ export function Settings() {
     setEmailState('idle')
   }
 
-  async function handleDelete() {
-    setDeleteState('deleting')
-    try {
-      // The typed value is sent as-is — the server independently verifies the
-      // literal string, so the disabled-button check is UX, not the gate.
-      const response = await authFetch('/me/delete', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirm: deleteConfirm }),
-      })
-      if (response.status === 204) {
-        // Navigate, and ONLY navigate. The session is cleared by the
-        // confirmation screen once it has rendered, on the one-shot signal
-        // this state carries (lib/accountDeleted.ts; CK-76.1). Until CK-76.1
-        // `clearToken()` followed this line, counting on one batched render —
-        // but React Router 7 runs a navigation as a transition, so an urgent
-        // auth update made in the same tick renders FIRST, while the route is
-        // still /settings, and RequireAuth redirects to `/` before the
-        // navigation lands: the person saw the sign-in form with no
-        // explanation. Nothing here may end the session while this guarded
-        // route is still the one on screen.
-        navigate('/account-deleted', { replace: true, state: ACCOUNT_DELETED_SIGNAL })
-      } else {
-        setDeleteState('failed')
-        focusInDelete(deleteButton)
-      }
-    } catch {
-      setDeleteState('failed')
-      focusInDelete(deleteButton)
+  async function handleAskForLink() {
+    // The button pressed: Email me the link, or Send a new link once sent.
+    const pressed = linkSentOnce ? sendNewButton : deleteButton
+    setAsking(true)
+    setDeleteError(null)
+    const outcome = await askForDeletionLink()
+    setAsking(false)
+    if (outcome === 'sent') {
+      setLinkSentOnce(true)
+      // The control that carries the act on (CK-94).
+      focusInDelete(sendNewButton)
+      return
     }
+    setDeleteError(outcome === 'too_many' ? TOO_MANY_LINKS : LINK_NOT_SENT)
+    focusInDelete(pressed)
   }
 
   return (
@@ -369,35 +364,34 @@ export function Settings() {
           profile field must never reach anything destructive. */}
       <section ref={deleteSection} className="auth-card danger-zone" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Delete your account</h2>
-        <p className="danger-explainer">
-          Your account and your name are removed; what you contributed stays with the
-          gatherings you gave it to. This cannot be undone.
-        </p>
-        <label htmlFor="delete-confirm">
-          Type <strong>DELETE</strong> to confirm
-        </label>
-        <input
-          id="delete-confirm"
-          type="text"
-          autoComplete="off"
-          value={deleteConfirm}
-          onChange={(event) => {
-            setDeleteConfirm(event.target.value)
-            if (deleteState === 'failed') setDeleteState('idle')
-          }}
-        />
-        <button
-          ref={deleteButton}
-          type="button"
-          className="danger-button"
-          disabled={deleteConfirm !== 'DELETE' || deleteState === 'deleting'}
-          onClick={() => void handleDelete()}
-        >
-          {deleteState === 'deleting' ? 'Deleting…' : 'Delete my account'}
-        </button>
-        {deleteState === 'failed' && (
+        <p className="danger-explainer">{CARD_EXPLAINER}</p>
+        <p>{whereTheLinkGoes(person?.email ?? '')}</p>
+        {linkSentOnce ? (
+          <>
+            <p role="status">{linkSent(person?.email ?? '')}</p>
+            <button
+              ref={sendNewButton}
+              type="button"
+              disabled={asking}
+              onClick={() => void handleAskForLink()}
+            >
+              Send a new link
+            </button>
+          </>
+        ) : (
+          <button
+            ref={deleteButton}
+            type="button"
+            className="danger-button"
+            disabled={asking}
+            onClick={() => void handleAskForLink()}
+          >
+            Email me the link
+          </button>
+        )}
+        {deleteError !== null && (
           <p className="form-error" role="alert">
-            Something went wrong deleting your account. Try again.
+            {deleteError}
           </p>
         )}
       </section>

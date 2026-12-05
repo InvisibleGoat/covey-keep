@@ -184,6 +184,12 @@ EPHEMERAL_TABLES = frozenset(
         "group_invitations_pending",
         "group_links",
         "group_join_requests",
+        # CK-109 — a deletion link (keyed off `expires_at`): a person's id, a
+        # token's hash and three times. Its consumed row too: it names an
+        # anonymized person and nothing else, and has nothing to say once a
+        # second opening could no longer happen. Reaped at the top of
+        # `POST /me/account-deletion`.
+        "account_deletion_requests",
     }
 )
 

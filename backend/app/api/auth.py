@@ -1,9 +1,10 @@
 import secrets
 from datetime import datetime, timedelta, timezone
+from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
@@ -20,8 +21,10 @@ from app.api.deps import (
 )
 from app.brand import PRODUCT_NAME
 from app.config import settings
+from app.api.billing import BILLING_UNAVAILABLE
 from app.models import (
     Account,
+    AccountDeletionRequest,
     AccountKind,
     EmailChangeRequest,
     GatheringInvitationPending,
@@ -33,6 +36,7 @@ from app.models import (
     TosAcceptance,
 )
 from app.security import encode_session_jwt, hash_token
+from app.services import account_deletion, billing
 from app.services.email import is_reserved_address, send_email
 from app.services.retention import purge_stale
 from app.text import Text
@@ -514,6 +518,17 @@ async def verify_email_change(db: AsyncSession = Depends(get_db), token: Text = 
             )
             .values(revoked_at=now)
         )
+        # A waiting deletion link dies too (CK-109): it proved an address
+        # the account no longer has, so a new one goes to the new address.
+        await db.execute(
+            update(AccountDeletionRequest)
+            .where(
+                AccountDeletionRequest.person_id == person_id,
+                AccountDeletionRequest.consumed_at.is_(None),
+                AccountDeletionRequest.expires_at > now,
+            )
+            .values(expires_at=now)
+        )
         await db.commit()
     except IntegrityError:
         # The address was taken meanwhile, after the check above: nothing
@@ -522,6 +537,137 @@ async def verify_email_change(db: AsyncSession = Depends(get_db), token: Text = 
         await db.rollback()
         return _email_change_redirect("taken")
     return _email_change_redirect("success")
+
+
+class DeletionTokenBody(BaseModel):
+    """The deletion link's token, in a POST body and nowhere else (CK-109):
+    never an address, so no request line, access log or proxy holds it."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    token: Text
+
+
+async def _deletion_request(
+    db: AsyncSession, token: str
+) -> tuple[Optional[AccountDeletionRequest], Optional[Person]]:
+    """The link's row and its person, in ONE statement — the read
+    `test_concurrent_consumes.py` stages the second confirm after."""
+    supplied_hash = hash_token(token)
+    found = (
+        await db.execute(
+            select(AccountDeletionRequest, Person)
+            .join(Person, Person.id == AccountDeletionRequest.person_id)
+            .where(AccountDeletionRequest.token_hash == supplied_hash)
+        )
+    ).first()
+    if found is None or not secrets.compare_digest(supplied_hash, found[0].token_hash):
+        return None, None
+    return found[0], found[1]
+
+
+def _deletion_status(
+    row: Optional[AccountDeletionRequest], person: Optional[Person], now: datetime
+) -> str:
+    # `used` means consumed, which only a deletion does, so the page can say
+    # the account is already deleted. A waiting link for a person deleted
+    # some other way is a state no route leaves (the deletion deletes every
+    # waiting link): read as invalid, never as ready.
+    if row is None or person is None:
+        return "invalid"
+    if row.consumed_at is not None:
+        return "used"
+    if person.anonymized_at is not None:
+        return "invalid"
+    if row.expires_at <= now:
+        return "expired"
+    return "ready"
+
+
+@router.post("/account-deletion/preview")
+async def preview_account_deletion(
+    body: DeletionTokenBody, db: AsyncSession = Depends(get_db)
+) -> dict:
+    """What the link's page shows on opening (CK-109). UNAUTHENTICATED: the
+    token is the authorization. Reads and changes nothing — a page's
+    opening, a scanner or a preview never deletes. The address is named only
+    when the link is live, to whoever holds it, who holds that inbox."""
+    row, person = await _deletion_request(db, body.token)
+    status = _deletion_status(row, person, datetime.now(timezone.utc))
+    if status == "ready":
+        return {"status": "ready", "email": person.email}
+    return {"status": status}
+
+
+def _deletion_refused(code: str) -> HTTPException:
+    return HTTPException(409, detail={"code": code, "message": f"this deletion link is {code}"})
+
+
+@router.post("/account-deletion/confirm", status_code=204)
+async def confirm_account_deletion(
+    body: DeletionTokenBody, db: AsyncSession = Depends(get_db)
+) -> None:
+    """Delete the account, on the press on the link's page and never on a
+    GET (CK-109; the content-removal record §5.1 item 2). UNAUTHENTICATED:
+    the token is the authorization — the person proved the inbox by opening
+    the link and confirmed by pressing.
+
+    A dead link is a 409 with its code — `invalid`, `used` or `expired` —
+    and changes nothing. Then the contract (services/account_deletion.py):
+    Stripe FIRST, before any write, a refusal a 503 with the link unspent,
+    so it works again within its hour; then ONE transaction — the guarded
+    consume, every leg of the deletion, the person's other links deleted —
+    one commit. The consumed row stays until the reaper takes it."""
+    now = datetime.now(timezone.utc)
+    row, person = await _deletion_request(db, body.token)
+    status = _deletion_status(row, person, now)
+    if status != "ready":
+        raise _deletion_refused(status)
+    request_id = row.id
+
+    try:
+        await account_deletion.close_billing(db, person)
+    except billing.ProviderError:
+        raise HTTPException(
+            503,
+            detail={
+                "code": BILLING_UNAVAILABLE,
+                "message": "your plan couldn't be closed just now, so nothing was deleted; try again in a moment",
+            },
+        )
+
+    # THE CONSUME (CK-107's shape): one guarded UPDATE whose rowcount
+    # decides, so a link pressed twice at once deletes once — the second
+    # waits on this row's lock, finds it spent and answers `used` with
+    # nothing written. Nothing has been written before it.
+    consumed = await db.execute(
+        update(AccountDeletionRequest)
+        .where(
+            AccountDeletionRequest.id == request_id,
+            AccountDeletionRequest.consumed_at.is_(None),
+            AccountDeletionRequest.expires_at > now,
+        )
+        .values(consumed_at=now)
+        .execution_options(synchronize_session=False)
+    )
+    if consumed.rowcount == 0:
+        fresh = (
+            await db.execute(
+                select(AccountDeletionRequest.consumed_at).where(
+                    AccountDeletionRequest.id == request_id
+                )
+            )
+        ).first()
+        if fresh is None:
+            raise _deletion_refused("invalid")
+        raise _deletion_refused("used" if fresh.consumed_at is not None else "expired")
+
+    await account_deletion.delete_account(db, person, now, keep_request_id=request_id)
+    # One commit = one transaction: the consume, the anonymization,
+    # auth-material deletion, the kept-status lapse, the group roles' lapse,
+    # the chats' places and reactions, the billing rows' and the other
+    # links' deletion land together or not at all.
+    await db.commit()
 
 
 @router.get("/me")

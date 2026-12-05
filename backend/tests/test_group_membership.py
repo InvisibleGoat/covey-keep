@@ -53,7 +53,7 @@ from app.api.groups import (
 )
 from app.db import engine
 from app.models import Group, GroupCoAdmin, GroupJoinRequest, JoinRequestOutcome, Membership, Person
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_destruction import _verifier
 from tests.test_gatherings import _account_for
 from tests.test_groups import BODY_KEYS, MISSING, _create, _signed_in_headers
@@ -78,8 +78,8 @@ ENTRY_KEYS = {"membership_id", "display_name", "role", "is_self"}
 # HOUSEHOLD group.
 # 339 at CK-76; 361 since CK-77's twenty-three lines less the backup-NULL
 # line it replaced; 385 since CK-83a's twenty-four (the cover columns'
-# shapes on gatherings and groups, and four data lines); 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
-VERIFIER_TOTAL = 502
+# shapes on gatherings and groups, and four data lines); 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
+VERIFIER_TOTAL = 508
 
 
 def _now() -> datetime:
@@ -349,7 +349,7 @@ async def test_the_member_list_and_the_count_exclude_a_deleted_account_and_carry
     ]
     assert (await _detail(client, cast.member, cast.group_id)).json()["member_count"] == 4
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=leaver_headers)).status_code == 204
+    assert (await delete_account(client, leaver_headers)).status_code == 204
     for headers, self_address in ((cast.admin, ADMIN), (cast.co_admin, CO_ADMIN), (cast.member, MEMBER)):
         listed = await _members(client, headers, cast.group_id)
         assert listed.status_code == 200
@@ -436,7 +436,7 @@ async def test_appointing_a_co_admin_is_the_admins_alone_with_stable_codes_and_n
     gone = "gone@example.com"
     gone_headers = await _signed_in_headers(client, capsys, gone)
     gone_membership = await _add_member(db_session_factory, cast.group_id, gone)
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     assert _code_of(await _appoint(client, cast.admin, cast.group_id, gone_membership)) == ACCOUNT_DELETED
     assert await _co_admin_rows(db_session_factory, cast.group_id) == [(co_admin_person, admin_person)]
 
@@ -576,7 +576,7 @@ async def test_leaving_deletes_the_membership_and_the_admin_hands_over_first(
     gone_headers = await _signed_in_headers(client, capsys, gone)
     await _add_member(db_session_factory, cast.group_id, gone)
     gone_person = await _person_id(db_session_factory, gone)  # before the email goes
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     assert (await _leave(client, cast.co_admin, cast.group_id)).status_code == 204
     group = await _group_row(db_session_factory, cast.group_id)
     assert group.admin_person_id is None
@@ -665,7 +665,7 @@ async def test_handing_over_is_immediate_the_old_admin_stays_a_member_and_the_ke
     gone = "gone@example.com"
     gone_headers = await _signed_in_headers(client, capsys, gone)
     gone_membership = await _add_member(db_session_factory, cast.group_id, gone)
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     assert _code_of(await _hand_over(client, cast.admin, cast.group_id, gone_membership)) == ACCOUNT_DELETED
     group = await _group_row(db_session_factory, cast.group_id)
     assert group.admin_person_id == admin_person
@@ -754,7 +754,7 @@ async def test_deletion_promotes_the_longest_serving_co_admin_or_nulls_the_admin
         await db.commit()
         p_account = (await _account_for(db, "p@example.com")).id
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=p)).status_code == 204
+    assert (await delete_account(client, p)).status_code == 204
 
     group_a = await _group_row(db_session_factory, a)
     assert group_a.admin_person_id == x_id
@@ -932,7 +932,7 @@ async def test_the_verifier_asserts_the_shapes_and_the_membership_invariants(
     gone_headers = await _signed_in_headers(client, capsys, gone)
     gone_membership = await _add_member(db_session_factory, cast.group_id, gone)
     gone_person = await _person_id(db_session_factory, gone)
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     del gone_membership
 
     passed, failed, code, out = _verifier()

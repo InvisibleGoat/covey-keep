@@ -42,7 +42,7 @@ from sqlalchemy import Delete, Update, event, text
 from app.db import engine
 from app.services import destruction
 from app.services.retention import REMOVED_BIN
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import confirm_deletion, delete_account, deletion_token
 from tests.test_chat import (
     JOINER,
     PLAIN,
@@ -673,7 +673,7 @@ async def test_deleting_an_account_takes_its_reactions_and_stamps_the_messages_t
         await db.execute(text("UPDATE posts SET reactions_updated_at = now() - interval '1 hour'"))
         await db.commit()
     untouched = await _stamp(db_session_factory, other)
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=plain)).status_code == 204
+    assert (await delete_account(client, plain)).status_code == 204
     admin_person = await _person_id(db_session_factory, ADMIN)
     assert await _rows(db_session_factory, message) == []
     assert await _rows(db_session_factory, both) == [(admin_person, "heart")]
@@ -897,10 +897,13 @@ async def test_a_reactors_account_deletion_against_a_removal_in_either_order(
         client, capsys, db_session_factory
     )
     other: dict = {}
+    # The link is asked for first (CK-109), so the staged window holds the
+    # deletion itself, as it held `POST /me/delete` until then.
+    token = await deletion_token(client, plain)
 
     async def the_other_route() -> None:
         if first == "the removal":
-            call = client.post("/me/delete", json=DELETE_BODY, headers=plain)
+            call = confirm_deletion(client, token)
         else:
             call = _remove_message(client, cast.admin, message)
         other["task"] = asyncio.create_task(call)
@@ -911,7 +914,7 @@ async def test_a_reactors_account_deletion_against_a_removal_in_either_order(
         call = _remove_message(client, cast.admin, message)
     else:
         state = _stage(monkeypatch, when=_the_deletions_reactions, competitor=the_other_route)
-        call = client.post("/me/delete", json=DELETE_BODY, headers=plain)
+        call = confirm_deletion(client, token)
     try:
         try:
             held = await call
@@ -945,9 +948,10 @@ async def test_a_deletion_between_a_removals_read_and_its_update_waits_on_nothin
         client, capsys, db_session_factory
     )
     other: dict = {}
+    token = await deletion_token(client, plain)  # asked first, as above
 
     async def the_deletion() -> None:
-        other["task"] = asyncio.create_task(client.post("/me/delete", json=DELETE_BODY, headers=plain))
+        other["task"] = asyncio.create_task(confirm_deletion(client, token))
         other["seen"] = await _until_the_route_waits_or_finishes(db_session_factory, other["task"])
 
     state = _stage(monkeypatch, when=_the_removals_update, competitor=the_deletion, before=True)

@@ -6,7 +6,7 @@ never-deleted.md §6–§6.1, decisions/2026-10-04-a-groups-gathering-stays-in-
 the-group.md §4, §9).
 
 Four functions. `lapse_group_roles` is called from the account-deletion
-transaction (api/profile.py::delete_account) beside services/keeping.py's
+transaction (services/account_deletion.py::delete_account) beside services/keeping.py's
 lapse_kept_statuses — the sixth deletion-path integration, after 0006's
 email-change purge, 0007's WebAuthn hard-delete, CK-13's kept-status lapse,
 CK-15's consent revocation, and host relinquishment. It is its own module

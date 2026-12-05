@@ -1,11 +1,22 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.138.0
+**Version:** 1.139.0
 **Last Updated:** 2026-12-04
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.139.0** (2026-12-04): Phase CK-109 — **Deleting an account takes a link from its email** — made a phase at Steven's approval of 2026-12-04 (*"Yes, start it"*, Q1 to Q3 as recommended): Download is CK-110's, not this phase's (Q1); the typed DELETE goes (Q2); THE WORDS as written (Q3) (Hub `decisions/2026-08-19-content-removal-and-account-deletion.md` 1.7.0 — §5.1 item 2 BUILT, §5 AMENDED; `decisions/2026-08-31-private-alpha-scope.md` 1.9.0 — §5 AMENDED; `reference/backend/api-reference.md` 1.57.0; `reference/backend/database-schema.md` 2.47.0, migration 0041 and decision 57; `reference/frontend/components.md` 1.66.0). Rule 1 moved the entry 1.135.0 to `CLAUDE-history.md`, which takes 1.21.0. **Backend, frontend and one migration; no notice version, environment variable or dependency:**
+  - **new:** `alembic/versions/0041_account_deletion_requests.py` (`account_deletion_requests`: a person's id, a token's hash and three times; no address, no IP, no session) and `models/auth.py::AccountDeletionRequest`; `services/account_deletion.py` (the deletion contract moved unchanged from `api/profile.py::delete_account` — `close_billing`, Stripe first, and `delete_account(db, person, now)`, never committing, each leg's comment with it — and one leg more, last: the person's other deletion links); `POST /me/account-deletion` (`api/profile.py`: a live session, no field; reaps, 5 in `RATE_WINDOW`, expires the outstanding link, commits, then sends THE WORDS' email to the account's own address, the token in the link's fragment; 202); `POST /auth/account-deletion/preview` and `/confirm` (`api/auth.py`: unauthenticated, `{"token"}` in the body; the preview reads and changes nothing; the confirm answers a dead link 409 with its code, closes Stripe first — a refusal 503 with the link unspent — then the guarded consume and the contract in one transaction, 204, the consumed row kept until reaped); `lib/accountDeletion.ts` and `routes/AccountDeletion.tsx` (`/account-deletion`, frameless, outside `RequireAuth`: the fragment read once and dropped, a preview on opening, the deletion only on the press, the one-shot signal only when this device is signed in as that account); the verifier's six lines (head 0041, 508);
+  - **changed:** `POST /me/delete` and its `DeleteAccountBody` gone (a 404); `verify_email_change` expires the person's waiting deletion links in its transaction; `services/retention.py::EPHEMERAL_TABLES` gains the table; Settings' delete card asks for the link (*Email me the link*, then *Send a new link*) and deletes nothing, no typed word; `App.tsx` routes `/account-deletion` beside `/email-change`; five docstrings that named `api/profile.py` as the deletion's home (`services/groups.py`, `services/keeping.py` twice, `api/billing.py`, `models/billing.py`);
+  - **tests:** new `test_account_deletion_link.py` (18), a staged race in `test_concurrent_consumes.py` (one link confirmed twice at once deletes once), and new `routes/account-deletion.test.tsx` (19); moved, each with its reason — every backend test that deleted an account goes through one helper, `tests/test_account_deletion.py::delete_account` (ask, read the token from the one email, confirm), its assertions on the contract whole, in seventeen files; `test_account_deletion.py`'s typed-confirmation test rewritten to the ask's 422s, `/me/delete`'s 404 and the confirm's refusals; `test_billing.py`'s Stripe-refusal test confirms twice with 503s and then, Stripe answering, with the same link; `test_text_and_instants.py`'s deletion row the preview's and the confirm's token; `test_retention.py`'s ephemeral pin; `routes/account-deleted.test.tsx` deletes from the link's page, its source scan reading that page's handler; `focus-settings.test.tsx`'s deletion test four on the card; `frame.test.tsx`'s frameless list gains `/account-deletion`; the verifier's total 502 → 508 in twelve files, its plant tallies by six in four (`test_billing.py`, `test_co_hosts.py`, `test_destruction.py`, `test_failure_reason.py`) and its downgraded tallies by six in `test_billing.py`, the head 0040 → 0041 where a test names it;
+  - **untouched:** what deleting an account does — every leg, its order, Stripe first — but the one leg added; `/account-deleted` and its signal; the notice at version 6 (read sentence by sentence: none made false); `TOS_VERSION`, `render.yaml`, both locks, `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1272 backend tests** (1252 before) **and 2067 frontend tests in 96 files** (2045 in 95 before). Red first against `ccf03dd`: 29 of the 41 backend tests the phase adds or moves red — all 18 in `test_account_deletion_link.py`, 7 of 8 in `test_account_deletion.py`, the race, the ephemeral pin and the Stripe refusal — with an inert `services/account_deletion.py` and the model present; the 12 that held there do by design (the anonymized-session test deletes nothing, and the reaper's other eleven tests are untouched by the table); 26 of the 66 frontend tests in the four files red against the old Settings with an inert `AccountDeletion.tsx`; the two the phase writes that held do by design — `frame.test.tsx`'s frameless row, because the catch-all a missing route reaches is frameless too, and the page's source scan, which the inert file satisfies. **16 mutations, each compiling and caught by a named failing test, each restored by sha256**: the consume an assignment; the consume committed before Stripe; the consumed row deleted with the others; the person's other links left; the email change voiding nothing; three legs dropped in turn (passkeys, chat places, the subscription rows); the table out of `EPHEMERAL_TABLES`; the verifier's waiting-link line blind to an expired link; the preview answering `ready` for a deleted account; the page deleting on opening; the token read from the query string; the fragment left in the address; the signal sent to a device signed in as someone else; the card's focus left on its button. `alembic check` clean at 0041; the verifier on the dev DB 508 of 508. Build and lint clean (`index-DU4N2IXf.js`, 1019.18 KiB precache).
+
+  **Built otherwise than the kickoff, each with its reason**: the card keeps *To make sure it's you…* above the Sent line, THE WORDS giving both and saying nothing of the first going; database-schema decision 57, the kickoff naming none; *Email me the link* keeps `.danger-button`, the act that starts a deletion; `takeFragmentToken` keeps `history.state` when it drops the fragment, so the router's entry key survives; the content-removal record's §5 takes a new CK-109 banner beside CK-75's rather than an edit inside it; migration 0029's docstring and the CK-76.1 Gotcha still name `POST /me/delete`, left as history.
+
+  Not pushed. The push redeploys Netlify and both Render services. **A migration, so the verifier is owed on the deploy**: head 0041, 508, Steven's to type. **The deploy window**: a new bundle on the old API reads *Something went wrong. Nothing was sent* from the card; an old bundle on the new API reads its own failure line from `/me/delete`'s 404; neither deletes anything. Report: `D:\projects\temp\CK-109-report.md`.
 - **1.138.0** (2026-12-04): Phase CK-108 — **The memorial shelved, a deleted photo's words deleted with it, and the audit's riders** — made a phase at Steven's approval of 2026-12-04 (*"Yes, start it"*, Q1 and Q2 as recommended): migration 0040 (Q1), and THE WORDS, *A memorial can't be created.* (Q2) (Hub `decisions/2026-09-20-the-bin-counts-and-empties.md` 1.11.0 §7.2 AMENDED; `reference/backend/database-schema.md` 2.46.0, migration 0040 and decision 56; `reference/backend/api-reference.md` 1.56.0; batch 7's banners on ten records). Rule 1 moved the entry 1.134.1 to `CLAUDE-history.md`, which takes 1.20.0. **Backend, frontend and one migration; no route, field, notice version or environment variable:**
   - **new:** `alembic/versions/0040_a_destroyed_photos_words_deleted.py` (every photograph at `destroying` or `destroyed`: `filename` and `caption` cleared and its `media_tags` deleted, compared by `status::text`; one INFO line of two counts; its downgrade restores nothing and says so) and the verifier's one data line, *no photograph being or been destroyed keeps a file name, a caption or a tag* (head 0040, 502);
   - **changed:** `api/gatherings.py::_not_a_container` refuses `memorial` at `gathering_type` beside `group_media`; `services/destruction.py::mark_for_destruction` clears `filename` and `caption` in its guarded UPDATE and deletes the photograph's `media_tags` after it has taken, in its transaction, for both callers; `services/ingest.py`'s re-export of it dropped (the tests import from `destruction`); `lib/gatherings.ts`'s `OFFERED_GATHERING_TYPES`, the form's list, with `GATHERING_TYPES` keeping the label, read by `GatheringNew.tsx`; `lib/chat.ts::sendMessage` reads a 5xx as `unreachable`, the lost answer `useChat` already checks for; four subprocess limits (`test_cover_images.py`, `test_covers.py`, `test_destruction.py`, `test_member_places.py`) onto `SUBPROCESS_LIMIT`; comments and docstrings on what the mark clears, and `chat_reading.py::forget_in_every_chat`'s lock named `FOR NO KEY UPDATE`;
@@ -37,19 +48,7 @@
   **Found and fixed beyond the kickoff**: a second revoke at once overwrote the first's instant; one email-change link opened twice answered the second `taken`, its own person now holding the address; `POST /me/passkeys/register/complete` twice at once answered the second 409, and 500 only where the first's credential landed after its check. **The notice**: version 6 says the server logs record that an email went out, but not who it was for, which a surrogate's `DataError` under `POST /auth/request-link` made false until now; nothing in it changes.
 
   Not pushed. The push redeploys both Render services (the API's code and the worker's tests); Netlify builds but nothing of `frontend/` changed. No migration, so no verifier run is owed. Report: `D:\projects\temp\CK-107-report.md`.
-- **1.135.0** (2026-11-28): Phase CK-106 — **Polish before the family: a thinner mat, a slim Chat card, the chat across the page column on a computer** — made a phase at Steven's approval of 2026-11-28 (*"Yes, start it. We will go with everything you recommended."*), the answers built as given: nothing built for the caret, what was measured reported (Q1); the mat 4px, a picture inside it at the card's corner less the mat (Q2); the slim card (Q3 A), the number shown (Q3a) and a gathering's Chat pill kept (Q3b); the chat filling the page column from 900px with the room at the right empty (Q4) (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.6.0 — a banner on §8, and the BUILT banner's *no count of unread messages on screen* amended beneath; `decisions/2026-10-31-the-design-and-how-it-is-merged.md` 1.23.0; `reference/frontend/components.md` 1.63.0 — The slim Chat card, the thinner mat and the chat across the page column; `reference/frontend/theme-system.md` 2.2.0). Rule 1 moved the entry 1.133.0 to `CLAUDE-history.md`, which takes 1.17.0. **Frontend only; no route, field, migration, stored thing or notice version:**
-  - **changed:** `components/ChatPreview.tsx` (the slim card, its one open read and its second read on the dot's turn), `lib/chat.ts` (`cardNews`, `unreadWords`, `newestWords`, `NO_NEW_MESSAGES`, `UNREAD_MAX`; `PREVIEW_LIMIT` and `PREVIEW_ENTRIES` gone), `routes/GroupDetail.tsx` and `GatheringDetail.tsx` (the card handed the zone), `App.css` (the inner corners, the slim card's block with `.chatico` and `.chatnews`, `.fakebox` and the old heading rule gone, and the chat's column from 900px) and `styles/tokens.css` (`--mat` 4px);
-  - **tests:** new `routes/chat-card.test.tsx` (15); new tests in `lib/chat.test.ts` (7) and `styles/look.test.tsx` (2 — the mat's radius rule, and the chat's column with its phone insets); pins moved, each with its reason: the old card's entries, box and `limit=20` read in `chat-ways-in.test.tsx` (ten), `chat-dot.test.tsx` (one), `group-detail.test.tsx` (two), `gatherings.test.tsx` (one) and `chat-reactions.test.tsx` (one, the card's words no longer drawn);
-  - **untouched:** every backend file (1177 tests, not run again), every route and field, `useThreadScroll.ts`, `useChat.ts` and what moves the reading place, the chat under 900px, the notice at version 6, `render.yaml`, `netlify.toml`, both locks and every dependency, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
-
-  **2033 frontend tests in 95 files** (2009 in 94 before): **24 new**. Red first against the unchanged code: all 7 in `lib/chat.test.ts`, and 13 of the first 14 in `chat-card.test.tsx` — the fourteenth, another chat turning new, holding there by design; the fifteenth, written after mutation 11 survived, red against that plant; the two in `look.test.tsx` written beside the CSS, each one's plant its proof. **19 mutations, each compiling and caught by a named failing test**: the eight the kickoff named and eleven more; one survived its first run (a second read while the first is still out) until its test was written, and one would not compile until replaced by a compiling variant. Build and lint clean (`index-DKl8P2ho.js`, `index-B1f-7vTC.css`, 1014.61 KiB precache, 11 entries).
-
-  **Built otherwise than the kickoff, with its reason**: the card's dot carries no visually hidden *New messages* beside it, the line saying so in words, which `Open chat` is described by; and a turn of the store while the first read is still out reads nothing more, the line it brings already taking the store's word.
-
-  **THE MEASUREMENTS** in headless Chrome against a stand-in API (`D:\projects\temp\CK-106-harness`; the shots in `D:\projects\temp\CK-106-screenshots`), against HEAD's bundle built beside it: the mat on 240 pictures at 320 to 1440 in both themes, each inset 4px with corners of 14, nothing on a picture overlapping, a featured card's and a banner's link over the whole picture; the Chat card 73px tall at 1440 where the old one was 439, the strip's first card 368px higher, and at 375 397px higher; *Open chat* beneath the line at 320 alone, its touch area 44 tall; the chat at 375 and 899 every box the same as before, at 900 and 1000 the same, and at 1280 and 1440 its rules edge to edge with the messages (788 wide), the box and the button to the newest exactly where they were; the line within 0.125px of the view's top and the topmost entry unmoved through an arrival at 900, 1000 and 1440, and a resize from 1440 to 1000 and back keeping the foot and the topmost entry.
-
-  Not pushed. The push redeploys Netlify alone (Render's services build from `backend/`); no migration, so no verifier run is owed. **A real phone is still owed**: the slim card at 320 and 375, read on Steven's phone after the push. Report: `D:\projects\temp\CK-106-report.md`.
-- *The 55 changelog entries that stood here — versions **1.134.1 down to 1.85.0** (2026-11-27 back to 2026-10-27), Phases CK-78 to CK-105 with CK-105's fix-up, and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0 and 1.134.1 at 1.138.0; nothing in them was rewritten.*
+- *The 56 changelog entries that stood here — versions **1.135.0 down to 1.85.0** (2026-11-28 back to 2026-10-27), Phases CK-78 to CK-106 with CK-105's fix-up, and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0 and 1.135.0 at 1.139.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -589,6 +588,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + the chat's second pair (CK-105: where a chat opens and what holds it, the button and its dot, the reading place, reactions, typing, the dot)
                    # + the polish (CK-106: the mat's radius rule, the slim Chat card's line, its dot and second read, the chat's column from 900px)
                    # + the shelf and the riders (CK-108: the form offers no Memorial while one made before reads Memorial; a 5xx on a send a lost answer)
+                   # + the deletion link (CK-109: the card asks and deletes nothing; the page previews, drops the fragment, deletes on the press)
 ```
 
 ### Dev database (repo root)
@@ -1088,7 +1088,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   names only, is its own route); `name` is never logged. **A group is never
   deleted** — it is archived (`decisions/2026-09-17-a-group-is-archived-never-deleted.md`;
   archiving and `groups.archived_at` unbuilt), so no delete route exists.
-  **`POST /me/delete` lapses the person's group roles**
+  **Deleting an account lapses the person's group roles**
   (`services/groups.py::lapse_group_roles`): on each group they
   administered the longest-serving co-admin becomes the admin, or the admin
   goes NULL where there is none; their co-admin rows and open join requests
@@ -3095,6 +3095,36 @@ is Steven's call, not a session's: `.env` is Steven's file.
   (`lib/chat.ts::sendMessage`), checked for at once as a dropped
   connection is. A migration, so the verifier is owed on the deploy (head
   0040, 502).
+- Deleting an account takes a link from its email (CK-109; migration 0041;
+  backend and frontend): **Settings asks and deletes nothing; the account is
+  deleted only on the press on the page the link opens** (Hub
+  `decisions/2026-08-19-content-removal-and-account-deletion.md` §5.1 item 2,
+  BUILT; database-schema decision 57). **`POST /me/account-deletion`** — a
+  live session, no field — reaps, limits a person to 5 in `RATE_WINDOW`,
+  expires their outstanding link, writes an `account_deletion_requests` row
+  (a person's id, a token's hash and three times: no address, no IP, no
+  session), commits, then sends one email to the account's OWN address, the
+  link `${APP_BASE_URL}/account-deletion#token=<raw>`: the token in the
+  FRAGMENT, which rides no request, so a mail scanner fetching it sends no
+  token anywhere. **The page** (`routes/AccountDeletion.tsx`, frameless,
+  outside `RequireAuth`) reads the fragment once and drops it from the
+  address, holds the token in memory alone, and previews on opening
+  (**`POST /auth/account-deletion/preview`**, unauthenticated, the token in
+  the body: `ready` with the address, or `used`, `expired`, `invalid`),
+  which changes nothing. **Delete my account** posts
+  **`POST /auth/account-deletion/confirm`**: a dead link a 409 with its code;
+  Stripe first (`services/account_deletion.py::close_billing`), a refusal a
+  503 with the link unspent; then ONE transaction — the guarded consume, the
+  deletion contract (`delete_account`, moved unchanged from the retired
+  `POST /me/delete`) and every other link of the person — and 204, the
+  consumed row kept until the reaper takes it, so a second opening reads
+  *already deleted*. A 204 navigates to `/account-deleted` with the one-shot
+  signal only when the device is signed in as the account deleted. **An email
+  change voids a waiting link.** Nothing logged; no environment variable.
+  The verifier is owed on the deploy (head 0041, 508). Detail:
+  `reference/backend/api-reference.md` 1.57.0;
+  `reference/frontend/components.md` 1.66.0, the Destructive sections
+  convention.
 - Browser session (CK-6, lifetime CK-9): `/auth/verify` 302s to
   `${APP_BASE_URL}/auth/callback#token=<jwt>` — the JWT rides the URL
   **fragment**, never the query string; the frontend stores it in
@@ -3279,6 +3309,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── url.ts                # safeHttpUrl: the render guard for user-controlled URLs, http and https only
 │       │   ├── url.test.ts           # the guard against the backend validator's hostile set
 │       │   ├── accountDeleted.ts     # ACCOUNT_DELETED_SIGNAL: the one-shot navigation state that lets /account-deleted end the session
+│       │   ├── accountDeletion.ts    # the deletion link: the ask, the preview, the confirm, the fragment read once, every line; the token in memory alone
 │       │   ├── invitations.ts        # gathering-invitation types, acceptInvitation (confirm_other_address optional), the parked token; REVOKE_REFUSED
 │       │   ├── gatherings.ts         # gathering types, labels, the form's offer (no memorial); roleFlags, viewOf; the lists' sections
 │       │   ├── gatherings.test.ts    # roleFlags and viewOf gate closed on anything unknown; the coming-up rule, the sections and the card lines
@@ -3337,15 +3368,17 @@ covey-keep/            # the code root (this repo)
 │       │   ├── GroupJoin.tsx                # `/groups/join`, signed in or out: the link's landing; asking to join is a press, never an opening; after an answer focus on Ask to join or the new screen's <h1>, Try again landing on the screen's <h1> (CK-96)
 │       │   ├── GroupInvitationAccept.tsx    # `/groups/invitations/accept`: opening accepts when sent to the caller, else the step; Try again
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
-│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan, sign-in email, passkeys, deleting the account (whose 204 only navigates); both forms on the one mapper; after an answer focus on the field, the button pressed, the pending sentence or the email field (CK-94); its error lines alerts and Saved. a status
+│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan, sign-in email, passkeys, the delete card (asks for the link, deletes nothing); focus after every answer
 │       │   ├── Plan.tsx                     # `/plan`: the current plan, usage, the other plans, Checkout's return wait; after an answer focus on the button pressed, Manage your plan once the plan read lands, the <h1> or the new Try again, Back to settings kept the same element through the wait (CK-96); since CK-97 a refused already_subscribed's line beneath the Upgrade pressed, an alert, moving beneath Manage your plan — no alert, Manage described by it — once the read shows a plan held
 │       │   ├── Tos.tsx                      # `/tos`: the private test notice, version 6 — a living description of what is stored (the Gotcha)
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
+│       │   ├── AccountDeletion.tsx          # `/account-deletion`: the link's page; the fragment read once and dropped, a preview, deletion on the press alone
 │       │   ├── AccountDeleted.tsx           # `/account-deleted`: ends the session once rendered, on the deletion's one-shot signal alone
 │       │   ├── PageNotAvailable.tsx         # `*`: keeps the address, reads nothing from it, offers Reload when a newer version waits
 │       │   ├── Calendar.tsx                 # `/calendar`: the Calendar tab, and a group's calendar at ?group=<id> (its name read first, its opening day from its gatherings only with no day; Showing … only and Show all groups; the group page's not-found screen for a group the caller cannot read); Try again landing on the <h1> or the new Try again (CK-96)
 │       │   ├── You.tsx                      # `/you`: the person, Display → Menu layout (One list or Rail and panel, stored through lib/menuLayout.ts) and Appearance (Light or Dark, stored through lib/theme.ts), Settings, Your plan, Sign out; since CK-97 a Try again under the profile line, landing on the <h1> You or the new Try again
-│       │   ├── account-deleted.test.tsx     # the deletion through the real route table lands on /account-deleted, then signs out
+│       │   ├── account-deleted.test.tsx     # the deletion from its link, real route table, lands on /account-deleted, then signs out
+│       │   ├── account-deletion.test.tsx    # the card asks and deletes nothing; the page: preview, fragment gone, each state, the signal for this account
 │       │   ├── add-another-date.test.tsx    # Add another date on the new date's Starts, on both New gathering forms; a person elsewhere keeping their place
 │       │   ├── calendar.test.tsx            # the calendar through the real route table: the tab, a group's calendar and the Calendar view; the read, the days, the moves and the address, the day's list, the states, the frame's fourth section, the panel's row, the switch
 │       │   ├── Chat.tsx                    # `/groups/:id/chat` and `/gatherings/:id/chat`: ChatView, keyed by its place
@@ -3369,7 +3402,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── focus-reads.test.tsx         # every failed read's Try again — the menu in both layouts, the calendar, both lists, a gathering's page and Who it's for, a group's page and its strip, the group gathering form, the People page's four — landing on its heading or <h1>, failing again on the new Try again, the menu's described by its line (CK-96)
 │       │   ├── focus-rest.test.tsx          # the four reads given a Try again (the RSVP block, the invitation list in each section, the co-host list, the passkeys), Revoke's line on both pages and the three Cancels (CK-96)
 │       │   ├── focus-riders.test.tsx        # CK-95's riders: a stale queue body landing nothing and leaving THE ROW GONE owed, a refusal line gone after Use as cover and after a save (CK-96)
-│       │   ├── focus-settings.test.tsx      # focus after every act's answer on Settings — the profile, the email change, the passkeys, the deletion — the error lines alerts and Saved. a status, a person who moved on keeping their place
+│       │   ├── focus-settings.test.tsx      # focus after every act's answer on Settings: profile, email change, passkeys, the delete card; errors alerts, Saved. a status
 │       │   ├── focus-viewer.test.tsx        # focus after every act's answer in the photo viewer — its three steps on the step and a second press sending nothing, each keep, refusals, Use as cover, the editor, Refresh the list, Retry on both pages — the targets kept to the photo on screen, an arrow or a move outside the words column keeping its place; a tag's 422 on its chip's Remove since CK-96
 │       │   ├── gathering-in-group.test.tsx  # a group's gathering: the photos-only view, Who it's for and its grid, the prompt to share
 │       │   ├── gathering-page.test.tsx      # a gathering's page in the mockup's layout: the head, the badge, Add photos in one press, Edit gathering, When's line with its weekday, the chips, the row, the order by seat, the arrival at #photos
@@ -3438,8 +3471,8 @@ covey-keep/            # the code root (this repo)
 │   │   ├── api/             # the routers, registered in main.py
 │   │   │   ├── __init__.py          # empty package marker
 │   │   │   ├── deps.py              # get_db and get_auth_context: every endpoint's auth gate; slides the session
-│   │   │   ├── auth.py              # /auth: request-link (account, invitation or reserved address), verify (makes a person), email-change, me, logout
-│   │   │   ├── profile.py           # /me: profile, email change, delete (anonymization, never cascade; Stripe first)
+│   │   │   ├── auth.py              # /auth: request-link, verify, email-change (voids a deletion link), the deletion link's preview and confirm, me, logout
+│   │   │   ├── profile.py           # /me: profile, email change, asking for the deletion link (the account's own address)
 │   │   │   ├── passkeys.py          # /me/passkeys enrolment and usernameless /auth/passkey sign-in
 │   │   │   ├── gatherings.py        # gatherings and dates (a memorial refused), the read tiers, roles, places, the outside setting
 │   │   │   ├── invitations.py       # gathering invitations: create, list, revoke, preview, accept (asking when sent elsewhere); members_only
@@ -3455,6 +3488,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   └── billing.py           # GET /billing, checkout, portal, the Stripe webhook; never imports stripe itself
 │   │   ├── services/        # logic the routers and the worker share
 │   │   │   ├── __init__.py    # empty package marker
+│   │   │   ├── account_deletion.py # the deletion contract: close_billing (Stripe first), delete_account (every leg, never commits)
 │   │   │   ├── billing.py     # THE one module that imports stripe: sessions, fetch-and-upsert, close_customer; stripe logger at WARNING
 │   │   │   ├── chat_reading.py # how far a person has read: mark_read, and end_chat_access, the one function every path that ends their reading calls
 │   │   │   ├── chat_typing.py # who is typing: a store in memory, read for six seconds; one process, no row, no line
@@ -3475,7 +3509,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── base.py         # Base, the naming convention, the uuid and created_at helpers, db_enum
 │   │       ├── enums.py        # every enum and its PostgreSQL type; post_kind, post_reaction_kind, and gathering_type's group_media, a group's chat container
 │   │       ├── account.py      # Account: the supertype every person and organization points at
-│   │       ├── auth.py         # magic-link tokens, sessions, email-change requests, WebAuthn credentials and challenges, ToS acceptances
+│   │       ├── auth.py         # magic-link tokens, sessions, email-change requests, deletion links, WebAuthn, ToS acceptances
 │   │       ├── household.py    # Household and Person
 │   │       ├── organization.py # Organization
 │   │       ├── group.py        # Group, SubGroup, GroupCoAdmin, GroupInvitationPending, GroupLink (no token column, ever), GroupJoinRequest
@@ -3491,7 +3525,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
 │   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction stamps), PostReaction, ChatReadPosition (a place)
 │   │       └── next_step.py    # the next-step suggestion tables
-│   ├── alembic/             # migrations; head 0040, applied by the API's pre-deploy step alone
+│   ├── alembic/             # migrations; head 0041, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
 │   │   ├── env.py         # the async env, its engine hiding parameters; fileConfig keeps app loggers enabled; no include_object hook
 │   │   ├── script.py.mako # a new migration's template
@@ -3535,9 +3569,10 @@ covey-keep/            # the code root (this repo)
 │   │       ├── 0037_outside_invitations.py # the outside-invitation setting, its two CHECKs, from_outside, the alert's dismissals (CK-92)
 │   │       ├── 0038_the_chat_posts_kind_and_the_group_media_label.py # posts.kind, words on a message alone, its CHECKs, a reading index; group_media (CK-102)
 │   │       ├── 0039_reactions_and_reading_positions.py # post_reactions and its enum, posts.reactions_updated_at, chat_read_positions (CK-104)
-│   │       └── 0040_a_destroyed_photos_words_deleted.py # a photograph being or been destroyed: its file name, caption and tags cleared (CK-108)
+│   │       ├── 0040_a_destroyed_photos_words_deleted.py # a photograph being or been destroyed: its file name, caption and tags cleared (CK-108)
+│   │       └── 0041_account_deletion_requests.py # account_deletion_requests: a person's id, a token's hash and three times (CK-109)
 │   ├── scripts/             # operator scripts, run from backend/
-│   │   ├── verify_schema.py         # the read-only verifier: head 0040, 502 assertions; run after every migration on Render
+│   │   ├── verify_schema.py         # the read-only verifier: head 0041, 508 assertions; run after every migration on Render
 │   │   ├── verify_email_delivery.py # sends one message, no link, to an inbox the operator types; run from the Render Web Shell after a key or DNS change
 │   │   └── verify_r2_credentials.py # proves the R2 credential split against live R2 (one generated object); run from the Render Web Shell
 │   └── tests/               # the pytest + httpx ASGI suite; needs the dev DB container up
@@ -3549,7 +3584,8 @@ covey-keep/            # the code root (this repo)
 │       │       ├── gps.heic         # the same GPS IFD in a HEIC
 │       │       ├── gps-mpo.jpg      # the JPEG's primary frame with a green second image: an MPO
 │       │       └── make_fixtures.py # regenerates the four fixtures
-│       ├── test_account_deletion.py      # POST /me/delete: anonymization, retained contributions, every deletion leg
+│       ├── test_account_deletion.py      # deleting an account through its link: anonymization, retained contributions, every leg; the helper
+│       ├── test_account_deletion_link.py # the ask, its email and fragment, the preview, the confirm, the email change's void, 0041, the verifier
 │       ├── test_auth.py                  # magic-link sign-in, ToS versions, rate limits
 │       ├── test_billing.py               # paid plans, offline: allowance, config shapes, checkout, portal, webhook, deletion's Stripe leg
 │       ├── test_brand.py                 # brand strings built from app/brand.py
@@ -3564,7 +3600,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_chat_sweep.py            # the message sweep: at its window and not a second short, one statement, the switch, its line
 │       ├── test_chat_typing.py           # typing by the poll's header: who sees whom, six seconds, no row or record; X-Chat-Since; preflight age
 │       ├── test_co_hosts.py              # every delegable and reserved check by seat; the co-host endpoints
-│       ├── test_concurrent_consumes.py   # the five consumes and two revokes, two at once (staged): a token spent once, never both spent and withdrawn
+│       ├── test_concurrent_consumes.py   # the consumes and revokes, two at once (staged), a deletion link's too: spent once, never both spent and withdrawn
 │       ├── test_cover_images.py          # uploaded covers: routes by seat, the latest act wins, the worker's ladder, the races both orders, the verifier's lines
 │       ├── test_covers.py                # covers: setting and reading by seat, every refusal in order, clearing, the bodies, the race both orders
 │       ├── test_database_backstop.py     # an escaped database error: a fixed 500 inside CORS, one line, never its text, DETAIL or path

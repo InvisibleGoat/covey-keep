@@ -30,7 +30,7 @@ PAID is the allowance's decision (keeping.py), not the schema's.
 
 NO FK DELETE RULE, as everywhere: account deletion is anonymization and
 nothing cascades from an account (decision 15). The deletion leg
-(api/profile.py) closes the provider's customer FIRST — the deletion
+(services/account_deletion.py) closes the provider's customer FIRST — the deletion
 contract's first outbound call — and then DELETES both rows explicitly in
 the anonymization transaction: the ids name a provider object that no
 longer exists, and a row about a person who is gone is data with no

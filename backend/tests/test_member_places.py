@@ -122,8 +122,8 @@ SUBPROCESS_LIMIT = 300
 # cover_image_id and the widened CHECK's definition, and eleven data lines),
 # so 438; and CK-92 adds twenty (the outside-invitation setting's shape,
 # `from_outside`'s, the dismissals table's, and two data lines; the
-# members-only line narrowed in place), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
-VERIFIER_TOTAL = 502
+# members-only line narrowed in place), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
+VERIFIER_TOTAL = 508
 
 LOGISTICS_FIELDS = ("occurrences", "rsvp_list_visibility")
 SUMMARY_FIELDS = ("next_occurrence", "occurrence_count")
@@ -366,9 +366,9 @@ async def test_choosing_at_create_writes_each_members_place_as_a_row_of_the_righ
     cast = await _cast(client, capsys, db_session_factory)
     _, e_membership, e_person = await _extra_member(client, capsys, db_session_factory, cast, "e@example.com")
     gone_headers, _, gone_person = await _extra_member(client, capsys, db_session_factory, cast, "gone@example.com")
-    from tests.test_account_deletion import DELETE_BODY
+    from tests.test_account_deletion import delete_account
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     member_person = await _person_id(db_session_factory, MEMBER)
     admin_person = await _person_id(db_session_factory, ADMIN)
     co_admin_person = await _person_id(db_session_factory, CO_ADMIN)
@@ -431,9 +431,9 @@ async def test_each_create_refusal_is_an_item_level_422_with_its_code_and_nothin
     no gathering, no invitation row and no place row written."""
     cast = await _cast(client, capsys, db_session_factory)
     gone_headers, gone_membership, _ = await _extra_member(client, capsys, db_session_factory, cast, "gone@example.com")
-    from tests.test_account_deletion import DELETE_BODY
+    from tests.test_account_deletion import delete_account
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     # A membership of another group — the stranger's own.
     other_group = (await client.post("/groups", json={"name": "Elsewhere"}, headers=cast.stranger)).json()
     stranger_membership = await _membership_id(db_session_factory, other_group["id"], STRANGER)
@@ -678,12 +678,12 @@ async def test_each_refused_move_leaves_nothing_written(client, capsys, db_sessi
     cast = await _cast(client, capsys, db_session_factory)
     e_headers, e_membership, e_person = await _extra_member(client, capsys, db_session_factory, cast, "e@example.com")
     gone_headers, gone_membership, _ = await _extra_member(client, capsys, db_session_factory, cast, "gone@example.com")
-    from tests.test_account_deletion import DELETE_BODY
+    from tests.test_account_deletion import delete_account
 
     created = await _create_in_group(client, cast.member, cast.group_id)
     gathering_id = created["id"]
     occurrence_id = created["occurrences"][0]["id"]
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
     other_group = (await client.post("/groups", json={"name": "Elsewhere"}, headers=cast.stranger)).json()
     stranger_membership = await _membership_id(db_session_factory, other_group["id"], STRANGER)
     # The co-admin a co-host; the admin has answered a date.

@@ -29,9 +29,9 @@ from app.models import (
     RSVPListVisibility,
 )
 from app.services.keeping import account_usage, keep
+from tests.test_account_deletion import delete_account
 from tests.test_auth import _sign_in
 
-DELETE_BODY = {"confirm": "DELETE"}
 
 
 async def _signed_in_headers(client, capsys, address: str) -> dict:
@@ -1083,7 +1083,7 @@ async def test_account_deletion_lapses_an_api_created_gathering(
     now = datetime.now(timezone.utc)
 
     assert (
-        await client.post("/me/delete", json=DELETE_BODY, headers=headers)
+        await delete_account(client, headers)
     ).status_code == 204
 
     async with db_session_factory() as db:

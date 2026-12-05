@@ -51,7 +51,12 @@ BODY_FIELDS = [
     ("display name", "PATCH", "/me/profile", lambda x: {"display_name": x}, ["body", "display_name"], True),
     ("time zone", "PATCH", "/me/profile", lambda x: {"timezone": x}, ["body", "timezone"], True),
     ("new address", "POST", "/me/email-change", lambda x: {"new_email": x + "@example.com"}, ["body", "new_email"], True),
-    ("deletion's confirmation", "POST", "/me/delete", lambda x: {"confirm": x}, ["body", "confirm"], True),
+    # CK-109: the typed confirmation went with `POST /me/delete`; the link's
+    # token rides two bodies in its place.
+    ("deletion link preview's token", "POST", "/auth/account-deletion/preview",
+     lambda x: {"token": x}, ["body", "token"], False),
+    ("deletion link confirm's token", "POST", "/auth/account-deletion/confirm",
+     lambda x: {"token": x}, ["body", "token"], False),
     ("passkey's nickname", "POST", "/me/passkeys/register/complete",
      lambda x: {"credential": {}, "nickname": x}, ["body", "nickname"], True),
     ("passkey's transports", "POST", "/me/passkeys/register/complete",

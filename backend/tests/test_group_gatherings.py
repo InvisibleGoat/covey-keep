@@ -75,7 +75,7 @@ from app.services import keeping, publication
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
 from app.services.storage import published_key, quarantine_key
 from app.worker import Poll, poll_once
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_destruction import _verifier
 from tests.test_gatherings import _account_for, _create, _field_errors, _signed_in_headers
 from tests.test_group_invitations import _accept as _accept_group_invitation
@@ -116,8 +116,8 @@ INDEX = "ix_gatherings_owning_group_id"
 # three data lines) less the one retired (CK-75's backup-NULL line, replaced
 # by the 0009 block's is-gone line); 385 since CK-83a's twenty-four (the six
 # cover columns' shapes on gatherings and groups, their FKs, CHECKs and
-# partial indexes, and four data lines); 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
-VERIFIER_TOTAL = 502
+# partial indexes, and four data lines); 438 since CK-83b's fifty-three — cover_images' shape (the table, its eighteen columns' nullability, the PK, three FKs with their delete rules, the two enum types, two CHECKs, two partial indexes), each subject's cover_image_id (nullability, FK and delete rule, partial index, the widened CHECK's definition), and eleven data lines; 458 since CK-92's twenty — the outside-invitation setting's two columns, its FK and delete rule, its two CHECKs, `from_outside`'s NOT NULL, type and default, the dismissals table, its three NOT NULLs, its key, its two FKs' targets and delete rules, and two data lines — the members-only line narrowed in place; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
+VERIFIER_TOTAL = 508
 
 
 def _now() -> datetime:
@@ -268,7 +268,7 @@ async def test_a_member_creates_a_gathering_in_the_group_and_every_other_live_me
     gone_headers = await _signed_in_headers(client, capsys, gone)
     await _add_member(db_session_factory, cast.group_id, gone)
     gone_person = await _person_id(db_session_factory, gone)
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=gone_headers)).status_code == 204
+    assert (await delete_account(client, gone_headers)).status_code == 204
 
     body = await _create_in_group(client, cast.member, cast.group_id)
     assert body["group"] == {"id": cast.group_id, "name": GROUP_NAME}

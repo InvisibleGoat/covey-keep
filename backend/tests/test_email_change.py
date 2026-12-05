@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 
 from app.main import app
 from app.models import EmailChangeRequest, Person, Session
+from tests.test_account_deletion import delete_account
 from tests.test_auth import _sign_in
 
 CHANGE_LINK_RE = re.compile(r"http://testserver/auth/email-change/verify\?token=[A-Za-z0-9_\-]+")
@@ -232,7 +233,7 @@ async def test_deletion_purges_email_change_rows(client, capsys, db_session_fact
     # after a promised erasure — deletion must leave ZERO rows (kickoff STEP 5).
     headers = await _signed_in_headers(client, capsys, "leaver@example.com")
     await _capture_change_link(client, capsys, headers, "never-verified@example.com")
-    response = await client.post("/me/delete", json={"confirm": "DELETE"}, headers=headers)
+    response = await delete_account(client, headers)
     assert response.status_code == 204
     async with db_session_factory() as db:
         assert (

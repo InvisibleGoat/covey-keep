@@ -53,6 +53,30 @@ class EmailChangeRequest(Base):
     created_at: Mapped[datetime] = created_at_col()
 
 
+class AccountDeletionRequest(Base):
+    """One asked-for account deletion (CK-109). The link goes to the
+    account's OWN address, its raw token in the URL fragment of a frontend
+    page; only the SHA-256 hash is stored. The account is deleted only when
+    the person presses Delete my account on that page, whose POST consumes
+    the row in the deletion's own transaction (services/account_deletion.py).
+
+    Deliberately NO address column, NO IP and NO session: the per-person rate
+    limit counts rows by `created_at`, and the proof is the inbox, so nothing
+    else is needed (database-schema decision 57). Ephemeral: reaped by
+    `expires_at` past PURGE_GRACE (services/retention.py), its consumed row
+    too — which names an anonymized person and nothing else, and is what lets
+    a second opening say the account is already deleted."""
+
+    __tablename__ = "account_deletion_requests"
+
+    id: Mapped[UUID] = uuid_pk()
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), nullable=False, index=True)
+    token_hash: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = created_at_col()
+
+
 class Session(Base):
     """A trusted-device session: 90 days, sliding — pushed forward on use, at
     most daily — and never past 365 days from `issued_at` (api/deps.py,

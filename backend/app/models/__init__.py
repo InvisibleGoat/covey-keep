@@ -4,6 +4,7 @@ registers every table on Base.metadata (alembic autogenerate depends on that).""
 from app.models.account import Account
 from app.models.attendance import AttendanceRecord
 from app.models.auth import (
+    AccountDeletionRequest,
     EmailChangeRequest,
     MagicLinkToken,
     Session,
@@ -70,6 +71,7 @@ __all__ = [
     "ChatReadPosition",
     "ConsentRecord",
     "CoverImage",
+    "AccountDeletionRequest",
     "EmailChangeRequest",
     "Gathering",
     "GatheringCoHost",

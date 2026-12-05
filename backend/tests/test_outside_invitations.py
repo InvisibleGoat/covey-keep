@@ -66,7 +66,7 @@ from app.models import (
     PublicationState,
 )
 from app.security import hash_token
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_calendar import _calendar
 from tests.test_co_hosts import _add as _add_co_host
 from tests.test_co_hosts import _co_hosts
@@ -120,8 +120,8 @@ LEFT = "leftout@example.com"
 # (4), and two data lines (2: a `from_outside` row sits on a group's
 # gathering whose outside invitations are on; its person holds no membership
 # of that group) — and the members-only line is NARROWED in place (one line
-# out, one in), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag.
-VERIFIER_TOTAL = 502
+# out, one in), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
+VERIFIER_TOTAL = 508
 
 THREE_FIELDS = ("outside_invitations", "caller_in_group", "outside_alert")
 SETTING_KEYS = {"on", "since", "by", "may_change"}
@@ -865,7 +865,7 @@ async def test_the_detail_body_carries_the_three_fields_by_seat_and_null_on_a_st
     await _off(client, cast.member, gid)
     await _on(client, cast.co_admin, gid)
     assert (await _detail(client, cast.member, gid))["outside_invitations"]["by"] == "coadmin"
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=cast.co_admin)).status_code == 204
+    assert (await delete_account(client, cast.co_admin)).status_code == 204
     setting = (await _detail(client, cast.member, gid))["outside_invitations"]
     assert setting["on"] is True and setting["by"] is None
 
@@ -1483,7 +1483,7 @@ async def test_a_deleted_hosts_answer_is_kept_and_stays_out_of_the_list(client, 
         assert await _rsvp_names(client, headers, occurrence[gathering_id]) == [("member", "yes"), (name, "maybe")]
     host_person = await _person_id(db_session_factory, MEMBER)
 
-    assert (await client.post("/me/delete", json=DELETE_BODY, headers=cast.member)).status_code == 204
+    assert (await delete_account(client, cast.member)).status_code == 204
 
     for gathering_id, (headers, name) in readers.items():
         response = await _get_rsvps(client, headers, occurrence[gathering_id])
@@ -1614,12 +1614,12 @@ async def test_0037_round_trip_with_outsiders_in_place(client, capsys, db_sessio
     # THE PIN MOVED at CK-102, with its reason: the head is 0038 (the chat's
     # migration), so the round trip from head passes down through it to 0036
     # and back up; 0037's shape is what is checked, unchanged — and again at
-    # CK-104, the head being 0039, and at CK-108, the head being 0040.
-    assert await shape() == ("0040", new_columns, True)
+    # CK-104, the head being 0039, at CK-108, the head being 0040, and at CK-109, the head being 0041.
+    assert await shape() == ("0041", new_columns, True)
     await _migrate("downgrade", "0036", capsys)
     assert await shape() == ("0036", set(), False)
     await _migrate("upgrade", "head", capsys)
-    assert await shape() == ("0040", new_columns, True)
+    assert await shape() == ("0041", new_columns, True)
     # Nothing backfilled: every gathering off, every row false, no dismissal.
     assert (await _setting(db_session_factory, gid))[:2] == (None, None)
     assert set((await _outside_rows(db_session_factory, gid)).values()) == {False}

@@ -173,8 +173,9 @@ BOTH_INDEXES = {"ix_gatherings_keeper_account_id", "ix_groups_keeper_account_id"
 # `post_reactions` and `chat_read_positions` and adds
 # `posts.reactions_updated_at`, and touches neither; 0040, CK-108, clears
 # the words of every photograph being or been destroyed, and touches
+# neither; 0041, CK-109, creates `account_deletion_requests`, and touches
 # neither.)
-HEAD = "0040"
+HEAD = "0041"
 
 
 async def test_0024_round_trip_backfills_the_count_and_the_downgrade_is_genuine(

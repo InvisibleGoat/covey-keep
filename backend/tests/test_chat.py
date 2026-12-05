@@ -43,7 +43,7 @@ from sqlalchemy import event, text
 
 from app.db import engine
 from app.services.retention import REMOVED_BIN
-from tests.test_account_deletion import DELETE_BODY
+from tests.test_account_deletion import delete_account
 from tests.test_chat_container import _container
 from tests.test_gatherings import _account_for, _signed_in_headers
 from tests.test_gatherings import _create as _create_standalone
@@ -1018,7 +1018,7 @@ async def test_an_account_deletion_keeps_messages_held_messages_and_lines_under_
     assert (await _remove_message(client, cast.co_admin, by_co_admin["id"])).status_code == 204
     await _on(client, world.co_host, gid)
     for headers in (joiner, cast.co_admin, world.co_host):
-        assert (await client.post("/me/delete", json=DELETE_BODY, headers=headers)).status_code == 204
+        assert (await delete_account(client, headers)).status_code == 204
     group_items = _by_id(await _answer(await _gread(client, cast.admin, cast.group_id)))
     (join_line,) = [i for i in group_items.values() if i["kind"] == "joined"]
     assert join_line["author"]["display_name"] == "a former member"
