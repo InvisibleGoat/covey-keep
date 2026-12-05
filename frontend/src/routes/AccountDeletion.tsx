@@ -146,7 +146,7 @@ export function AccountDeletion() {
           {READY_HEADING}
         </h1>
         <p>{deletesTheAccountFor(shown.email)}</p>
-        <ul>
+        <ul className="deletion-list">
           {WHAT_DELETING_DOES.map((line) => (
             <li key={line}>{line}</li>
           ))}

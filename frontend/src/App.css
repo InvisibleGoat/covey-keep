@@ -889,6 +889,83 @@ body.viewer-open {
   display: none;
 }
 
+/* The deletion link's page (CK-110's rider, from CK-109's checks): its list
+   keeps its place in the centred screen, and each line starts beside its
+   bullet. */
+.deletion-list {
+  margin: 0;
+  padding-left: 1.25rem;
+  text-align: left;
+}
+
+/* Download (CK-110): the bar's last control, an icon with its label, and
+   beneath the bar its line — the status while the full-size copy is fetched,
+   Save photo on a phone, a failure with Try again. Full screen keeps neither. */
+.vbar .vdownload-button {
+  flex: none;
+}
+
+.vbar .btn:disabled,
+.vdownload .btn:disabled,
+.download-select .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.vdownload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--pg-hairline);
+  background: var(--pg-surface);
+}
+
+.vdownload p {
+  margin: 0;
+}
+
+.viewer.immersive .vdownload {
+  display: none;
+}
+
+/* The grid's select mode (CK-110): Select beside the count, the line, its
+   status and its controls above the grid, and a chosen tile ringed in the
+   accent. */
+.photos-head .photos-select {
+  margin-left: auto;
+}
+
+.download-select {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0 0 0.75rem;
+}
+
+.download-select p {
+  margin: 0;
+}
+
+.download-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.ph[aria-pressed='true'] {
+  outline: 4px solid var(--pg-events-accent);
+  outline-offset: -4px;
+}
+
+.ph[aria-pressed='true'] .lazy-thumb {
+  opacity: 0.8;
+}
+
+.ph:disabled {
+  cursor: not-allowed;
+}
+
 @media (min-width: 640px) {
   .pgrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -920,26 +997,34 @@ body.viewer-open {
   .viewer {
     display: grid;
     grid-template-columns: minmax(0, 1fr) 360px;
-    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-rows: auto auto minmax(0, 1fr) auto;
   }
 
   .vbar {
     grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  /* Download's line (CK-110) spans the window beneath the bar; with none,
+     its row is empty. */
+  .vdownload {
+    grid-column: 1 / -1;
+    grid-row: 2;
   }
 
   .vstage {
     grid-column: 1;
-    grid-row: 2;
+    grid-row: 3;
   }
 
   .vstrip {
     grid-column: 1;
-    grid-row: 3;
+    grid-row: 4;
   }
 
   .vinfo {
     grid-column: 2;
-    grid-row: 2 / span 2;
+    grid-row: 3 / span 2;
     max-width: none;
     height: auto;
     margin: 0;

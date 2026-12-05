@@ -18,12 +18,16 @@ import { AuthProvider } from '../auth/AuthContext'
 import { useAuth } from '../auth/useAuth'
 import { getToken, setToken } from '../lib/session'
 import { gate, settle, type Gate } from '../test-support/focus'
+import appCss from '../App.css?raw'
 import pageSource from './AccountDeletion.tsx?raw'
 
 const EXPLAINER =
   'Your account and your name are removed. Your photos and everything else you added stay with the gatherings you gave them to. This cannot be undone.'
 const WHERE = (email: string) =>
   `To make sure it's you, we'll email a link to ${email}. Your account is deleted only when you open it and confirm.`
+// CK-110 (Q1): the card says how to download first, with a link to Your
+// gatherings, after the explainer and before the line about the link.
+const DOWNLOAD_FIRST = "To keep copies of any photos, download them first: open a gathering's Photos and choose Select. Go to your gatherings"
 const SENT = (email: string) => `We sent a link to ${email}. Open it to delete your account. It works for an hour.`
 const TOO_MANY = "You've asked for several links just now. Try again in a few minutes."
 const NOT_SENT = 'Something went wrong. Nothing was sent — try again.'
@@ -35,6 +39,9 @@ const FOR = (email: string) => `This deletes the account for ${email}.`
 const READY_LINES = [
   "Your email address and your name are removed, and you're signed out everywhere.",
   'Your photos, messages and answers stay in their groups and gatherings, under "a former member".',
+  // CK-110: the fourth line, before the last, with no link (the page is
+  // frameless and may be open signed out).
+  'To keep copies of any photos, download them before you delete.',
   'This cannot be undone.',
 ]
 const PLAN_STUCK = 'Your plan couldn\'t be closed just now, so nothing was deleted. Try again in a moment.'
@@ -208,10 +215,33 @@ test("the card's words, as literals: the heading, the explainer, where the link 
   const zone = await openSettings()
   expect(within(zone).getByRole('heading', { level: 2 }).textContent).toBe('Delete your account')
   const lines = Array.from(zone.querySelectorAll('p')).map((p) => p.textContent)
-  expect(lines).toEqual([EXPLAINER, WHERE(SAM.email)])
+  // Moved at CK-110: the download line and its link stand between the two.
+  expect(lines).toEqual([EXPLAINER, DOWNLOAD_FIRST, WHERE(SAM.email)])
   expect(within(zone).getByRole('button', { name: 'Email me the link' })).toBeTruthy()
   expect(zone.querySelector('input')).toBeNull()
   expect(within(zone).queryByRole('button', { name: 'Delete my account' })).toBeNull()
+})
+
+test("CK-110: the card's Go to your gatherings is a link to /gatherings, and following it asks for no link", async () => {
+  const zone = await openSettings()
+  const link = within(zone).getByRole('link', { name: 'Go to your gatherings' })
+  expect(link.getAttribute('href')).toBe('/gatherings')
+  fireEvent.click(link)
+  await waitFor(() => expect(where()).toBe('/gatherings'))
+  expect(posts('/me/account-deletion')).toHaveLength(0)
+})
+
+test('CK-110, the rider: the ready list keeps its place in the centred screen and each line starts beside its bullet — a rule naming no colour and adding no token', async () => {
+  await openLink(SAM)
+  await ready()
+  const list = screen.getByRole('main').querySelector('ul') as HTMLElement
+  expect(list.classList.contains('deletion-list')).toBe(true)
+  const css = appCss.replace(/\/\*[\s\S]*?\*\//g, '')
+  const blocks = [...css.matchAll(/([^{}]*\.deletion-list[^{}]*)\{([^}]*)\}/g)]
+  expect(blocks.length).toBeGreaterThan(0)
+  const body = blocks.map((match) => match[2]).join(';')
+  expect(body).toMatch(/text-align:\s*left/)
+  expect(body).not.toMatch(/#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(|var\(|--[\w-]+\s*:/)
 })
 
 test('Email me the link asks once, with the session and no body, then shows the sent line and Send a new link — and deletes nothing', async () => {
@@ -276,7 +306,9 @@ test("the ready state's words, as literals, with the heading taking focus", asyn
   await openLink(SAM)
   await ready()
   const main = screen.getByRole('main')
+  // Moved at CK-110: four lines, the download line third, no link among them.
   expect(Array.from(main.querySelectorAll('li')).map((li) => li.textContent)).toEqual(READY_LINES)
+  expect(main.querySelector('ul a')).toBeNull()
   expect(within(main).getByRole('button', { name: 'Delete my account' }).className).toContain('danger-button')
   expect(within(main).getByRole('link', { name: 'Keep my account' }).getAttribute('href')).toBe('/')
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1 })))

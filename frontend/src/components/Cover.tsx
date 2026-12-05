@@ -55,7 +55,7 @@ import { useNearViewport } from './useNearViewport'
 // - THE LAYER FOLLOWS THE VARIANT AND NOTHING ELSE (`LAYER`, below): the
 //   thumbnail for a thumb, a tile or a mark, the web layer for a wide card, a
 //   hero, a banner or a panel — so no caller can ask for a print master
-//   (`archival` is never served).
+//   (`archival` is never served for viewing).
 // - No cover (`cover` null or absent — the many bodies and fixtures that
 //   carry none): the empty cover — the quail in the ring mat, or on a wide
 //   card, a hero or a tile the quail and *No cover photo yet*. A 409

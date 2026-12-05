@@ -1,11 +1,22 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.139.0
+**Version:** 1.140.0
 **Last Updated:** 2026-12-04
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.140.0** (2026-12-04): Phase CK-110 — **Download: any photo you can see, at full size, one or several** — made a phase at Steven's approval of 2026-12-04 (Q1 to Q3 as recommended): the delete card gets a line and a link to Your gatherings, and nothing downloads across gatherings (Q1); 1,000 photos an hour for each person (Q2); THE WORDS as written (Q3) (Hub `decisions/2026-09-09-who-may-see-an-unapproved-photograph.md` 1.3.0 AMENDED; `decisions/2026-08-25-media-derivative-layers.md` 1.3.0, §4 AMENDED; `decisions/2026-08-20-export-architecture-and-consent-channel.md` 1.3.0, SUPERSEDED IN PART; `decisions/2026-08-31-private-alpha-scope.md` 1.10.0, §5 AMENDED; `decisions/2026-08-19-content-removal-and-account-deletion.md` 1.8.0, §5.1 item 1 BUILT; `reference/backend/api-reference.md` 1.58.0; `reference/backend/media-pipeline.md` 1.37.0, §5.19; `reference/frontend/components.md` 1.67.0). Rule 1 moved the entry 1.136.0 to `CLAUDE-history.md`, which takes 1.22.0. **Backend and frontend; no migration, notice version, environment variable or dependency:**
+  - **new:** `POST /gatherings/{id}/media/downloads` (`api/media.py::download_media`: the memory tier, then `_visible_media` in the same WHERE as the gathering, the `ready` rung and the archival layer; 1 to 100 ids; a repeat `duplicate`, anything else `not_found` at its entry; then the limit, a 429 `too_many_downloads` minting nothing; one presigned GET of each archival layer through the serve credential, never logged); `services/download_limit.py` (each person's links in the last hour, in memory alone, 1,000; the check and the record one step); `lib/downloads.ts` (the links a local, one fetch each; the name; share or save; THE WORDS); `components/DownloadSelection.tsx` (the select mode's group and its run); the `download` icon;
+  - **changed:** `PhotoViewer.tsx` (Download after Full screen, its line beneath the bar, for every photo it shows, a group's page included with no change to `GroupPhotos.tsx`); `GatheringMedia.tsx` (Select beside the count, the tiles as toggles in the select mode); `lib/accountDeletion.ts`, `Settings.tsx` and `AccountDeletion.tsx` (the download line and Go to your gatherings; the page's fourth line; `.deletion-list`, the rider); `App.css` (the viewer's Download row and its 900px grid row, the select mode, the list's rule); comments that said the archival layer is never served now say *for viewing* (`api/media.py`, `api/covers.py`, `lib/media.ts`, `Cover.tsx`, `PhotoViewer.tsx`, `test_media_reads.py`'s docstring);
+  - **tests:** new `test_downloads.py` (17), `lib/downloads.test.ts` (11) and `routes/downloads.test.tsx` (22), one in `group-photos.test.tsx` (the group page's viewer downloads, no act, no seat read) and two in `account-deletion.test.tsx` (the link, the list's rule); moved, with its reason: `account-deletion.test.tsx`'s card lines and ready lines, each gaining the approved line;
+  - **untouched:** `GET /media/{id}/url` and its refusal word for word; the notice at version 6 (read sentence by sentence: none made false); `TOS_VERSION`, `render.yaml`, both locks, R2, `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1289 backend tests** (1272 before) **and 2103 frontend tests in 98 files** (2067 in 96 before). Red first against `39578fc`: 15 of the 17 backend tests red with an inert store — the two that held do by design (the unchanged archival refusal, and the store's source scan, which the inert module satisfies); all 36 new frontend tests red with an inert `lib/downloads.ts`, and the two moved pins. **14 mutations, each compiling and caught by a named failing test, each restored by sha256**: visibility dropped from the WHERE; another gathering's photo served; the limit recorded before its check; the limit not checked; a URL logged; the web layer served for the archival; the link put on an element; the share opened without the second press; a cancelled share read as a failure; Select all taking the drawn tiles; Try the rest downloading everything again; a repeated name not numbered; the caption as the name; focus left on the body after a save. `alembic check` clean at 0041; the verifier on the dev DB 508 of 508. Build and lint clean (`index-JZOPDuq6.js`, 1028.86 KiB precache).
+
+  **Built otherwise than the kickoff, each with its reason**: the select mode is its own component, `DownloadSelection.tsx`, so `GatheringMedia.tsx` holds only what is chosen; `GroupPhotos.tsx` needed no change, Download living in the viewer; on a phone the links are minted per share set of 20, so none is held across presses; the `File` is made from the bytes, which jsdom needs and every browser takes; the viewer's line is a row of its own beneath the bar, so the bar holds Close, the name, Full screen and Download alone.
+
+  Not pushed. The push redeploys Netlify and both Render services; no migration, so the verifier is owed only the gate's 508 at 0041. **The deploy window**: a new bundle on the old API reads *The photo couldn't be downloaded just now.* from the route's 404; an old bundle on the new API has no Download. **(sj) is Steven's**, on their iPhone: the number a share sheet takes sets `SHARE_BATCH`. Report: `D:\projects\temp\CK-110-report.md`.
 - **1.139.0** (2026-12-04): Phase CK-109 — **Deleting an account takes a link from its email** — made a phase at Steven's approval of 2026-12-04 (*"Yes, start it"*, Q1 to Q3 as recommended): Download is CK-110's, not this phase's (Q1); the typed DELETE goes (Q2); THE WORDS as written (Q3) (Hub `decisions/2026-08-19-content-removal-and-account-deletion.md` 1.7.0 — §5.1 item 2 BUILT, §5 AMENDED; `decisions/2026-08-31-private-alpha-scope.md` 1.9.0 — §5 AMENDED; `reference/backend/api-reference.md` 1.57.0; `reference/backend/database-schema.md` 2.47.0, migration 0041 and decision 57; `reference/frontend/components.md` 1.66.0). Rule 1 moved the entry 1.135.0 to `CLAUDE-history.md`, which takes 1.21.0. **Backend, frontend and one migration; no notice version, environment variable or dependency:**
   - **new:** `alembic/versions/0041_account_deletion_requests.py` (`account_deletion_requests`: a person's id, a token's hash and three times; no address, no IP, no session) and `models/auth.py::AccountDeletionRequest`; `services/account_deletion.py` (the deletion contract moved unchanged from `api/profile.py::delete_account` — `close_billing`, Stripe first, and `delete_account(db, person, now)`, never committing, each leg's comment with it — and one leg more, last: the person's other deletion links); `POST /me/account-deletion` (`api/profile.py`: a live session, no field; reaps, 5 in `RATE_WINDOW`, expires the outstanding link, commits, then sends THE WORDS' email to the account's own address, the token in the link's fragment; 202); `POST /auth/account-deletion/preview` and `/confirm` (`api/auth.py`: unauthenticated, `{"token"}` in the body; the preview reads and changes nothing; the confirm answers a dead link 409 with its code, closes Stripe first — a refusal 503 with the link unspent — then the guarded consume and the contract in one transaction, 204, the consumed row kept until reaped); `lib/accountDeletion.ts` and `routes/AccountDeletion.tsx` (`/account-deletion`, frameless, outside `RequireAuth`: the fragment read once and dropped, a preview on opening, the deletion only on the press, the one-shot signal only when this device is signed in as that account); the verifier's six lines (head 0041, 508);
   - **changed:** `POST /me/delete` and its `DeleteAccountBody` gone (a 404); `verify_email_change` expires the person's waiting deletion links in its transaction; `services/retention.py::EPHEMERAL_TABLES` gains the table; Settings' delete card asks for the link (*Email me the link*, then *Send a new link*) and deletes nothing, no typed word; `App.tsx` routes `/account-deletion` beside `/email-change`; five docstrings that named `api/profile.py` as the deletion's home (`services/groups.py`, `services/keeping.py` twice, `api/billing.py`, `models/billing.py`);
@@ -35,20 +46,7 @@
   - *`.env` is his file* reads *Steven's file* (§24).
 
   **Nothing executable moved**: `npm run build` exits 0 with the same bundle as CK-106, `index-DKl8P2ho.js` and `index-B1f-7vTC.css` (11 entries, 1014.61 KiB precached), `npm run lint` exits 0, and `pytest --collect-only -q` collects 1245 tests; no suite was run, comments alone having changed. Not pushed; the push redeploys Netlify and both Render services with nothing executable changed, and no verifier run is owed.
-- **1.136.0** (2026-12-02): Phase CK-107 — **Nothing a family types reaches the log: what the database can't hold, the five consumes and the races that print an address** — made a phase at Steven's approval of 2026-12-02, its words built word for word: *This has a character that can't be saved. Try typing it again.* and *That date can't be saved.* (Hub `reference/backend/api-reference.md` 1.55.0 — the three rules under *Conventions (all routers)* and what the second request gets at each of the eight sites). Rule 1 moved the entry 1.133.1 to `CLAUDE-history.md`, which takes 1.18.0. **Backend only; no route, field, migration, success answer or notice version:**
-  - **new:** `app/text.py` (`Text`, `SavableJson`, `Instant`, `AwareInstant`: a NUL or U+D800–U+DFFF refused at its field, never stripped; an instant with no UTC instant refused at its) and `app/database_errors.py` (the backstop: a fixed 500 inside CORS and one ERROR line on `covey-keep.database` — class, driver class, SQLSTATE, constraint, method, route template — registered in `main.py` beside the refusal handler, which still logs nothing);
-  - **changed:** the text types on every `str` a route takes outside the chat, in `api/auth.py`, `profile.py`, `passkeys.py` (the credential document's every string and key), `gatherings.py`, `invitations.py`, `group_invitations.py`, `groups.py`, `rsvps.py`, `media.py` and `covers.py`, and the instant rule on `starts_at`, `ends_at` and the calendar's `from` and `to` (`calendar.py`, in the `Annotated` form, because FastAPI drops a type's validators when the default is a `Query`); the five consumes as guarded UPDATEs whose rowcount decides — `auth.py::verify_email_change` (its UNIQUE caught from the address's write to the commit, answering `taken`), both acceptances (`_consume_pending`, the backstop's fresh consume too) and the two passkey challenges (`_spend_challenge`) — and both revokes the same; `hide_parameters=True` on `alembic/env.py`'s and `scripts/verify_schema.py`'s engines; `tests/test_billing.py` and `test_worker.py`, their six 60 s limits one `SUBPROCESS_LIMIT` at 300;
-  - **tests:** new `test_text_and_instants.py` (53), `test_concurrent_consumes.py` (10), `test_database_backstop.py` (3) and `test_subprocess_limits.py` (2); pins moved, each with its reason: `test_hidden_parameters.py`'s two dropped-connection pins read the error the backstop is handed (a spy), where it escaped to the test, and its engine pin scans `app/`, `alembic/` and `scripts/`;
-  - **untouched:** the chat's own fields and their CK-102 rule, every route, field and success answer, migration 0039 (the head stays 0039), the notice at version 6, `frontend/`, `render.yaml`, both locks and every dependency, `WORKING-ON-NOW.md` and the docs-root `CLAUDE.md`.
-
-  **1245 backend tests** (1177 before): **68 new**. Red first against `ee44663`, in a worktree beside this one with `app/text.py` and `app/database_errors.py` present and unused: 68 of the 72 tests the phase adds or moves; the four that hold there do by design — the words kept whole, year one kept, the pin's own walk, the API's engine. **19 mutations, each compiling and caught by a named failing test, each restored by sha256**: every consume back to an assignment, the email change's UNIQUE uncaught, each revoke's guard dropped, the text type off one field, the surrogate range narrowed at each end, `OverflowError` caught too narrowly, the backstop logging the text, the DETAIL or the path, the backstop not registered, `hide_parameters` dropped from each of the two engines, one limit back to 60. `alembic check` clean at 0039; the verifier on the dev DB 501 of 501.
-
-  **Built otherwise than the kickoff, each with its reason**: the passkey credential's strings are covered by `SavableJson` — `rawId` reaches a query, `transports` is stored — and a header is not a field, a NUL there refused by the server before the app; `test_worker.py`'s third limit, 120 s on the worker's boot, is left as it was, unnamed by the kickoff and listed in the pin; no `int` needed a bound, every one already bounded.
-
-  **Found and fixed beyond the kickoff**: a second revoke at once overwrote the first's instant; one email-change link opened twice answered the second `taken`, its own person now holding the address; `POST /me/passkeys/register/complete` twice at once answered the second 409, and 500 only where the first's credential landed after its check. **The notice**: version 6 says the server logs record that an email went out, but not who it was for, which a surrogate's `DataError` under `POST /auth/request-link` made false until now; nothing in it changes.
-
-  Not pushed. The push redeploys both Render services (the API's code and the worker's tests); Netlify builds but nothing of `frontend/` changed. No migration, so no verifier run is owed. Report: `D:\projects\temp\CK-107-report.md`.
-- *The 56 changelog entries that stood here — versions **1.135.0 down to 1.85.0** (2026-11-28 back to 2026-10-27), Phases CK-78 to CK-106 with CK-105's fix-up, and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0 and 1.135.0 at 1.139.0; nothing in them was rewritten.*
+- *The 57 changelog entries that stood here — versions **1.136.0 down to 1.85.0** (2026-12-02 back to 2026-10-27), Phases CK-78 to CK-107 with CK-105's fix-up, and the seventh doc audit's first and fifth fix batches — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0 and 1.136.0 at 1.140.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -589,6 +587,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + the polish (CK-106: the mat's radius rule, the slim Chat card's line, its dot and second read, the chat's column from 900px)
                    # + the shelf and the riders (CK-108: the form offers no Memorial while one made before reads Memorial; a 5xx on a send a lost answer)
                    # + the deletion link (CK-109: the card asks and deletes nothing; the page previews, drops the fragment, deletes on the press)
+                   # + download (CK-110: the viewer's Download on both paths, the select mode and its batches, the names; no link in the markup)
 ```
 
 ### Dev database (repo root)
@@ -868,7 +867,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   removed, and nobody for a row with no recorded remover (the CK-63 and
   CK-66 bullets below). A row in destruction is visible to nobody. Not
   interim; never widen `pending` "for now." 404 before any other refusal;
-  `archival` is never served (422); a row that is not `ready` is listed with
+  `archival` is never served for viewing (422) — only as a download (the
+  Download bullet below); a row that is not `ready` is listed with
   its state and draws 409 `not_ready` for a URL. No read moves
   `publication_state`: the worker moves it at `ready` where the gathering
   resolves open, and publish, decline, remove and restore move it after
@@ -903,8 +903,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   a smaller copy, Try again or no retry, with Dismiss beside each, and a
   retry re-uploads from the device, never re-queues (the CK-71 bullet
   below). The list polls every 3 s only while something is in flight.
-  `archival` is never requested. In the photos-only view the section offers
-  no upload (the CK-80 bullet below).
+  `archival` is never requested for viewing; only `lib/downloads.ts` fetches
+  it, on a download (the Download bullet below). In the photos-only view the
+  section offers no upload (the CK-80 bullet below).
 - Words on a photograph (CK-39; migration 0018): the intent takes an
   optional per-item `filename` (**a display string and nothing else** —
   never a key, a path or a header; nothing backfilled, so the pre-0018 rows
@@ -2216,7 +2217,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   photos-only view), the tags, the state line, the acts and the strip; from
   900px the words in a 360px column; full screen on a click on the photo
   alone, zoom on a double-click or a pinch, the keys, Escape's three steps;
-  the web layer only, never archival, at most three held. **Opening it adds
+  the web layer only, never archival, at most three held; its Download
+  fetches the full-size copy and shows nothing of it (the Download bullet
+  below). **Opening it adds
   one history entry, its state `{ photoViewer: true }` and nothing else;
   Back closes it.** **The acts a published photo's row carried are the
   viewer's now** — Edit caption and tags, Send to bin and Delete
@@ -2226,8 +2229,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   other photo stays a row with its acts, and a row's thumbnail opens its
   photo alone, with no act; one that can't be shown keeps its button, with
   its line and *Retry* beside it. The group page's photos in sections are
-  CK-88.1a's route and CK-88.1b's surface (the next two bullets). Not built:
-  Like, React and Favorite, share and download, video. Detail:
+  CK-88.1a's route and CK-88.1b's surface (the next two bullets); Download
+  and the grid's select mode are CK-110's (the Download bullet below). Not
+  built: Like, React and Favorite, share, video. Detail:
   `reference/frontend/components.md` 1.44.0, the Photographs convention.
 - A group's photos (CK-88.1a; backend only, no migration): **the route
   behind the group page's photos in sections — each gathering's count and
@@ -2294,7 +2298,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   **One copy of what the two pages share**: `usePreviewWide`, `useViewerEntry`,
   `useNearViewport` and `whoFor` moved out unchanged, the CK-88 pins green and
   unedited. Not built: *Posted to the group* and Add photos on a group's page (not
-  in this arc), Like, React and Favorite, share and download, video. Detail:
+  in this arc), Like, React and Favorite, share, video; the viewer's Download
+  is CK-110's (the Download bullet below). Detail:
   `reference/frontend/components.md` 1.45.0, the Photographs convention.
 - A page keeps its place (CK-88.2; frontend only): **Back, Forward and a link to
   the page just left land where the person was, on every signed-in page** —
@@ -3125,6 +3130,42 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `reference/backend/api-reference.md` 1.57.0;
   `reference/frontend/components.md` 1.66.0, the Destructive sections
   convention.
+- Download (CK-110; no migration; backend and frontend): **any photo a
+  person can see, at full size, one or several** — the launch inventory's
+  row 3, in place of export for going live (Hub
+  `decisions/2026-08-20-export-architecture-and-consent-channel.md`,
+  SUPERSEDED IN PART; Steven's Q1 to Q3 of 2026-12-04). **The full-size
+  layer, never served before, is served as a download and only so**:
+  `POST /gatherings/{id}/media/downloads` (1 to 100 ids) mints one
+  presigned GET of each photograph's archival layer through the serve
+  credential — no fourth credential, no R2 change — to **whoever can see
+  the photo**: the gathering on the memory tier, then `_visible_media` in
+  the same WHERE as the gathering, the `ready` rung and the layer, never
+  beside it; refused whole at the first entry that fails, one code
+  (`not_found`), a repeat `duplicate`; `GET /media/{id}/url` still refuses
+  `archival` word for word. **Then the limit**, so a refusal records
+  nothing: 1,000 links an hour for each person (Steven's Q2),
+  `services/download_limit.py`, **in the API's memory alone** — the
+  `chat_typing.py` shape, the check and the record one step with no
+  `await`, a restart emptying it, never a row or a log line; a 429
+  `too_many_downloads` mints nothing. **The frontend's one module,
+  `lib/downloads.ts`**: the links a local, each spent on one fetch with no
+  credentials, never in state, the DOM, an `href`, a log or an error; the
+  name the file's with `.jpg`, or `Photo.jpg`, never the caption, a repeat
+  numbered. **The device's path**: a coarse pointer with a share sheet that
+  takes files shares, through Save Images, up to `SHARE_BATCH` (20) a sheet,
+  each sheet a press; everything else saves through an `<a download>`, one
+  photo at a time. **The photo viewer's Download**, in the bar after Full
+  screen, on a gathering's page and a group's; **the grid's Select**, beside
+  the count, with Select all, Clear, Download {n} photos, Cancel, Try the
+  rest. Nothing downloads across gatherings (Q1): the delete card says to
+  download first, with **Go to your gatherings**, and the link's page says
+  it again. The archival layer stays on Infrequent Access, moving to
+  Standard only if a month's retrieval passes half the gigabytes stored
+  there (WON 1.382.0), an operator's rule. Nothing stored, no notice
+  version. Detail: `reference/backend/api-reference.md` 1.58.0;
+  `reference/backend/media-pipeline.md` 1.37.0 §5.19;
+  `reference/frontend/components.md` 1.67.0, the Photographs convention.
 - Browser session (CK-6, lifetime CK-9): `/auth/verify` 302s to
   `${APP_BASE_URL}/auth/callback#token=<jwt>` — the JWT rides the URL
   **fragment**, never the query string; the frontend stores it in
@@ -3274,7 +3315,8 @@ covey-keep/            # the code root (this repo)
 │       │   ├── RequireAuth.tsx       # route guard: signed out goes to `/`; parks path + query (never the hash) as the return only if signedOutSinceLoad
 │       │   ├── FieldError.tsx        # FieldError and FormLevelErrors: the 422 mapper's rendering half, role="alert"
 │       │   ├── PasskeySection.tsx    # Settings' passkey list: add and remove; quiet, never promoted; after an answer focus on Add a passkey, the Remove pressed, or the next Remove (CK-94); its error line an alert; since CK-96 a failed read's line an alert with Try again, landing on Add a passkey
-│       │   ├── GatheringMedia.tsx    # the Photos section: count, upload, rows, words, search, review, both bins, the grid, the viewer's set and acts
+│       │   ├── GatheringMedia.tsx    # the Photos section: count, Select, upload, rows, words, search, review, both bins, the grid, the viewer's set and acts
+│       │   ├── DownloadSelection.tsx # the grid's select mode: its group and line, Select all, Download {n}, the run (saved one by one, or shared in sets), Try the rest
 │       │   ├── GroupPhotos.tsx       # a group's photos in sections: its one read joined to the strip's list by gathering_id, the head, a banner or a plain head, the preview, See all, the photo viewer for viewing only; no act and no read of the group's seat; the arrival at #photos from another page or its own, once per key, none on a return; Try again's answer on the heading or the new Try again (CK-95)
 │       │   ├── usePreviewWide.ts     # the preview's width and its 6 and 8; one copy for both pages
 │       │   ├── useViewerEntry.ts     # the viewer's one history entry, exactly { photoViewer: true }: its push, pop and Back effect; one copy for both pages
@@ -3297,7 +3339,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── InviteByEmail.tsx     # CK-25's email form and Waiting on, one copy for a standalone gathering's Invitations section and the outside card; Waiting on's list carries `.address-list`; the page holds the state and the handlers, and the field's and the button's refs (fieldRef, submitRef: where focus goes after an answer, CK-94); since CK-96 a failed Revoke's line beneath that row's Revoke, an alert, and each Revoke a ref
 │       │   ├── useFocusRequest.ts    # THE ONE FOCUS MECHANISM after an answer (CK-94, lifted from CK-93.1's card): requestFocus(target), the request held in state and spent after the render that draws its target, and only from the body or inside the act's section (mayTakeFocus); firstFieldWithError, useRefMap
 │       │   ├── useFocusRequest.test.tsx # the hook: state spent once after the render that draws its target, the container rule, the same target twice, a function target and container read when spent
-│       │   └── PhotoViewer.tsx       # the photo viewer: a modal dialog portalled into the body, the rest inert; the bar, the web layer with the arrows fixed on the stage, the words and acts, the strip; full screen, zoom, gestures, keys; at most three web layers held; acts and total optional (a group's page passes no acts, and a total until the list lands); TagList and LazyThumbnail (minted as it nears the viewport); Retry's answer on Full screen or the new Retry, while that photo is on screen (CK-95)
+│       │   └── PhotoViewer.tsx       # the photo viewer, a modal dialog: the bar (Close, Full screen, Download), the web layer, the words and acts, the strip; TagList, LazyThumbnail
 │       ├── lib/           # API types, calls, copy and helpers, one module per subject
 │       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 6, never renumbered
 │       │   ├── session.ts            # the session token in localStorage
@@ -3351,6 +3393,8 @@ covey-keep/            # the code root (this repo)
 │       │   ├── media-review.test.ts  # the waiting line from each seat, the review calls and refusal lines
 │       │   ├── media-bin.test.ts     # the bin acts, their refusal lines, the days-left count
 │       │   ├── media-failure.test.ts # each failure reason's line and retry
+│       │   ├── downloads.ts          # Download: the links (a local, one fetch each), the full-size File, its name, share or save, every line; no URL kept
+│       │   ├── downloads.test.ts     # the names, the device's path, save and share, the links' outcomes, the batches; no other file asks for a link
 │       │   ├── billing.ts            # the plan screen's types, the Checkout and portal acts (the URL followed inside the call) and its copy
 │       │   ├── billing.test.ts       # every number from the body; the URL never returned
 │       │   └── passkeys.ts           # WebAuthn ceremonies and usernameless sign-in
@@ -3368,7 +3412,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── GroupJoin.tsx                # `/groups/join`, signed in or out: the link's landing; asking to join is a press, never an opening; after an answer focus on Ask to join or the new screen's <h1>, Try again landing on the screen's <h1> (CK-96)
 │       │   ├── GroupInvitationAccept.tsx    # `/groups/invitations/accept`: opening accepts when sent to the caller, else the step; Try again
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
-│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan, sign-in email, passkeys, the delete card (asks for the link, deletes nothing); focus after every answer
+│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan, sign-in email, passkeys, the delete card (download first; asks for the link); focus after answers
 │       │   ├── Plan.tsx                     # `/plan`: the current plan, usage, the other plans, Checkout's return wait; after an answer focus on the button pressed, Manage your plan once the plan read lands, the <h1> or the new Try again, Back to settings kept the same element through the wait (CK-96); since CK-97 a refused already_subscribed's line beneath the Upgrade pressed, an alert, moving beneath Manage your plan — no alert, Manage described by it — once the read shows a plan held
 │       │   ├── Tos.tsx                      # `/tos`: the private test notice, version 6 — a living description of what is stored (the Gotcha)
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
@@ -3378,7 +3422,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── Calendar.tsx                 # `/calendar`: the Calendar tab, and a group's calendar at ?group=<id> (its name read first, its opening day from its gatherings only with no day; Showing … only and Show all groups; the group page's not-found screen for a group the caller cannot read); Try again landing on the <h1> or the new Try again (CK-96)
 │       │   ├── You.tsx                      # `/you`: the person, Display → Menu layout (One list or Rail and panel, stored through lib/menuLayout.ts) and Appearance (Light or Dark, stored through lib/theme.ts), Settings, Your plan, Sign out; since CK-97 a Try again under the profile line, landing on the <h1> You or the new Try again
 │       │   ├── account-deleted.test.tsx     # the deletion from its link, real route table, lands on /account-deleted, then signs out
-│       │   ├── account-deletion.test.tsx    # the card asks and deletes nothing; the page: preview, fragment gone, each state, the signal for this account
+│       │   ├── account-deletion.test.tsx    # the card asks, deletes nothing, says to download first; the page: preview, fragment gone, each state, its list
 │       │   ├── add-another-date.test.tsx    # Add another date on the new date's Starts, on both New gathering forms; a person elsewhere keeping their place
 │       │   ├── calendar.test.tsx            # the calendar through the real route table: the tab, a group's calendar and the Calendar view; the read, the days, the moves and the address, the day's list, the states, the frame's fourth section, the panel's row, the switch
 │       │   ├── Chat.tsx                    # `/groups/:id/chat` and `/gatherings/:id/chat`: ChatView, keyed by its place
@@ -3391,6 +3435,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── focus-chat.test.tsx         # focus after every act's answer in a chat, a 404 and the drawer's row, a person who moved on keeping their place
 │       │   ├── co-hosts.test.tsx            # the role from caller_role; co-host management from both seats; a step found by its sentence (CK-94)
 │       │   ├── covers.test.tsx              # covers through the pages: the lists, the cards, Change cover by seat, the upload, Remove cover, the viewer
+│       │   ├── downloads.test.tsx           # the viewer's Download and the select mode, on a computer and a phone: lines, batches, Try the rest, focus; no URL
 │       │   ├── focus-covers.test.tsx        # focus after an answer on Change cover — Upload a picture's endings, Remove cover's step, Keep it, its refusal and landing — and on a group's photos' Try again, a person who moved on keeping their place
 │       │   ├── focus-entry.test.tsx         # focus after an answer on sign-in, Your plan and the group's link landing — the sent card, Use a different address, the refusals, already_subscribed, the Checkout wait, a new screen, each Try again — a person who moved on keeping their place (CK-96)
 │       │   ├── focus-forms.test.tsx         # focus after a refused or landed create on the gathering forms and New group, and a person who moved on keeping their place
@@ -3477,7 +3522,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── gatherings.py        # gatherings and dates (a memorial refused), the read tiers, roles, places, the outside setting
 │   │   │   ├── invitations.py       # gathering invitations: create, list, revoke, preview, accept (asking when sent elsewhere); members_only
 │   │   │   ├── rsvps.py             # an occurrence's RSVP: the upsert with named companions and the filtered list, the invited tier alone; no delete, by design
-│   │   │   ├── media.py             # uploads, reads, words, review, bins, dismiss; a group's photos in sections (one statement); _visible_media the one audience; never imports services/ingest.py
+│   │   │   ├── media.py             # uploads, reads, downloads, words, review, bins, dismiss; a group's photos; _visible_media the one audience; never imports ingest
 │   │   │   ├── co_hosts.py          # co-hosts: the host makes and removes them, a co-host steps down, the organisers read the list; a group's gathering's co-host a member (not_a_member)
 │   │   │   ├── covers.py            # covers: set, clear and upload (the organisers), confirm and read an upload (the uploader alone), the cover URL (the subject's read audience); the photograph FOR SHARE, then the subject's lock; no logger
 │   │   │   ├── groups.py            # groups: create, read, rename, members, co-admins, leave, remove, hand over; all on the person spine
@@ -3495,6 +3540,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── cover_ingest.py # worker-only: the uploaded-cover ladder — claim, render, ready makes it the cover under the subject's lock, destruction; never imported by the API
 │   │   │   ├── covers.py      # clear_covers_of (a photograph cover); lock_subject, supersede_uploads, retire_cover_image (the latest act wins); the models and sqlalchemy only
 │   │   │   ├── destruction.py # mark_for_destruction (clears covers and words) and both sweeps; never imports ingest, processing, storage, botocore
+│   │   │   ├── download_limit.py # each person's download links in the last hour: in memory alone, 1,000; check and record one step; no logger
 │   │   │   ├── email.py       # the two-mode email adapter, a coroutine; the provider's call in a worker thread; is_reserved_address: a reserved address prints
 │   │   │   ├── group_chat.py  # a group's chat container (made under the group's row lock), the join and setting lines; models, sqlalchemy
 │   │   │   ├── groups.py      # the person-spine group writes: the deletion leg's succession, a group gathering's invitation and place rows; joining clears from_outside
@@ -3607,6 +3653,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_destroyed_words.py       # 0040's round trip and INFO line; the verifier's words line, red on each plant
 │       ├── test_destruction.py           # remove, destroy, the marking statement and the words it clears, the destruction ladder, the sweep
 │       ├── test_double_requests.py       # two identical requests at once get one answer (staged races)
+│       ├── test_downloads.py             # downloads: who by seat, the rung and the gathering, the cap and the repeat, the hour's limit, nothing logged
 │       ├── test_email_change.py          # email change with proof of control
 │       ├── test_email_mode.py            # reserved test addresses in the log, both directions; the boot check; the blueprint's two slots
 │       ├── test_email_off_the_loop.py    # the email sends off the event loop: the provider's call in a thread, every caller awaiting it

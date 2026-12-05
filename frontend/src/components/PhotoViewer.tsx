@@ -11,6 +11,18 @@ import {
   type ReactNode,
 } from 'react'
 import { createPortal } from 'react-dom'
+import {
+  DOWNLOAD,
+  DOWNLOAD_FAILED,
+  GETTING_FULL_SIZE,
+  SAVE_PHOTO,
+  TOO_MANY_DOWNLOADS,
+  TRY_AGAIN,
+  devicePath,
+  fetchPhotos,
+  saveFile,
+  shareFiles,
+} from '../lib/downloads'
 import { fetchLayerObjectUrl, mediaName, type MediaItem } from '../lib/media'
 import { Icon } from './Icons'
 import { useFocusRequest } from './useFocusRequest'
@@ -48,7 +60,9 @@ import { useNearViewport } from './useNearViewport'
 //   out and Leave full screen floating; from 900px (the window) it also asks
 //   the browser for full screen, and leaving the browser's full screen
 //   leaves the viewer's.
-// - THE LAYERS: the web layer only — never archival, which CK-37 refuses —
+// - THE LAYERS: the web layer only — never archival, which CK-37 refuses for
+//   viewing; Download (CK-110) fetches the full-size copy through
+//   lib/downloads.ts alone and shows nothing of it —
 //   for the current photo and its two neighbours, never more than three held
 //   at once, each a `blob:` URL from one fetch (lib/media.ts::
 //   fetchLayerObjectUrl, the CK-38 rule: no presigned URL past its fetch),
@@ -237,6 +251,75 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
   useLayoutEffect(() => {
     currentId.current = item.id
   })
+
+  // DOWNLOAD (CK-110): the current photo's full-size copy, through
+  // lib/downloads.ts alone — the link spent inside it, never held here. At
+  // most one in flight; its answer belongs to the photo on screen, so moving
+  // to another photo drops it (the CK-95 rule). On a computer the press saves
+  // and focus comes back to Download; on a phone the press fetches and Save
+  // photo, a second press, opens the share sheet — Safari opens it only
+  // straight from a press — and a sheet the person closes says nothing.
+  type Downloading =
+    | { photoId: string; phase: 'getting' }
+    | { photoId: string; phase: 'ready'; file: File }
+    | { photoId: string; phase: 'failed' | 'too_many' }
+  const [download, setDownload] = useState<Downloading | null>(null)
+  const downloadRun = useRef(0)
+  const downloadRef = useRef<HTMLButtonElement>(null)
+  const savePhotoRef = useRef<HTMLButtonElement>(null)
+  const downloadAgainRef = useRef<HTMLButtonElement>(null)
+  const focusInDialog = useFocusRequest(dialogRef)
+  useEffect(() => {
+    downloadRun.current += 1
+    setDownload(null)
+  }, [item.id])
+
+  async function startDownload() {
+    const photo = item
+    const run = (downloadRun.current += 1)
+    const path = devicePath()
+    setDownload({ photoId: photo.id, phase: 'getting' })
+    const got: { file: File | null } = { file: null }
+    const outcome = await fetchPhotos(
+      [photo],
+      new Set(),
+      (file) => {
+        got.file = file
+      },
+      () => downloadRun.current === run,
+    )
+    if (downloadRun.current !== run) return
+    const file = got.file
+    if (outcome === 'done' && file !== null) {
+      if (path === 'share') {
+        setDownload({ photoId: photo.id, phase: 'ready', file })
+        focusInDialog(savePhotoRef)
+      } else {
+        saveFile(file)
+        setDownload(null)
+        focusInDialog(downloadRef)
+      }
+      return
+    }
+    setDownload({ photoId: photo.id, phase: outcome === 'too_many' ? 'too_many' : 'failed' })
+    focusInDialog(downloadAgainRef)
+  }
+
+  function savePhoto() {
+    if (download === null || download.phase !== 'ready') return
+    const { photoId, file } = download
+    const run = downloadRun.current
+    void shareFiles([file]).then((outcome) => {
+      if (downloadRun.current !== run || outcome === 'cancelled') return
+      if (outcome === 'failed') {
+        setDownload({ photoId, phase: 'failed' })
+        focusInDialog(downloadAgainRef)
+        return
+      }
+      setDownload(null)
+      focusInDialog(downloadRef)
+    })
+  }
 
   useEffect(() => {
     const keep = new Set(wantedKey === '' ? [] : wantedKey.split(' '))
@@ -665,6 +748,7 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
   const layer = held.current.get(item.id)?.layer ?? { status: 'loading' }
   const className = ['viewer', immersive ? 'immersive' : '', zoomed ? 'zoomed' : ''].filter(Boolean).join(' ')
   const name = mediaName(item)
+  const shownDownload = download !== null && download.photoId === item.id ? download : null
 
   return createPortal(
     <div
@@ -688,7 +772,35 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
         <button ref={fullRef} type="button" className="iconbtn" aria-label="Full screen" onClick={() => setImmersive(true)}>
           <Icon name="expand" />
         </button>
+        <button
+          ref={downloadRef}
+          type="button"
+          className="vdownload-button"
+          disabled={shownDownload?.phase === 'getting'}
+          onClick={() => void startDownload()}
+        >
+          <Icon name="download" />
+          {DOWNLOAD}
+        </button>
       </div>
+      {shownDownload !== null && (
+        <div className="vdownload">
+          {shownDownload.phase === 'getting' && <p role="status">{GETTING_FULL_SIZE}</p>}
+          {shownDownload.phase === 'ready' && (
+            <button ref={savePhotoRef} type="button" className="btn-primary" onClick={savePhoto}>
+              {SAVE_PHOTO}
+            </button>
+          )}
+          {(shownDownload.phase === 'failed' || shownDownload.phase === 'too_many') && (
+            <>
+              <p role="alert">{shownDownload.phase === 'too_many' ? TOO_MANY_DOWNLOADS : DOWNLOAD_FAILED}</p>
+              <button ref={downloadAgainRef} type="button" className="link-button" onClick={() => void startDownload()}>
+                {TRY_AGAIN}
+              </button>
+            </>
+          )}
+        </div>
+      )}
       <div
         ref={stageRef}
         className="vstage"

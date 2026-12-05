@@ -1052,7 +1052,8 @@ export type LayerOutcome =
 // `blob:` object URL — which is what goes into an <img> and into state. The
 // presigned URL itself is a local of this function and dies with it. The
 // caller owns the object URL and revokes it when done (URL.revokeObjectURL).
-// Never `archival`: the print master is never served (CK-37 refuses it).
+// Never `archival`: viewing never reads the full-size copy (CK-37 refuses it
+// here); it is served only as a download, through lib/downloads.ts (CK-110).
 export async function fetchLayerObjectUrl(
   mediaId: string,
   layer: ServableLayer,

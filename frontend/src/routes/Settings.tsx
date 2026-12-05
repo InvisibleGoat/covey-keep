@@ -7,6 +7,8 @@ import { firstFieldWithError, useFocusRequest } from '../components/useFocusRequ
 import {
   askForDeletionLink,
   CARD_EXPLAINER,
+  DOWNLOAD_FIRST,
+  GO_TO_GATHERINGS,
   LINK_NOT_SENT,
   linkSent,
   TOO_MANY_LINKS,
@@ -365,6 +367,9 @@ export function Settings() {
       <section ref={deleteSection} className="auth-card danger-zone" aria-labelledby="delete-heading">
         <h2 id="delete-heading">Delete your account</h2>
         <p className="danger-explainer">{CARD_EXPLAINER}</p>
+        <p>
+          {DOWNLOAD_FIRST} <Link to="/gatherings">{GO_TO_GATHERINGS}</Link>
+        </p>
         <p>{whereTheLinkGoes(person?.email ?? '')}</p>
         {linkSentOnce ? (
           <>

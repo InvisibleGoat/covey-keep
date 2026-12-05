@@ -203,10 +203,10 @@ read audience first (a stranger draws the gathering 404) and then filters
 rows by the rule: a keeper who uploaded nothing sees an empty list, not an
 error — the gathering is theirs to read; the photographs are not.
 
-A URL is minted for `web` and `thumbnail` only — `archival` is the print
-master on Infrequent Access, billed per retrieval, reached only by the book
-pipeline and the export, neither of which exists — and only for a `ready`
-row: every other rung appears in the list with its state and no link
+A URL for VIEWING is minted for `web` and `thumbnail` only — `archival` is
+the print master on Infrequent Access, billed per retrieval, and it is served
+only as a DOWNLOAD, through its own route (CK-110, below), never for viewing
+— and only for a `ready` row: every other rung appears in the list with its state and no link
 (record §2: pending is a real state, not a spinner, and the list is where
 it becomes visible). Each URL is one presigned GET through the SERVE
 credential (storage.presign_read — the credential CK-33 proved cannot read
@@ -528,7 +528,7 @@ from app.models import (
 # The module, not its names: the limits are read at call time, so a test
 # can narrow FREE_TIER_PHOTOGRAPHS / MEMORIAL_CEILING_PHOTOGRAPHS on
 # keeping itself.
-from app.services import covers, destruction, keeping, publication
+from app.services import covers, destruction, download_limit, keeping, publication
 from app.services.retention import REMOVED_BIN, purge_stale
 from app.services.storage import (
     ServeClient,
@@ -650,11 +650,12 @@ MAX_PUBLISH_PER_REQUEST = 50
 # the bin count sees it), and reachable by no act on this router.
 DESTRUCTION_STATUSES = (MediaStatus.DESTROYING, MediaStatus.DESTROYED)
 
-# The layers a read may be issued for (CK-37). The archival layer is the
-# print master on Infrequent Access (media-layers record §4): every
-# retrieval is billed, and it is reached only by the book pipeline and the
-# export, neither of which exists. Never a default; never widened to make a
-# gallery "sharper".
+# The layers a read FOR VIEWING may be issued for (CK-37). The archival layer
+# is the print master on Infrequent Access (media-layers record §4): every
+# retrieval is billed, so it is never viewed — since CK-110 it is served only
+# as a download, through `POST /gatherings/{id}/media/downloads` and within
+# each person's limit (services/download_limit.py). Never a default here;
+# never widened to make a gallery "sharper".
 SERVABLE_LAYERS = frozenset({MediaLayer.WEB, MediaLayer.THUMBNAIL})
 # The refusal for any other layer — one string, read by `read_url` and by
 # api/covers.py's two cover URL routes (CK-83a), so the wording cannot drift.
@@ -662,6 +663,12 @@ ARCHIVAL_NOT_SERVED = (
     "only the web and thumbnail layers can be viewed — the archival layer "
     "is the print master and isn't served"
 )
+
+# The most photographs one download request may name (CK-110): the page asks
+# for a large selection in sets of this many, each set spent as it arrives.
+MAX_DOWNLOAD_BATCH = 100
+# The refusal past each person's hour of download links (CK-110, Q2).
+TOO_MANY_DOWNLOADS = "too_many_downloads"
 
 # Words on a photograph (CK-39). The caps are bounds for a column, never
 # arithmetic anything depends on: a file name at the conventional
@@ -1637,7 +1644,7 @@ async def read_url(
     caller `_visible_media` admits. The order of refusals is the point:
     visibility first (404, byte-identical to a missing id — a photograph's
     existence is not public information), then the layer (422: `archival`
-    is never served), then the rung (409 `not_ready`: the caller may see
+    is never served for viewing — only as a download, CK-110), then the rung (409 `not_ready`: the caller may see
     the row, and there is no object yet — or ever, for `failed`)."""
     now = datetime.now(timezone.utc)
     row = (
@@ -1685,6 +1692,99 @@ async def read_url(
         "method": presigned.method,
         "expires_in": presigned.expires_in,
     }
+
+
+# --- downloading the full-size copy (CK-110) ---------------------------------
+
+
+class MediaDownloadsIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    # min/max on the list: an empty request and an over-long one are both
+    # field-level 422s at ["body", "media_ids"] from the model itself.
+    media_ids: list[UUID] = Field(min_length=1, max_length=MAX_DOWNLOAD_BATCH)
+
+
+@router.post("/gatherings/{gathering_id}/media/downloads")
+async def download_media(
+    gathering_id: UUID,
+    body: MediaDownloadsIn,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """One presigned GET of each listed photograph's ARCHIVAL layer — the
+    full-size copy, served only here and only as a download (CK-110; the
+    version 7 drafts' Download). WHOEVER CAN SEE A PHOTO CAN DOWNLOAD IT:
+    the gathering is read on the memory tier (its 404 for anyone else), and
+    each id must be a `ready` photograph OF THIS GATHERING that
+    `_visible_media` admits, in the same WHERE, never beside it — published
+    photographs for their audience, a waiting one for its uploader and the
+    host, a binned one for whoever holds that bin. Refused WHOLE on the first
+    entry that fails, the publish batch's shape: one code, `not_found`, for a
+    missing id, someone else's, another gathering's or one not `ready`, so the
+    request confirms nothing; a repeat refused at its second entry.
+
+    THEN THE LIMIT, and only then, so a refusal above records nothing: a
+    request that would pass the person's hour is a 429 `too_many_downloads`
+    and nothing is minted (services/download_limit.py, in memory alone).
+
+    The answer is the items in the request's order. NEVER LOGGED: this module
+    has no logger, and no URL, key or id reaches a record (pinned with the
+    root at DEBUG); the response body is the only place a URL goes."""
+    gathering, _view = await _gathering_for_memory(db, ctx, gathering_id)
+    seen: set[UUID] = set()
+    for index, media_id in enumerate(body.media_ids):
+        if media_id in seen:
+            raise _batch_item_422(index, "that photo is listed twice", "duplicate")
+        seen.add(media_id)
+    now = datetime.now(timezone.utc)
+    derivatives = {
+        derivative.media_id: derivative
+        for derivative in (
+            await db.execute(
+                select(MediaDerivative)
+                .join(Media, Media.id == MediaDerivative.media_id)
+                .join(Gathering, Gathering.id == Media.gathering_id)
+                .where(
+                    Media.gathering_id == gathering.id,
+                    Media.id.in_(body.media_ids),
+                    Media.status == MediaStatus.READY,
+                    MediaDerivative.layer == MediaLayer.ARCHIVAL,
+                    _visible_media(ctx, now),
+                )
+            )
+        ).scalars()
+    }
+    for index, media_id in enumerate(body.media_ids):
+        if media_id not in derivatives:
+            # One message for "no such row", "not this gathering's", "not
+            # visible to you" and "not ready" — the request confirms nothing.
+            raise _batch_item_422(index, "no such photograph", "not_found")
+    if not download_limit.store.take(ctx.person.id, len(body.media_ids)):
+        raise HTTPException(
+            429,
+            detail={
+                "code": TOO_MANY_DOWNLOADS,
+                "message": "you've downloaded a lot of photos in the last hour — try again in a little while",
+            },
+        )
+    serve = _serve_client()
+    items = []
+    for media_id in body.media_ids:
+        derivative = derivatives[media_id]
+        presigned = presign_read(serve, key=derivative.storage_key)
+        # DO NOT LOG `presigned.url` — a bearer credential for one read of the
+        # full-size copy (record §9). The response body is its only place.
+        items.append(
+            {
+                "media_id": str(media_id),
+                "url": presigned.url,
+                "content_type": derivative.content_type,
+                "size_bytes": derivative.size_bytes,
+                "expires_in": presigned.expires_in,
+            }
+        )
+    return {"items": items}
 
 
 # --- words on a photograph (CK-39) ------------------------------------------

@@ -299,8 +299,9 @@ async def _make_way(db: AsyncSession, subject, subject_id: UUID) -> None:
 
 def _servable(layer: MediaLayer) -> None:
     # The media router's refusal, word for word: the archival layer is the
-    # print master and is never served, a cover included (an uploaded cover
-    # has none at all).
+    # print master and is never served for viewing — a photograph's is served
+    # only as a download (CK-110), and a cover's never (an uploaded cover has
+    # none at all).
     if layer not in SERVABLE_LAYERS:
         raise _field_422("layer", ARCHIVAL_NOT_SERVED, where="query")
 

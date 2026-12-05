@@ -414,7 +414,8 @@ async def test_every_rung_appears_in_the_list_with_its_state_and_only_ready_has_
 
 async def test_the_archival_layer_is_never_issued_a_url(client, capsys, db_session_factory):
     """The archival layer is the print master on Infrequent Access — billed
-    per retrieval, reached only by the book pipeline and the export. Refused
+    per retrieval, and served only as a download (CK-110,
+    `POST /gatherings/{id}/media/downloads`), never for viewing. Refused
     on the query parameter; and visibility is decided BEFORE the layer, so
     asking for the wrong layer never confirms a row exists."""
     cast = await _cast(client, capsys, db_session_factory)

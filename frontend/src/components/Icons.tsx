@@ -33,6 +33,7 @@ export type IconName =
   | 'send'
   | 'smile'
   | 'down'
+  | 'download'
 
 const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
   groups: {
@@ -134,6 +135,8 @@ const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
   next: { paths: <path d="M9 5l7 7-7 7" />, width: 2 },
   expand: { paths: <path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" />, width: 2 },
   shrink: { paths: <path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5" />, width: 2 },
+  // Download (CK-110): an arrow down onto a tray, for the viewer's bar.
+  download: { paths: <path d="M12 4v11M7.5 10.5L12 15l4.5-4.5M5 19h14" />, width: 2 },
   zoomIn: {
     paths: (
       <>

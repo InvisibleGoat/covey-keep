@@ -17,6 +17,12 @@ import { apiFetch, authFetch } from './api'
 export const CARD_EXPLAINER =
   'Your account and your name are removed. Your photos and everything else you added stay with the gatherings you gave them to. This cannot be undone.'
 
+// Download first (CK-110; Q1): the card's line after the explainer, and its
+// link to Your gatherings, where each gathering's Photos has Select. Nothing
+// downloads across gatherings.
+export const DOWNLOAD_FIRST = "To keep copies of any photos, download them first: open a gathering's Photos and choose Select."
+export const GO_TO_GATHERINGS = 'Go to your gatherings'
+
 export function whereTheLinkGoes(email: string): string {
   return `To make sure it's you, we'll email a link to ${email}. Your account is deleted only when you open it and confirm.`
 }
@@ -55,6 +61,7 @@ export function deletesTheAccountFor(email: string): string {
 export const WHAT_DELETING_DOES = [
   "Your email address and your name are removed, and you're signed out everywhere.",
   'Your photos, messages and answers stay in their groups and gatherings, under "a former member".',
+  'To keep copies of any photos, download them before you delete.',
   'This cannot be undone.',
 ] as const
 

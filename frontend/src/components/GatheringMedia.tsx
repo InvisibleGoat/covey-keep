@@ -7,6 +7,7 @@ import {
   useState,
   type FormEvent,
   type KeyboardEvent,
+  type MouseEvent as ReactMouseEvent,
   type ReactNode,
   type Ref,
 } from 'react'
@@ -24,6 +25,7 @@ import {
   type CoverBody,
 } from '../lib/covers'
 import { formatDayWithYear, formatInstant } from '../lib/datetime'
+import { SELECT, selectPhotoLabel } from '../lib/downloads'
 import {
   describedBy,
   errorsFromResponse,
@@ -77,6 +79,7 @@ import {
   type MediaList,
   type ReviewAct,
 } from '../lib/media'
+import { DownloadSelection } from './DownloadSelection'
 import { FieldError, FormLevelErrors } from './FieldError'
 import { usePagePlace } from './pagePlace'
 import { LazyThumbnail, PhotoViewer, TagList } from './PhotoViewer'
@@ -807,6 +810,13 @@ export function GatheringMedia({
   const [expanded, setExpanded] = useState(arrivedAtPhotos || shownAll)
   const [focusTile, setFocusTile] = useState<string | null>(null)
   const previewWide = usePreviewWide()
+  // The select mode (CK-110): the gathering it was opened on — so moving to
+  // another gathering leaves it — the chosen photos' ids, and whether a run
+  // holds the tiles still. Select takes focus back on leaving.
+  const [selectingFor, setSelectingFor] = useState<string | null>(null)
+  const [chosenIds, setChosenIds] = useState<string[]>([])
+  const [downloadRunning, setDownloadRunning] = useState(false)
+  const selectRef = useRef<HTMLButtonElement>(null)
   // The photo viewer (point 13): what is open, and where focus goes once it
   // has closed.
   const [viewer, setViewer] = useState<ViewerState | null>(null)
@@ -1649,6 +1659,21 @@ export function GatheringMedia({
   const showEveryTile = filtered || expanded
   const shownTiles = showEveryTile ? gridItems : gridItems.slice(0, previewLimit)
   const offerSeeAll = !showEveryTile && gridItems.length > previewLimit
+  // The select mode (CK-110) selects from the grid as it stands — a search
+  // filters what can be chosen as it filters the grid — and reads nothing new.
+  const selecting = selectingFor === gatheringId && gridItems.length > 0
+  const chosenSet = new Set(chosenIds)
+  const chosenPhotos = gridItems.filter((item) => chosenSet.has(item.id))
+  const tilesStill = selecting && downloadRunning
+  function toggleChosen(mediaId: string) {
+    setChosenIds((ids) => (ids.includes(mediaId) ? ids.filter((id) => id !== mediaId) : [...ids, mediaId]))
+  }
+  function leaveSelecting() {
+    setSelectingFor(null)
+    setChosenIds([])
+    setDownloadRunning(false)
+    sectionFocus(selectRef)
+  }
   const countLine =
     publishedCount === null || publishedCount === 0 || publishedFor !== gatheringId
       ? ''
@@ -2497,6 +2522,22 @@ export function GatheringMedia({
           Photos
         </h2>
         {countLine !== '' && <span className="meta">{countLine}</span>}
+        {/* Select (CK-110): beside the count wherever the grid has a
+            published photo, opening the select mode. */}
+        {gridItems.length > 0 && !selecting && (
+          <button
+            ref={selectRef}
+            type="button"
+            className="btn btn-small photos-select"
+            onClick={() => {
+              setChosenIds([])
+              setDownloadRunning(false)
+              setSelectingFor(gatheringId)
+            }}
+          >
+            {SELECT}
+          </button>
+        )}
       </div>
 
       {/* The line (CK-93; the mockup's .gline): who can see this group's
@@ -2765,11 +2806,23 @@ export function GatheringMedia({
 
       {!allView && rowsList}
 
+      {selecting && (
+        <DownloadSelection
+          photos={gridItems}
+          chosen={chosenPhotos}
+          onChooseAll={() => setChosenIds(gridItems.map((item) => item.id))}
+          onClear={() => setChosenIds([])}
+          onRunning={setDownloadRunning}
+          onLeave={leaveSelecting}
+        />
+      )}
+
       {shownTiles.length > 0 && (
         // THE GRID (point 13): a button per published photo, its thumbnail
         // layer and nothing else — the tiles carry no controls. A tile not
         // rendered mints nothing; one below the fold mints as it nears the
-        // viewport.
+        // viewport. In the select mode (CK-110) each is a toggle named for its
+        // photo, and a press chooses it instead of opening the viewer.
         <ul className="pgrid">
           {shownTiles.map((item, position) => (
             <li key={item.id}>
@@ -2777,8 +2830,18 @@ export function GatheringMedia({
                 ref={(element) => keepRef(tileRefs.current, item.id, element)}
                 type="button"
                 className="ph"
-                aria-label={`Photo ${position + 1} of ${gridItems.length} in ${gatheringTitle}`}
-                onClick={(event) => openViewer('grid', item.id, event.currentTarget)}
+                {...(selecting
+                  ? {
+                      'aria-label': selectPhotoLabel(mediaName(item)),
+                      'aria-pressed': chosenSet.has(item.id),
+                      disabled: tilesStill,
+                      onClick: () => toggleChosen(item.id),
+                    }
+                  : {
+                      'aria-label': `Photo ${position + 1} of ${gridItems.length} in ${gatheringTitle}`,
+                      onClick: (event: ReactMouseEvent<HTMLButtonElement>) =>
+                        openViewer('grid', item.id, event.currentTarget),
+                    })}
               >
                 <LazyThumbnail mediaId={item.id} />
               </button>

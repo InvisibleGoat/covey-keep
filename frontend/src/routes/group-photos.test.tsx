@@ -807,6 +807,47 @@ test('viewing only: no act by any name on the host’s own photo for the group�
   expect(readsOf(mock, '/groups/g-1')).toBe(1)
 })
 
+// CK-110: Download is a read, not an act, and needs no seat — so the group
+// page's viewer, which offers no act, has it in its bar.
+test('CK-110: Download in the bar, for any photo the viewer shows, saving the full-size copy through that gathering’s route', async () => {
+  const media = [photo('g-supper', 1), photo('g-supper', 2)]
+  const asked: unknown[] = []
+  const mock = stubServer(
+    { gatherings: TWO.gatherings, sections: [{ gathering_id: 'g-supper', published_count: 2, media }] },
+    {
+      'GET /gatherings/g-supper/media': () => json(200, { media }),
+      'POST /gatherings/g-supper/media/downloads': (init) => {
+        const body = JSON.parse(String(init?.body)) as { media_ids: string[] }
+        asked.push(body)
+        return json(200, {
+          items: body.media_ids.map((id) => ({
+            media_id: id,
+            url: `https://r2.invalid/media/${id}/archival?X-Amz-Signature=dl`,
+            content_type: 'image/jpeg',
+            size_bytes: 3,
+            expires_in: 900,
+          })),
+        })
+      },
+    },
+  )
+  const saved: string[] = []
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
+    saved.push(this.download)
+  })
+  renderGroupPage()
+  const supper = await sectionOf('Sunday Supper')
+  fireEvent.click(within(supper).getByRole('button', { name: 'Photo 2 of 2 in Sunday Supper' }))
+  const viewer = screen.getByRole('dialog')
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Download' }))
+  await waitFor(() => expect(saved).toEqual(['IMG_2.jpg']))
+  expect(asked).toEqual([{ media_ids: ['g-supper-m2'] }])
+  // Still no act, and still no read of the group's seat.
+  for (const name of ACTS) expect(within(viewer).queryByRole('button', { name })).toBeNull()
+  expect(readsOf(mock, '/groups/g-1')).toBe(1)
+  expect(document.body.innerHTML).not.toMatch(/r2\.invalid|X-Amz/)
+})
+
 test('the words: Added by with its day in the profile’s zone, You on your own, and the state line', async () => {
   const media = [photo('g-supper', 1), photo('g-supper', 2, { is_own: true, uploader_display_name: 'Bea' })]
   stubServer(
