@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.22.0
-**Last Updated:** 2026-12-04
+**Version:** 1.23.0
+**Last Updated:** 2026-12-05
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.23.0** (2026-12-05): One section appended at the code-root `CLAUDE.md` 1.141.0 (CK-110's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.137.0 (2026-12-03, the eighth doc audit's fix batch 4), as it stood in v1.140.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.23.0 added and the section heading are new. 1,033,512 → 1,036,269 bytes.
 - **1.22.0** (2026-12-04): One section appended at the code-root `CLAUDE.md` 1.140.0 (Phase CK-110), under its rule 1 — the changelog keeps its newest four entries: the entry 1.136.0 (2026-12-02, Phase CK-107), as it stood in v1.139.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.22.0 added and the section heading are new. 1,027,869 → 1,033,512 bytes.
 - **1.21.0** (2026-12-04): One section appended at the code-root `CLAUDE.md` 1.139.0 (Phase CK-109), under its rule 1 — the changelog keeps its newest four entries: the entry 1.135.0 (2026-11-28, Phase CK-106), as it stood in v1.138.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.21.0 added and the section heading are new. 1,022,274 → 1,027,869 bytes.
 - **1.20.0** (2026-12-04): One section appended at the code-root `CLAUDE.md` 1.138.0 (Phase CK-108), under its rule 1 — the changelog keeps its newest four entries: the entry 1.134.1 (2026-11-27, CK-105's fix-up), as it stood in v1.137.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.20.0 added and the section heading are new. 1,018,150 → 1,022,274 bytes.
@@ -75,6 +76,8 @@
 **What 1.21.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.139.0 (2026-12-04, Phase CK-109) under its rule 1: the changelog entry 1.135.0 (Phase CK-106), as it stood in v1.138.0. Verbatim, proved against `CLAUDE.md` at `ccf03dd` by CK-53's six conditions.
 
 **What 1.22.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.140.0 (2026-12-04, Phase CK-110) under its rule 1: the changelog entry 1.136.0 (Phase CK-107), as it stood in v1.139.0. Verbatim, proved against `CLAUDE.md` at `39578fc` by CK-53's six conditions.
+
+**What 1.23.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.141.0 (2026-12-05, CK-110's fix-up) under its rule 1: the changelog entry 1.137.0 (the eighth doc audit's fix batch 4), as it stood in v1.140.0. Verbatim, proved against `CLAUDE.md` at `ddf3ed6` by CK-53's six conditions.
 
 ---
 ## The `**Source:**` line, as it stood in `CLAUDE.md` v1.87.0
@@ -1182,3 +1185,13 @@ The three Deploys bullets that carried no amendment mark, so the 1.89.0 rewrite 
   **Found and fixed beyond the kickoff**: a second revoke at once overwrote the first's instant; one email-change link opened twice answered the second `taken`, its own person now holding the address; `POST /me/passkeys/register/complete` twice at once answered the second 409, and 500 only where the first's credential landed after its check. **The notice**: version 6 says the server logs record that an email went out, but not who it was for, which a surrogate's `DataError` under `POST /auth/request-link` made false until now; nothing in it changes.
 
   Not pushed. The push redeploys both Render services (the API's code and the worker's tests); Netlify builds but nothing of `frontend/` changed. No migration, so no verifier run is owed. Report: `D:\projects\temp\CK-107-report.md`.
+
+## Changelog entry 1.137.0, as it stood in `CLAUDE.md` v1.140.0
+
+- **1.137.0** (2026-12-03): **The eighth doc audit's fix batch 4 — comments, the map and one Gotcha clause; no behaviour** (Hub `covey-keep/audits/2026-12-03-doc-audit.md` §15, §18 item 14, §22, §24; Steven's rulings of 2026-12-03). Rule 1 moved the entry 1.134.0 to `CLAUDE-history.md`, which takes 1.19.0. **Comments and docstrings alone:**
+  - **the 23 the audit found** (§22), each rewritten to what is true now, in `services/publication.py` (five), `services/retention.py` (three), `models/gathering.py`, `api/gatherings.py`, `api/media.py` (two), `api/co_hosts.py`, `models/auth.py`, `services/keeping.py` (two), `services/ingest.py`, `scripts/verify_schema.py` (two), `components/GatheringMedia.tsx`, `lib/media.ts` and `lib/places.ts`: eight forward claims since built (*Phase B*, *until sharing outside ships*, *Arc B*, *the copy doesn't exist*), nine present-tense claims a later phase made false (*every gathering today*, *the only rung with a producer*, *two readers*, *ships switched off*), four pointers to `mark_for_destruction` in `services/destruction.py`, one forward claim never realised and one tense;
+  - **the map** names `backend/tests/test_email_off_the_loop.py`, CK-100's fix-up's, and the 47 lines written past 160 characters since rule 3 are written under it (lines past 160: 128 → 81, every one of them older than the rule);
+  - **the first Gotcha** says the 120 s on the worker's boot stands on purpose, beside the 300 s of `SUBPROCESS_LIMIT`;
+  - *`.env` is his file* reads *Steven's file* (§24).
+
+  **Nothing executable moved**: `npm run build` exits 0 with the same bundle as CK-106, `index-DKl8P2ho.js` and `index-B1f-7vTC.css` (11 entries, 1014.61 KiB precached), `npm run lint` exits 0, and `pytest --collect-only -q` collects 1245 tests; no suite was run, comments alone having changed. Not pushed; the push redeploys Netlify and both Render services with nothing executable changed, and no verifier run is owed.

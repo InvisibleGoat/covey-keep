@@ -25,6 +25,8 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import appCss from '../App.css?raw'
+import baseCss from '../styles/base.css?raw'
 import { GatheringMedia } from '../components/GatheringMedia'
 import { MAX_DOWNLOAD_BATCH, SHARE_BATCH } from '../lib/downloads'
 import { withEmptyChat } from '../test-support/chat'
@@ -640,4 +642,31 @@ test('a person who moved elsewhere while the photos downloaded keeps their place
   await within(choose()).findByRole('button', { name: 'Done' })
   await settle()
   expect(document.activeElement).toBe(elsewhere)
+})
+
+// The fix-up: a chosen tile keeps the focus ring. Until it, the chosen mark was
+// an outline on .ph[aria-pressed='true'] (0,2,0), which beat base.css's
+// :focus-visible (0,1,0), so a focused chosen tile looked like an unfocused one.
+test('a chosen tile keeps the focus ring: its mark is an inset ring on a layer above the photo, and no rule on a tile itself sets an outline', () => {
+  const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
+  const rules = [...strip(appCss).matchAll(/([^{}]+)\{([^}]*)\}/g)].map((match) => ({
+    selectors: match[1].split(',').map((selector) => selector.trim()),
+    body: match[2],
+  }))
+  // base.css's ring is the only outline a tile can have.
+  expect(strip(baseCss)).toMatch(/(^|\n):focus-visible\s*\{[^}]*outline:\s*3px solid var\(--pg-events-accent\)/)
+  const onTile = /^\.ph(\[[^\]]*\]|:[\w-]+(\([^)]*\))?)*$/
+  const tileRules = rules.flatMap((rule) => rule.selectors.filter((selector) => onTile.test(selector)).map((selector) => [selector, rule.body] as const))
+  for (const [selector, body] of tileRules) expect(body, selector).not.toMatch(/\boutline\b/)
+  // The mark: a layer over the whole tile, above the dimmed photo, that takes no press.
+  const marks = rules.filter((rule) => rule.selectors.includes(".ph[aria-pressed='true']::before"))
+  expect(marks).toHaveLength(1)
+  const mark = marks[0].body
+  expect(mark).toMatch(/content:\s*''/)
+  expect(mark).toMatch(/position:\s*absolute/)
+  expect(mark).toMatch(/inset:\s*0/)
+  expect(mark).toMatch(/z-index:\s*[1-9]/)
+  expect(mark).toMatch(/border-radius:\s*inherit/)
+  expect(mark).toMatch(/pointer-events:\s*none/)
+  expect(mark).toMatch(/box-shadow:\s*inset 0 0 0 4px var\(--pg-events-accent\)/)
 })

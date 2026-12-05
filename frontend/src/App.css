@@ -953,9 +953,17 @@ body.viewer-open {
   gap: 8px;
 }
 
-.ph[aria-pressed='true'] {
-  outline: 4px solid var(--pg-events-accent);
-  outline-offset: -4px;
+/* The chosen mark is an inset ring on a layer of its own, above the dimmed
+   photo (whose opacity makes it a layer too), never an outline: an outline
+   here (0,2,0) would beat base.css's :focus-visible ring (0,1,0) and hide it. */
+.ph[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 4px var(--pg-events-accent);
+  pointer-events: none;
 }
 
 .ph[aria-pressed='true'] .lazy-thumb {
