@@ -670,3 +670,40 @@ test('a chosen tile keeps the focus ring: its mark is an inset ring on a layer a
   expect(mark).toMatch(/pointer-events:\s*none/)
   expect(mark).toMatch(/box-shadow:\s*inset 0 0 0 4px var\(--pg-events-accent\)/)
 })
+
+// The second fix-up: every button the viewer's bar, its Download line and the
+// select mode draw is an app button — the pill, the icon button or the link —
+// never the browser's own. Until it, Download (the bar) and Save photo (the
+// line, a phone's path) carried no button class: 111 by 35, in a grey bevel.
+const APP_BUTTON = ['btn', 'iconbtn', 'link-button']
+const plainButtons = (root: Element) =>
+  [...root.querySelectorAll('button')]
+    .filter((button) => !APP_BUTTON.some((name) => button.classList.contains(name)))
+    .map((button) => button.textContent || button.getAttribute('aria-label'))
+
+test('every button in the viewer’s bar, its Download line and the select mode is an app button: Download and Save photo the pill', async () => {
+  aPhone()
+  world.failing.add('m-3')
+  renderSection()
+  const viewer = await openViewer()
+  const bar = viewer.querySelector('.vbar') as HTMLElement
+  expect(plainButtons(bar)).toEqual([])
+  expect(downloadButton(viewer).classList.contains('btn')).toBe(true)
+  fireEvent.click(downloadButton(viewer))
+  const save = await within(viewer).findByRole('button', { name: 'Save photo' })
+  expect(save.classList.contains('btn')).toBe(true)
+  expect(save.classList.contains('btn-primary')).toBe(true)
+  expect(plainButtons(viewer.querySelector('.vdownload') as HTMLElement)).toEqual([])
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Next photo' }))
+  fireEvent.click(downloadButton(viewer))
+  await within(viewer).findByRole('alert')
+  expect(plainButtons(viewer.querySelector('.vdownload') as HTMLElement)).toEqual([])
+  fireEvent.click(within(viewer).getByRole('button', { name: 'Close' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+  fireEvent.click(selectButton())
+  expect(plainButtons(choose())).toEqual([])
+  fireEvent.click(within(choose()).getByRole('button', { name: 'Select all 3' }))
+  fireEvent.click(within(choose()).getByRole('button', { name: 'Download 3 photos' }))
+  await within(choose()).findByRole('button', { name: /^Save \d photos?$/ })
+  expect(plainButtons(choose())).toEqual([])
+})

@@ -775,7 +775,7 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
         <button
           ref={downloadRef}
           type="button"
-          className="vdownload-button"
+          className="btn vdownload-button"
           disabled={shownDownload?.phase === 'getting'}
           onClick={() => void startDownload()}
         >
@@ -787,7 +787,7 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
         <div className="vdownload">
           {shownDownload.phase === 'getting' && <p role="status">{GETTING_FULL_SIZE}</p>}
           {shownDownload.phase === 'ready' && (
-            <button ref={savePhotoRef} type="button" className="btn-primary" onClick={savePhoto}>
+            <button ref={savePhotoRef} type="button" className="btn btn-primary" onClick={savePhoto}>
               {SAVE_PHOTO}
             </button>
           )}
