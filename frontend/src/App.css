@@ -898,7 +898,8 @@ body.viewer-open {
   text-align: left;
 }
 
-/* Download (CK-110): the bar's last control, an icon with its label, and
+/* Download (CK-110): the bar's last control — from 640px an icon with its
+   label, below it the icon alone (the max-width query below) — and
    beneath the bar its line — the status while the full-size copy is fetched,
    Save photo on a phone, a failure with Try again. Full screen keeps neither. */
 .vbar .vdownload-button {
@@ -928,6 +929,40 @@ body.viewer-open {
 
 .viewer.immersive .vdownload {
   display: none;
+}
+
+/* Below 640px Download is the icon alone, drawn as the bar's icon buttons
+   (Steven, 2026-12-05), so the photo's name has room. Its word stays in the
+   button, clipped as .visually-hidden is — never display: none or visibility:
+   hidden — so its name is Download at every width. The only max-width query
+   here: the pill is the base, and from 640px it is exactly as before. */
+@media (max-width: 639px) {
+  .vbar .vdownload-button {
+    position: relative;
+    width: 48px;
+    height: 48px;
+    min-height: 48px;
+    padding: 0;
+    gap: 0;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+  }
+
+  .vbar .vdownload-button:hover:not(:disabled) {
+    background: var(--ck-tint);
+  }
+
+  .vbar .vdownload-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
 }
 
 /* The grid's select mode (CK-110): Select beside the count, the line, its

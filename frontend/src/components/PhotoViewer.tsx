@@ -780,7 +780,7 @@ export function PhotoViewer({ photos, current, onMove, single, setLabel, total, 
           onClick={() => void startDownload()}
         >
           <Icon name="download" />
-          {DOWNLOAD}
+          <span className="vdownload-label">{DOWNLOAD}</span>
         </button>
       </div>
       {shownDownload !== null && (

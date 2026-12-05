@@ -707,3 +707,51 @@ test('every button in the viewer’s bar, its Download line and the select mode 
   await within(choose()).findByRole('button', { name: /^Save \d photos?$/ })
   expect(plainButtons(choose())).toEqual([])
 })
+
+// The third fix-up (Steven, 2026-12-05, "Icon-only first"): below 640px the
+// viewer's Download draws as the bar's icon buttons do, 48 by 48 with its icon
+// alone, so the photo's name has room; its word stays in the DOM, clipped out of
+// sight and never display: none or visibility: hidden, so its name is Download at
+// every width. From 640px it is the pill with its label, as before.
+test('below 640px Download is the icon alone, 48 by 48, its word clipped and still its name; from 640px the pill with its label', async () => {
+  renderSection()
+  const viewer = await openViewer()
+  const label = downloadButton(viewer).querySelector('.vdownload-label')
+  expect(label?.textContent).toBe('Download')
+  expect(downloadButton(viewer).classList.contains('btn')).toBe(true)
+
+  const css = appCss.replace(/\/\*[\s\S]*?\*\//g, '')
+  // Nothing anywhere takes the word out of the name.
+  for (const match of css.matchAll(/([^{}]*\.vdownload-label[^{}]*)\{([^}]*)\}/g)) {
+    expect(match[2], match[1].trim()).not.toMatch(/display:\s*none|visibility:\s*hidden/)
+  }
+  const at = css.indexOf('@media (max-width: 639px)')
+  expect(at).toBeGreaterThan(-1)
+  let depth = 0
+  let end = css.indexOf('{', at)
+  for (let i = end; i < css.length; i += 1) {
+    if (css[i] === '{') depth += 1
+    if (css[i] === '}') depth -= 1
+    if (depth === 0) {
+      end = i
+      break
+    }
+  }
+  const narrow = css.slice(css.indexOf('{', at) + 1, end)
+  const rule = (selector: string) =>
+    [...narrow.matchAll(/([^{}]+)\{([^}]*)\}/g)].find((match) => match[1].split(',').map((s) => s.trim()).includes(selector))?.[2] ?? ''
+  const button = rule('.vbar .vdownload-button')
+  expect(button).toMatch(/width:\s*48px/)
+  expect(button).toMatch(/height:\s*48px/)
+  expect(button).toMatch(/padding:\s*0/)
+  expect(button).toMatch(/border-radius:\s*14px/)
+  expect(button).toMatch(/background:\s*transparent/)
+  const word = rule('.vbar .vdownload-label')
+  expect(word).toMatch(/position:\s*absolute/)
+  expect(word).toMatch(/width:\s*1px/)
+  expect(word).toMatch(/height:\s*1px/)
+  expect(word).toMatch(/overflow:\s*hidden/)
+  expect(word).toMatch(/clip:\s*rect\(0 0 0 0\)/)
+  expect(word).toMatch(/white-space:\s*nowrap/)
+  expect(rule('.vbar .vdownload-button:hover:not(:disabled)')).toMatch(/background:\s*var\(--ck-tint\)/)
+})
