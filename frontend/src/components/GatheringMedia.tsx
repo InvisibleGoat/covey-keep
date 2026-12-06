@@ -1,4 +1,5 @@
 import {
+  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -12,7 +13,9 @@ import {
   type Ref,
 } from 'react'
 import { Link } from 'react-router-dom'
+import { AuthContext } from '../auth/context'
 import { authFetch } from '../lib/api'
+import { plansOffered } from '../lib/billing'
 import {
   announceCoverChange,
   COVER_REFUSED,
@@ -782,6 +785,10 @@ export function GatheringMedia({
 }: Props) {
   // The delegable flag (point 9): a host organises by definition.
   const organises = organisesProp ?? isHost
+  // Whether the deploy offers plans (CK-111), read from the context rather
+  // than useAuth so the section renders as before outside a provider: no
+  // person, no plans, no Get more space.
+  const offersPlans = plansOffered(useContext(AuthContext)?.person)
   const [items, setItems] = useState<MediaItem[] | null>(null)
   // The view the list was read for — the gathering and All, the queue or the
   // Removed view (CK-97). While the view on screen differs, no row, tile or
@@ -2646,8 +2653,10 @@ export function GatheringMedia({
               space beneath the server's message: it is their space (CK-74;
               paid-tiers record §12). The non-keeper form, the ceiling and
               every other refusal render exactly as before, with no link
-              (CK-50's rule; keeping-explained moment 6 binds the rest). */}
-          {errorType(errors, 'items') === KEEPER_SPACE_FULL && (
+              (CK-50's rule; keeping-explained moment 6 binds the rest).
+              Since CK-111 only where the deploy offers plans: otherwise the
+              message stands alone. */}
+          {offersPlans && errorType(errors, 'items') === KEEPER_SPACE_FULL && (
             <p className="field-hint">
               <Link to="/plan">Get more space</Link>
             </p>

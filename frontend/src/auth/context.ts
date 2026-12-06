@@ -11,6 +11,12 @@ export interface Person {
   // since CK-69: a role comes from the body's `caller_role` (roleFlags,
   // groupRoleFlags), and no surface compares account ids.
   account_id: string
+  // Whether this deploy offers plans (CK-111): true exactly when the API's
+  // BILLING_MODE is stripe. About the deploy, not the person. Read only
+  // through lib/billing.ts::plansOffered, which fails closed: anything but
+  // exactly `true` — an old API that sends none included — hides every plan
+  // screen.
+  plans_offered?: boolean
 }
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn'

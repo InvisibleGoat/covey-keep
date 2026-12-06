@@ -100,7 +100,11 @@ async def clean_tables(migrated_test_db):
     # spine with it. (Seed rows — the capability profile, the role ladder —
     # reference neither table and survive, as they must.)
     async with async_session_factory() as db:
-        await db.execute(text("TRUNCATE magic_link_tokens, people, accounts CASCADE"))
+        # Since CK-111 the first account's invitations too: one left behind
+        # would admit its address in a later test.
+        await db.execute(
+            text("TRUNCATE magic_link_tokens, account_invitations, people, accounts CASCADE")
+        )
         await db.commit()
     yield
 

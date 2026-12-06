@@ -168,7 +168,7 @@ function json(status: number, body: unknown): Response {
 
 function answer(path: string): Response {
   if (path === '/auth/me') {
-    return json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: world.zone, account_id: 'acct-bea' })
+    return json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: world.zone, account_id: 'acct-bea', plans_offered: true })
   }
   if (path === '/groups') return json(200, { groups: [groupBody('g-1', 'The Lees')] })
   if (path === '/gatherings') {

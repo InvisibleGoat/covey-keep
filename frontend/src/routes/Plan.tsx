@@ -72,14 +72,25 @@ import {
   usageLine,
   usagePercent,
   WAITING_LINE,
+  plansOffered,
 } from '../lib/billing'
+import { PageNotAvailable } from './PageNotAvailable'
 import { effectiveZone } from '../lib/datetime'
 
 type Mode = 'loading' | 'waiting' | 'loaded' | 'failed'
 
+// Where the deploy offers no plans (CK-111; THE DESIGN A.5), /plan opened by
+// its address is the catch-all's screen, This page isn't available, and
+// nothing here is mounted, so GET /billing is never read.
 // `follow` is a prop for tests only: the app follows a URL with
 // window.location.assign (lib/billing.ts::followUrl).
 export function Plan({ follow = followUrl }: { follow?: (url: string) => void }) {
+  const { person } = useAuth()
+  if (!plansOffered(person)) return <PageNotAvailable />
+  return <PlanScreen follow={follow} />
+}
+
+function PlanScreen({ follow }: { follow: (url: string) => void }) {
   const { person } = useAuth()
   const zone = effectiveZone(person?.timezone)
   const [searchParams, setSearchParams] = useSearchParams()

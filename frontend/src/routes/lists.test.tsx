@@ -39,6 +39,7 @@ const person: Person = {
   email: 'ada@example.com',
   timezone: profileZone,
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 const auth: AuthState = { status: 'signedIn', person, signIn: () => {}, signOut: async () => {}, updatePerson: () => {} }

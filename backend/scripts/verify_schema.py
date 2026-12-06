@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0041"
+EXPECTED_REVISION = "0042"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3592,6 +3592,115 @@ async def verify(conn, ck: Checks) -> None:
     else:
         ck.check(False, "no deletion link waits for a deleted account", "a table is missing")
         ck.check(False, "no deletion link is spent for a live account", "a table is missing")
+
+    # --- The first account's invitation, and a link's sign-up (CK-111, 0042)
+    # One address the operator typed and three times: no inviter, no IP, no
+    # token (database-schema decision 58). And the id of the group link that
+    # admitted a new address on its sign-in record, never the token
+    # (decision 59).
+    print("\n-- the first account's invitation and a link's sign-up (CK-111, 0042) --")
+    invitation_columns = columns.get("account_invitations", {})
+    ck.check(
+        invitation_columns
+        == {
+            "id": False,
+            "destination": False,
+            "expires_at": False,
+            "consumed_at": True,
+            "created_at": False,
+        },
+        "account_invitations holds id, destination, expires_at, consumed_at (nullable) and created_at, "
+        "and nothing else",
+        f"found {invitation_columns!r}",
+    )
+    invitation_fks = (
+        await conn.execute(
+            text(
+                "SELECT count(*) FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                "WHERE t.relname = 'account_invitations' AND c.contype = 'f'"
+            )
+        )
+    ).scalar()
+    ck.check(
+        invitation_fks == 0 and bool(invitation_columns),
+        "account_invitations references nothing",
+        f"found {invitation_fks} foreign key(s)",
+    )
+    token_columns = columns.get("magic_link_tokens", {})
+    ck.check(
+        token_columns.get("group_link_id") is True,
+        "magic_link_tokens.group_link_id is nullable",
+        f"found {token_columns.get('group_link_id')!r}",
+    )
+    group_link_fks = sorted(
+        tuple(row)
+        for row in (
+            await conn.execute(
+                text(
+                    "SELECT c.confrelid::regclass::text, c.confdeltype::text FROM pg_constraint c "
+                    "JOIN pg_class t ON t.oid = c.conrelid "
+                    "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey) "
+                    "WHERE t.relname = 'magic_link_tokens' AND c.contype = 'f' "
+                    "AND a.attname = 'group_link_id'"
+                )
+            )
+        ).all()
+    )
+    ck.check(
+        group_link_fks == [("group_links", "n")],
+        "magic_link_tokens.group_link_id references group_links, ON DELETE SET NULL",
+        f"found {group_link_fks!r}",
+    )
+    group_link_index = await index_shape(conn, "ix_magic_link_tokens_group_link_id")
+    ck.check(
+        group_link_index is not None
+        and group_link_index[0] == "magic_link_tokens"
+        and group_link_index[1].endswith("(group_link_id)"),
+        "index ix_magic_link_tokens_group_link_id is on magic_link_tokens (group_link_id)",
+        f"found {group_link_index!r}",
+    )
+
+    # DATA. The address is stored as sign-in normalizes it; an invitation is
+    # spent only by the verify that makes its person, inside its week; and
+    # none still waits once its address holds an account.
+    if {"account_invitations", "people"} <= tables:
+        shouty = await scalar(
+            conn,
+            "SELECT count(*) FROM account_invitations WHERE destination <> lower(btrim(destination))",
+        )
+        ck.check(shouty == 0, "every account invitation's address is normalized", f"{shouty} not")
+        odd = await scalar(
+            conn,
+            "SELECT count(*) FROM account_invitations WHERE consumed_at IS NOT NULL "
+            "AND (consumed_at < created_at OR consumed_at >= expires_at)",
+        )
+        ck.check(
+            odd == 0,
+            "a spent account invitation was spent between its making and its running out",
+            f"{odd} outside",
+        )
+        waiting = await scalar(
+            conn,
+            "SELECT count(*) FROM account_invitations i JOIN people p ON p.email = i.destination "
+            "WHERE p.anonymized_at IS NULL AND i.consumed_at IS NULL AND i.expires_at > now()",
+        )
+        ck.check(
+            waiting == 0,
+            "no account invitation waits for an address that already holds an account",
+            f"{waiting} waiting",
+        )
+    else:
+        ck.check(False, "every account invitation's address is normalized", "a table is missing")
+        ck.check(
+            False,
+            "a spent account invitation was spent between its making and its running out",
+            "a table is missing",
+        )
+        ck.check(
+            False,
+            "no account invitation waits for an address that already holds an account",
+            "a table is missing",
+        )
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

@@ -27,9 +27,19 @@
 //   rule): a renewal at 02:10 UTC on Nov 12 is Nov 11 in Pacific time, and
 //   the line says Nov 11 there.
 import { PRODUCT_NAME } from '../brand'
+import type { Person } from '../auth/context'
 import { authFetch } from './api'
 import { formatDay } from './datetime'
 import { networkErrors } from './formErrors'
+
+// Whether this deploy offers plans (CK-111; THE DESIGN A.4): the ONE read of
+// /auth/me's `plans_offered`, true only for exactly `true`, so a person the
+// app does not know, a missing field and any other value hide every plan
+// screen — You's Your plan row, Settings' Your plan section, the upload
+// form's Get more space and /plan itself — and nothing reads GET /billing.
+export function plansOffered(person: Person | null | undefined): boolean {
+  return person?.plans_offered === true
+}
 
 export type BillingPlanId = 'photos_100k' | 'photos_300k'
 

@@ -6,7 +6,7 @@ import { MAKER_LINE } from '../brand'
 import { Icon } from '../components/Icons'
 import { useFocusRequest } from '../components/useFocusRequest'
 import { authFetch } from '../lib/api'
-import { planLine, readBilling, type Billing } from '../lib/billing'
+import { planLine, plansOffered, readBilling, type Billing } from '../lib/billing'
 import { initials } from '../lib/groups'
 import { chooseMenuLayout, useMenuLayout, type MenuLayout } from '../lib/menuLayout'
 import { chooseTheme, readTheme, type Theme } from '../lib/theme'
@@ -50,11 +50,14 @@ export function You() {
   const [theme, setTheme] = useState<Theme>(readTheme)
   const menuLayout = useMenuLayout()
   // Your plan's line, read from GET /billing — the screen keeps no numbers
-  // of its own. A failed read shows the row without the line.
+  // of its own. A failed read shows the row without the line. Where the
+  // deploy offers no plans (CK-111) there is no row and nothing is read.
+  const offered = plansOffered(person)
   const [billing, setBilling] = useState<Billing | null>(null)
   const ids = useId()
 
   useEffect(() => {
+    if (!offered) return
     let cancelled = false
     void (async () => {
       const result = await readBilling()
@@ -63,7 +66,7 @@ export function You() {
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [offered])
 
   useEffect(() => {
     alive.current = true
@@ -188,16 +191,18 @@ export function You() {
               <Icon name="chevron" className="chev" />
             </Link>
           </li>
-          <li>
-            <Link className="nrow" to="/plan">
-              <Icon name="plan" />
-              <span className="t">
-                <b>Your plan</b>
-                {billing && <span>{planLine(billing)}</span>}
-              </span>
-              <Icon name="chevron" className="chev" />
-            </Link>
-          </li>
+          {offered && (
+            <li>
+              <Link className="nrow" to="/plan">
+                <Icon name="plan" />
+                <span className="t">
+                  <b>Your plan</b>
+                  {billing && <span>{planLine(billing)}</span>}
+                </span>
+                <Icon name="chevron" className="chev" />
+              </Link>
+            </li>
+          )}
           <li>
             {/* Signs out exactly as Home's button did: the session ends, and
                 the guard sends the page to sign-in. */}

@@ -31,6 +31,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models import (
     AccountDeletionRequest,
+    AccountInvitation,
     BillingCustomer,
     EmailChangeRequest,
     MagicLinkToken,
@@ -99,6 +100,11 @@ async def delete_account(
     await db.execute(delete(Session).where(Session.person_id == person.id))
     if old_email is not None:
         await db.execute(delete(MagicLinkToken).where(MagicLinkToken.email == old_email))
+        # The first account's invitation (CK-111) carries the address too,
+        # spent or not: it goes now, never left for the reaper's week.
+        await db.execute(
+            delete(AccountInvitation).where(AccountInvitation.destination == old_email)
+        )
     # Passkeys too (CK-10): a credential outliving the account it
     # authenticates is worse than orphaned PII, and pending enrolment
     # challenges go with it. (Sign-in challenges have person_id NULL, belong

@@ -156,7 +156,9 @@ async def test_purge_stale_refuses_a_content_table_without_a_criterion(db_sessio
     # reaped by age. Eight since CK-109 (the pin moved with its reason): an
     # account's deletion link, keyed off expires_at as the email change's
     # is — its consumed row too, which names an anonymized person and
-    # nothing else, and goes an hour after its link ran out.
+    # nothing else, and goes an hour after its link ran out. Nine since
+    # CK-111 (the pin moved with its reason): the first account's
+    # invitation, keyed off expires_at, its spent row too.
     assert EPHEMERAL_TABLES == {
         "magic_link_tokens",
         "email_change_requests",
@@ -166,6 +168,7 @@ async def test_purge_stale_refuses_a_content_table_without_a_criterion(db_sessio
         "group_invitations_pending",
         "group_links",
         "group_join_requests",
+        "account_invitations",
     }
     async with db_session_factory() as db:
         with pytest.raises(ValueError, match="not an ephemeral table"):

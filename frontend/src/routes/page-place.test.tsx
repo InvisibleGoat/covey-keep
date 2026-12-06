@@ -119,7 +119,7 @@ function answer(method: string, path: string, world: World): Response {
   if (method !== 'GET') return json(404, { detail: 'Not Found' })
   if (path === '/health') return json(200, { status: 'ok' })
   if (path === '/auth/me') {
-    return json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: 'America/Chicago', account_id: 'acct-bea' })
+    return json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: 'America/Chicago', account_id: 'acct-bea', plans_offered: true })
   }
   if (path === '/groups') return json(200, { groups: [GROUP] })
   if (path === '/gatherings') {

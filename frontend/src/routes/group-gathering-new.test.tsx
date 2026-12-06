@@ -35,6 +35,7 @@ const person: Person = {
   email: 'ada@example.com',
   timezone: ZONE,
   account_id: 'acct-ada-0000',
+  plans_offered: true,
 }
 
 const auth: AuthState = {

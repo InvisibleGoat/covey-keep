@@ -22,6 +22,7 @@ const person: Person = {
   email: 'ada@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 function authWith(who: Person | null): AuthState {

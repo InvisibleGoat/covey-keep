@@ -26,6 +26,7 @@ const PERSON = {
   email: 'ada@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-ada',
+  plans_offered: true,
 }
 
 const GROUP = {

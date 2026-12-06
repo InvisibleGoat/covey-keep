@@ -46,6 +46,7 @@ const PERSON = {
   email: 'sam@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-sam',
+  plans_offered: true,
 }
 
 type Key = 'profile' | 'email' | 'emailCancel' | 'delete' | 'pkBegin' | 'pkComplete' | 'pkRemove'

@@ -4,7 +4,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import IntegrityError
@@ -25,10 +25,12 @@ from app.api.billing import BILLING_UNAVAILABLE
 from app.models import (
     Account,
     AccountDeletionRequest,
+    AccountInvitation,
     AccountKind,
     EmailChangeRequest,
     GatheringInvitationPending,
     GroupInvitationPending,
+    GroupLink,
     InvitationChannel,
     MagicLinkToken,
     Person,
@@ -38,6 +40,7 @@ from app.models import (
 from app.security import encode_session_jwt, hash_token
 from app.services import account_deletion, billing
 from app.services.email import is_reserved_address, send_email
+from app.services.group_links import VALID, link_status, resolve_link_token
 from app.services.retention import purge_stale
 from app.text import Text
 
@@ -80,12 +83,14 @@ _ERROR_FRAGMENT = "error=invalid_link"
 
 # The note an address with neither an account nor a live invitation is sent in
 # place of a link (CK-100, THE WORDS, approved by Steven 2026-11-19). It carries
-# no link and no token. The product's name comes from app/brand.py.
+# no link and no token. The product's name comes from app/brand.py. Its first
+# paragraph took the words Steven approved on 2026-12-03 at CK-111 (decision
+# 8, WON 1.382.0); the subject and the second paragraph are unchanged.
 INVITE_ONLY_SUBJECT = f"{PRODUCT_NAME} is open by invitation"
 INVITE_ONLY_BODY = (
     f"Someone asked for a {PRODUCT_NAME} sign-in link for this address. "
-    f"{PRODUCT_NAME} is a small private test, open only to people who've been "
-    "invited, and there's no invitation for this address.\n\n"
+    f"{PRODUCT_NAME} is open only to people who've been invited, and there's no "
+    "invitation for this address.\n\n"
     "If you were expecting to join, ask the person who invited you to send the "
     "invitation to this address. If you didn't ask for this, you can ignore "
     "this email."
@@ -101,9 +106,14 @@ def _live_invitation(email: str, now: datetime):
     normalize_email, as `body.email` and the token row's address are). Every
     product revocation also forces `expires_at` to now; revoked_at is read
     here all the same, so the check never rests on that habit. One SQL
-    expression, asked at request-link and again at verify. The group's link
-    is not here: it makes no account — its landing sends a person to sign in
-    first, and a link anyone can forward is not an invitation to an address."""
+    expression, asked at request-link and again at verify.
+
+    Since CK-111 a third kind: the FIRST ACCOUNT'S INVITATION
+    (`account_invitations`, written by scripts/invite_first_account.py alone;
+    Steven's Q1, (a)), live while not spent and not run out — it has no
+    channel and no revocation. The group's link is NOT here: it is an
+    invitation to no address, and it admits through the sign-in record
+    instead (`magic_link_tokens.group_link_id`, asked again at verify)."""
     return or_(
         exists().where(
             GatheringInvitationPending.channel == InvitationChannel.EMAIL,
@@ -119,7 +129,22 @@ def _live_invitation(email: str, now: datetime):
             GroupInvitationPending.revoked_at.is_(None),
             GroupInvitationPending.expires_at > now,
         ),
+        exists().where(
+            AccountInvitation.destination == email,
+            AccountInvitation.consumed_at.is_(None),
+            AccountInvitation.expires_at > now,
+        ),
     )
+
+
+async def _link_still_live(db: AsyncSession, group_link_id, now: datetime) -> bool:
+    """Verify's second asking for an address a group's link admitted
+    (CK-111): the link the sign-in record names is still live by the link
+    routes' own test. No link named, or one the reaper took (SET NULL), is
+    no admission."""
+    if group_link_id is None:
+        return False
+    return link_status(await db.get(GroupLink, group_link_id), now) == VALID
 
 
 def _callback_redirect(fragment: str) -> RedirectResponse:
@@ -162,6 +187,11 @@ async def mint_session(
     )
 
 
+# A group link's token is `<uuid>.<43 base64url characters>`, 80 characters;
+# anything past 200 is no token, refused at its field (CK-111).
+MAX_GROUP_LINK_TOKEN = 200
+
+
 class RequestLinkBody(BaseModel):
     email: Text
     # Roadmap §2: ToS agreed by affirmative checkbox at signup. The form cannot
@@ -169,6 +199,12 @@ class RequestLinkBody(BaseModel):
     # collected on every request and recorded only at account creation.
     tos_accepted: bool
     tos_version: int
+    # The group link the person arrived through, parked by the link's page
+    # (CK-111; THE DESIGN B.6): read ONLY for an address with no account, no
+    # live invitation and not reserved; a live link admits it. A bearer
+    # credential: never stored (the sign-in record keeps the link's id),
+    # never logged, never answered back. Optional: an old bundle sends none.
+    group_link_token: Optional[Text] = Field(default=None, max_length=MAX_GROUP_LINK_TOKEN)
 
     @field_validator("email")
     @classmethod
@@ -205,6 +241,9 @@ async def request_link(
     # below tally every row created inside the window whether or not it was
     # consumed or superseded — see services/retention.py for the arithmetic.
     await purge_stale(db, MagicLinkToken, MagicLinkToken.expires_at, now)
+    # And the first account's invitation (CK-111), by its expiry, its spent
+    # row too: an operator's typed address has nothing to say past its week.
+    await purge_stale(db, AccountInvitation, AccountInvitation.expires_at, now)
 
     # Rate limit on request volume (in-DB counts), never on account existence —
     # a 429 reveals nothing about whether the address is known.
@@ -249,6 +288,19 @@ async def request_link(
     ).one()
     may_sign_in = has_person or invited or is_reserved_address(body.email)
 
+    # A GROUP'S LIVE LINK (CK-111; THE DESIGN B.6–B.7): read only for an
+    # address admitted no other way. Live is the link routes' own test
+    # (services/group_links.py). The token row records the LINK'S ID and
+    # never the token, so verify can ask again whether that link still
+    # works. A dead, forged or malformed token admits nothing — the note, as
+    # for anyone else, and the same answer: never a refusal.
+    group_link_id = None
+    if not may_sign_in and body.group_link_token:
+        status, link = await resolve_link_token(db, body.group_link_token, now)
+        if status == VALID and link is not None:
+            group_link_id = link.id
+            may_sign_in = True
+
     # The row is written for EVERY request, a refused one included, so the
     # rate limits above count refused requests exactly as they count links:
     # a refused address cannot be asked about faster than a known one. A
@@ -261,6 +313,7 @@ async def request_link(
             expires_at=now + TOKEN_TTL,
             requested_ip=requester_ip,
             tos_version=body.tos_version,
+            group_link_id=group_link_id,
         )
     )
     # Commit before the send: the token record exists whether or not delivery works.
@@ -280,9 +333,9 @@ async def request_link(
         )
     else:
         await send_email(to=body.email, subject=INVITE_ONLY_SUBJECT, body=INVITE_ONLY_BODY)
-    # The SAME answer in all three cases — an account, an invitation, neither
-    # — and for a reserved address: the response says nothing about which
-    # email went out (the no-enumeration rule above).
+    # The SAME answer in every case — an account, an invitation, a live
+    # group link, neither — and for a reserved address: the response says
+    # nothing about which email went out (the no-enumeration rule above).
     return REQUEST_LINK_RESPONSE
 
 
@@ -306,7 +359,7 @@ async def verify(
     # Plain values from the token row, read once: the address and the ToS
     # version the sign-in form sent. Nothing below rolls back, and nothing
     # below reads the row object again.
-    email, tos_version = row.email, row.tos_version
+    email, tos_version, group_link_id = row.email, row.tos_version, row.group_link_id
 
     # CONSUME FIRST, BY A GUARDED UPDATE (CK-77.2) — before the person is
     # looked up or written. `row.consumed_at = now` on the row read above let
@@ -341,12 +394,15 @@ async def verify(
         return _callback_redirect(_ERROR_FRAGMENT)
 
     if person is None and not (
-        is_reserved_address(email) or await db.scalar(select(_live_invitation(email, now)))
+        is_reserved_address(email)
+        or await db.scalar(select(_live_invitation(email, now)))
+        or await _link_still_live(db, group_link_id, now)
     ):
         # SIGN-UP BY INVITATION, decided a second time (CK-100): the
         # invitation that admitted this address at request-link has been
-        # revoked, has expired, or was accepted since, so no account is made.
-        # The uniform error, and nothing written.
+        # revoked, has expired, or was accepted since — or, since CK-111, the
+        # group link it arrived through has been turned off or has run out —
+        # so no account is made. The uniform error, and nothing written.
         return _callback_redirect(_ERROR_FRAGMENT)
 
     if person is None:
@@ -385,6 +441,18 @@ async def verify(
                     accepted_at=now,
                     accepted_ip=client_ip(request),
                 )
+            )
+            # The first account's invitation is SPENT the moment its account
+            # is made (CK-111): every live one for the address, in this
+            # transaction, whichever way the address was admitted.
+            await db.execute(
+                update(AccountInvitation)
+                .where(
+                    AccountInvitation.destination == email,
+                    AccountInvitation.consumed_at.is_(None),
+                    AccountInvitation.expires_at > now,
+                )
+                .values(consumed_at=now)
             )
         else:
             await db.execute(delete(Account).where(Account.id == account_id))
@@ -683,6 +751,10 @@ async def me(ctx: AuthContext = Depends(get_auth_context)) -> dict:
         # facts (gatherings.host_account_id), so the client needs this to
         # compare against them; it discloses nothing about anyone else.
         "account_id": str(ctx.person.account_id),
+        # Whether this deploy offers plans (CK-111): true exactly when
+        # BILLING_MODE is stripe. About the deploy, not the person; the
+        # frontend hides every plan screen without it (lib/billing.ts).
+        "plans_offered": settings.plans_offered,
     }
 
 

@@ -35,8 +35,18 @@ keeps the two classes apart holds over them too. `stripe_api_key` is
 shape-checked at boot to be a TEST-mode RESTRICTED key (`rk_test_`): a
 full-access `sk_` key is refused so that least privilege is structural rather
 than a habit, and a live key is refused until the live cutover relaxes the
-check on the production service alone (record §13). Nothing gates billing,
-so the four are required with no default — the CK-33 rule.
+check on the production service alone (record §13).
+
+BILLING_MODE (CK-111; record §10 as amended, Steven's ruling of 2026-12-03)
+gates them: exactly `stripe` or `off`, `stripe` by default. Under `stripe`
+the four are required exactly as before, each missing one refusing to boot by
+its name — the CK-33 rule, now with the mode beside it. Under `off` they are
+optional and nothing reads them: the Billing router answers 404 and offers no
+plan (api/billing.py). A value that IS set is shape-checked in either mode, so
+a live key boots nowhere. The default is `stripe` so the dev deploy, a local
+run and the suite change nothing, and a production blueprint that forgets
+`off` refuses to boot naming the first Stripe setting it lacks — it never puts
+a payment screen in front of the family by accident.
 """
 
 import re
@@ -44,6 +54,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from pydantic import Field, ValidationInfo, field_validator
+from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 # Anchor the env file to backend/.env so imports work regardless of cwd
@@ -175,6 +186,25 @@ def _email_from_shape(value: str) -> str:
     )
 
 
+# The billing mode (CK-111; THE DESIGN A.1). Exactly one of the two, spelled
+# exactly, in lower case, as EMAIL_MODE's is: a mistyped mode refuses to boot
+# rather than fall through to either — `Off` read as stripe would demand the
+# four values production does not hold, and `stripe ` read as off would hide
+# the plans on the dev deploy with nothing said.
+BILLING_MODES = ("stripe", "off")
+
+
+def _stripe_value_present_in_stripe_mode(value, info: ValidationInfo, variable: str):
+    """Under `stripe` a Stripe value is required, and its absence is refused
+    as a MISSING field named by its variable — the type `missing`, as
+    pydantic's own refusal was before CK-111, so a deploy log reads the same.
+    Under `off` an absent value is None and nothing reads it. A billing mode
+    that failed its own check adds no second error here."""
+    if value is None and info.data.get("billing_mode") == "stripe":
+        raise PydanticCustomError("missing", f"{variable} is required when BILLING_MODE is stripe")
+    return value
+
+
 def _stripe_webhook_secret_shape(value: str) -> str:
     """A webhook signing secret starts `whsec_`; anything else is a pasted
     wrong value, named by field and never echoed."""
@@ -270,22 +300,33 @@ class Settings(BaseSettings):
     r2_serve_access_key_id: str
     r2_serve_secret_access_key: str
 
+    # The billing mode (CK-111): `stripe` offers the plans and requires the
+    # four values below; `off` offers none, needs none, and the Billing
+    # router answers 404. Exactly one of the two, checked at boot (the
+    # validator below). Declared BEFORE the four, so their validators read it.
+    # render.yaml writes the dev deploy's `stripe` as a plain value, as
+    # EMAIL_MODE's is; the cutover's production blueprint writes `off`.
+    billing_mode: str = "stripe"
+
     # Stripe (CK-73; paid-tiers record §10): the RESTRICTED sandbox key, the
     # webhook endpoint's signing secret, and the two prices' LOOKUP KEYS
     # (record §3 — a plan is found by its lookup key, never a price id,
-    # because the id differs between the sandbox and live mode). ALL FOUR
-    # REQUIRED, no defaults — the CK-33 rule: nothing gates billing, so an
-    # empty value can only mean misconfigured, and it fails at boot in front
-    # of whoever deployed rather than at a person's first Checkout click.
-    # All four are `sync: false` slots in render.yaml, set in
-    # covey-keep-api's dashboard BEFORE the push that declares them (the
-    # SESSION_SECRET / R2 ordering), and NEVER on the worker, which has no
-    # field for any of them. The key and the secret are shape-checked at
-    # boot (the validators below); the lookup keys are plain strings.
-    stripe_api_key: str
-    stripe_webhook_secret: str
-    stripe_price_lookup_100k: str
-    stripe_price_lookup_300k: str
+    # because the id differs between the sandbox and live mode). REQUIRED
+    # UNDER BILLING_MODE=stripe, each missing one refusing to boot by its
+    # variable — the CK-33 rule: an empty value can only mean misconfigured,
+    # and it fails at boot in front of whoever deployed rather than at a
+    # person's first Checkout click. Under `off` (CK-111) they are optional,
+    # None when absent, and nothing reads them. All four are `sync: false`
+    # slots in render.yaml, set in covey-keep-api's dashboard BEFORE the push
+    # that declares them (the SESSION_SECRET / R2 ordering), and NEVER on the
+    # worker, which has no field for any of them. The key and the secret are
+    # shape-checked at boot whenever they are set, in either mode (the
+    # validators below); the lookup keys are plain strings. validate_default,
+    # so an absent value is checked against the mode.
+    stripe_api_key: str | None = Field(default=None, validate_default=True)
+    stripe_webhook_secret: str | None = Field(default=None, validate_default=True)
+    stripe_price_lookup_100k: str | None = Field(default=None, validate_default=True)
+    stripe_price_lookup_300k: str | None = Field(default=None, validate_default=True)
 
     @field_validator("database_url")
     @classmethod
@@ -333,17 +374,43 @@ class Settings(BaseSettings):
         # the two secrets are left alone.
         return _r2_access_key_id_shape(value)
 
+    @field_validator("billing_mode")
+    @classmethod
+    def _billing_mode_is_exactly_stripe_or_off(cls, value: str) -> str:
+        if value in BILLING_MODES:
+            return value
+        raise ValueError("BILLING_MODE must be exactly stripe or off, in lower case")
+
     @field_validator("stripe_api_key")
     @classmethod
-    def _stripe_api_key_is_a_test_restricted_key(cls, value: str) -> str:
+    def _stripe_api_key_is_a_test_restricted_key(cls, value: str | None, info: ValidationInfo) -> str | None:
         # CK-73: `rk_test_` and nothing else — see _stripe_api_key_shape for
         # why a full-access key and a live key are each refused by name.
-        return _stripe_api_key_shape(value)
+        # Shape-checked whenever set, in either billing mode (CK-111).
+        value = _stripe_value_present_in_stripe_mode(value, info, "STRIPE_API_KEY")
+        return None if value is None else _stripe_api_key_shape(value)
 
     @field_validator("stripe_webhook_secret")
     @classmethod
-    def _stripe_webhook_secret_is_a_signing_secret(cls, value: str) -> str:
-        return _stripe_webhook_secret_shape(value)
+    def _stripe_webhook_secret_is_a_signing_secret(cls, value: str | None, info: ValidationInfo) -> str | None:
+        value = _stripe_value_present_in_stripe_mode(value, info, "STRIPE_WEBHOOK_SECRET")
+        return None if value is None else _stripe_webhook_secret_shape(value)
+
+    @field_validator("stripe_price_lookup_100k")
+    @classmethod
+    def _stripe_price_lookup_100k_present(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return _stripe_value_present_in_stripe_mode(value, info, "STRIPE_PRICE_LOOKUP_100K")
+
+    @field_validator("stripe_price_lookup_300k")
+    @classmethod
+    def _stripe_price_lookup_300k_present(cls, value: str | None, info: ValidationInfo) -> str | None:
+        return _stripe_value_present_in_stripe_mode(value, info, "STRIPE_PRICE_LOOKUP_300K")
+
+    @property
+    def plans_offered(self) -> bool:
+        """True exactly when the mode is `stripe` (CK-111): what
+        `GET /auth/me` says, and what the Billing router's gate reads."""
+        return self.billing_mode == "stripe"
 
     @property
     def allowed_origins_list(self) -> list[str]:

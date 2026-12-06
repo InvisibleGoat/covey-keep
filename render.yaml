@@ -131,6 +131,12 @@ services:
         sync: false
       - key: STRIPE_PRICE_LOOKUP_300K
         sync: false
+      # Whether this deploy sells plans (CK-111): `stripe` sells them and
+      # requires the four above; `off` hides every plan screen, answers the
+      # billing routes 404 and lets the four be absent. A plain value, set
+      # here and never in the dashboard: the blueprint puts it back on sync.
+      - key: BILLING_MODE
+        value: stripe
 
   # The ingest worker (CK-35; media pipeline record §8) — the second service
   # off the same repo, branch and database. Background workers have no free

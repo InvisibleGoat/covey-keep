@@ -422,6 +422,7 @@ function answer(
       email: 'ann@example.com',
       timezone: ZONE,
       account_id: 'acct-ann',
+      plans_offered: true,
     })
   }
   if (p === '/groups') return json(200, { groups: Object.values(world.groups) })

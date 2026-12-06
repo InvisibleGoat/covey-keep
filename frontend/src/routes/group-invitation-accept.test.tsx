@@ -21,6 +21,7 @@ const person: Person = {
   email: 'dee@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-dee',
+  plans_offered: true,
 }
 
 const signedIn: AuthState = {

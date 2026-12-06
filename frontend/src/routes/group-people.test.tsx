@@ -291,6 +291,7 @@ const viewer: Person = {
   email: 'viewer@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-viewer-0000',
+  plans_offered: true,
 }
 
 const signedIn: AuthState = {

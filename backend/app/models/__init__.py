@@ -5,6 +5,7 @@ from app.models.account import Account
 from app.models.attendance import AttendanceRecord
 from app.models.auth import (
     AccountDeletionRequest,
+    AccountInvitation,
     EmailChangeRequest,
     MagicLinkToken,
     Session,
@@ -72,6 +73,7 @@ __all__ = [
     "ConsentRecord",
     "CoverImage",
     "AccountDeletionRequest",
+    "AccountInvitation",
     "EmailChangeRequest",
     "Gathering",
     "GatheringCoHost",

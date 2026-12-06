@@ -34,10 +34,14 @@ the app's catch-all kept such an address, fragment and token with it;
 before CK-75.1 it redirected to `/` and dropped the fragment (CK-75's
 finding 1).
 
-THE REQUEST. A person who follows the link signs in through the UNMODIFIED
-path — /auth/verify stays the one place a person, their account and their
-ToS acceptance are born (the CK-25 rule); nothing here creates a person —
-and asks to join. The request shows its approvers the person's display name
+THE REQUEST. A person who follows the link signs in — /auth/verify stays
+the one place a person, their account and their ToS acceptance are born (the
+CK-25 rule); nothing here creates a person — and asks to join. Since CK-111
+a LIVE link also lets a new address make an account (api/auth.py: the
+sign-in form sends the parked token, and verify asks again whether the link
+is still live); signing up joins nothing, and the request below still waits
+for a yes. Whether a link is live is one test, services/group_links.py,
+which this router and auth both call. The request shows its approvers the person's display name
 and nothing else about them. An open request never expires (a keeping
 request's shape, keeping-explained §5.12); one open request per (group,
 person) — the partial unique, which two concurrent joins run into and the
@@ -80,8 +84,9 @@ from app.api.groups import _group_for_organiser, _group_for_read, is_group_admin
 from app.api.invitations import INVITATION_TTL, TokenBody, _withdrawn_meanwhile
 from app.config import settings
 from app.models import Group, GroupJoinRequest, GroupLink, JoinRequestOutcome, Membership, Person
-from app.security import group_link_token, parse_group_link_token
+from app.security import group_link_token
 from app.services.group_chat import write_join_line
+from app.services.group_links import resolve_link_token as _resolve_link_token
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
 from app.services.retention import purge_stale
 
@@ -121,25 +126,9 @@ def _link_body(row: GroupLink) -> dict:
     return {"url": _link_url(row.id), "expires_at": row.expires_at.isoformat()}
 
 
-async def _resolve_link_token(
-    db: AsyncSession, token: str, now: datetime
-) -> tuple[str, Optional[GroupLink]]:
-    """Resolve a raw link token to (status, row). Statuses: valid, expired,
-    revoked, invalid. Revoked outranks expired — a replaced link has BOTH
-    stamps' semantics (revoked_at set, expires_at forced), and "withdrawn
-    or replaced" is the truthful message for it. An unknown id and a wrong
-    MAC are the same `invalid`."""
-    link_id = parse_group_link_token(token, settings.session_secret)
-    if link_id is None:
-        return "invalid", None
-    row = await db.get(GroupLink, link_id)
-    if row is None:
-        return "invalid", None
-    if row.revoked_at is not None:
-        return "revoked", row
-    if row.expires_at <= now:
-        return "expired", row
-    return "valid", row
+# `_resolve_link_token` — whether a link is live — lives in
+# services/group_links.py since CK-111, one copy for this router and
+# api/auth.py (sign-up through the link); imported above under its old name.
 
 
 async def _revoke_links(db: AsyncSession, group_id: UUID, now: datetime) -> None:

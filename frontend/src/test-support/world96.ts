@@ -210,7 +210,7 @@ export function stubWorld96() {
       if (p === '/health') return json(200, { status: 'ok' })
       if (p === '/auth/me') {
         return reply('me', () =>
-          json(200, { id: 'person-ada', display_name: 'Ada Test', email: 'ada@example.com', timezone: 'America/Chicago', account_id: 'acct-ada' }),
+          json(200, { id: 'person-ada', display_name: 'Ada Test', email: 'ada@example.com', timezone: 'America/Chicago', account_id: 'acct-ada', plans_offered: true }),
         )
       }
       if (p === '/auth/request-link' && method === 'POST') return reply('requestLink', () => json(202, {}))

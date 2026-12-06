@@ -36,6 +36,7 @@ const person = {
   // A set zone, so the provider's first-sign-in capture never PATCHes.
   timezone: 'America/Chicago',
   account_id: 'acct-bea',
+  plans_offered: true,
 }
 
 const group = {

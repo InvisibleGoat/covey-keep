@@ -24,6 +24,7 @@ const person: Person = {
   email: 'sam@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 function authWith(over: Partial<AuthState> = {}): AuthState {
@@ -245,12 +246,18 @@ test('Sign out signs out, as Home’s button did', async () => {
 })
 
 test("with no profile, You says so in Home's words, and the rest still works", async () => {
-  stubBilling()
+  const mock = stubBilling()
   renderYou(authWith({ person: null }))
   expect(screen.getByText("You're signed in, but your profile couldn't be loaded just now.")).toBeTruthy()
   expect(document.querySelector('.avatar')).toBeNull()
   expect(screen.getByRole('button', { name: 'Sign out' })).toBeTruthy()
-  await screen.findByText('10,000 photos · Free')
+  expect(screen.getByRole('link', { name: /Settings/ })).toBeTruthy()
+  // THE PIN MOVED at CK-111, with its reason: with no profile the page cannot
+  // know whether the deploy offers plans (/auth/me's plans_offered), so it
+  // fails closed: no Your plan row, and GET /billing is not read. It read
+  // the row's plan line here until then.
+  expect(screen.queryByRole('link', { name: /Your plan/ })).toBeNull()
+  expect(mock.mock.calls.filter(([url]) => String(url).endsWith('/billing'))).toHaveLength(0)
 })
 
 test('You reads and writes the theme only through lib/theme.ts, and spells no brand of its own', () => {

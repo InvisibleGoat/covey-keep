@@ -25,6 +25,40 @@ class MagicLinkToken(Base):
     # NULL only on pre-CK-6 rows, which recorded no consent — verify refuses to
     # create an account from a NULL-version token.
     tos_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    # THE GROUP LINK that admitted a new address (CK-111; migration 0042):
+    # its ID, NEVER ITS TOKEN — the token is a bearer credential that is never
+    # stored (models/group.py::GroupLink), and verify needs only to ask again
+    # whether that link is still live. Set only for an address with no
+    # account, no live invitation and not reserved, which arrived through a
+    # live link; NULL on every other row. SET NULL on delete, because the
+    # reaper takes links (an hour past their expiry) and a sign-in row
+    # outlives nothing it needs: a row whose link is gone admits nobody.
+    group_link_id: Mapped[Optional[UUID]] = mapped_column(
+        ForeignKey("group_links.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    created_at: Mapped[datetime] = created_at_col()
+
+
+class AccountInvitation(Base):
+    """The first account's invitation (CK-111; Steven's answer to Q1, (a),
+    2026-12-05; migration 0042). One address the operator typed into
+    `scripts/invite_first_account.py` — the ONLY writer — and when it runs out.
+    No inviter (no person exists to invite), no IP, and no token (no email is
+    sent: the person asks for a sign-in link the usual way, and their
+    agreement to the terms is recorded as everyone's is). Sign-in reads it as
+    a third live invitation (api/auth.py::_live_invitation); verify stamps
+    every live one for the address spent in the transaction that makes the
+    person. Ephemeral: reaped by `expires_at` past PURGE_GRACE from
+    `request-link`, its spent row too; deleting the account it made deletes
+    it at once."""
+
+    __tablename__ = "account_invitations"
+
+    id: Mapped[UUID] = uuid_pk()
+    # Through normalize_email, as every stored address is.
+    destination: Mapped[str] = mapped_column(Text, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    consumed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = created_at_col()
 
 

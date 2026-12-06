@@ -120,8 +120,8 @@ LEFT = "leftout@example.com"
 # (4), and two data lines (2: a `from_outside` row sits on a group's
 # gathering whose outside invitations are on; its person holds no membership
 # of that group) — and the members-only line is NARROWED in place (one line
-# out, one in), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted.
-VERIFIER_TOTAL = 508
+# out, one in), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted; 516 since CK-111's eight — the first account's invitations' columns and no foreign key, the sign-in record's group_link_id, its foreign key and its index, and three data lines on the invitations.
+VERIFIER_TOTAL = 516
 
 THREE_FIELDS = ("outside_invitations", "caller_in_group", "outside_alert")
 SETTING_KEYS = {"on", "since", "by", "may_change"}
@@ -1614,12 +1614,12 @@ async def test_0037_round_trip_with_outsiders_in_place(client, capsys, db_sessio
     # THE PIN MOVED at CK-102, with its reason: the head is 0038 (the chat's
     # migration), so the round trip from head passes down through it to 0036
     # and back up; 0037's shape is what is checked, unchanged — and again at
-    # CK-104, the head being 0039, at CK-108, the head being 0040, and at CK-109, the head being 0041.
-    assert await shape() == ("0041", new_columns, True)
+    # CK-104, the head being 0039, at CK-108, the head being 0040, at CK-109, the head being 0041, and at CK-111, 0042.
+    assert await shape() == ("0042", new_columns, True)
     await _migrate("downgrade", "0036", capsys)
     assert await shape() == ("0036", set(), False)
     await _migrate("upgrade", "head", capsys)
-    assert await shape() == ("0041", new_columns, True)
+    assert await shape() == ("0042", new_columns, True)
     # Nothing backfilled: every gathering off, every row false, no dismissal.
     assert (await _setting(db_session_factory, gid))[:2] == (None, None)
     assert set((await _outside_rows(db_session_factory, gid)).values()) == {False}

@@ -28,6 +28,7 @@ const person: Person = {
   email: 'steven@example.com',
   timezone: 'America/Chicago',
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 const auth: AuthState = {
@@ -765,18 +766,24 @@ test('no source in the upload surface calls a pending photograph shared, or clai
 // code decides, never the wording (the CK-65.1 rule, applied to the type).
 // The non-keeper form, the memorial ceiling and a per-file refusal carry
 // Pydantic's `value_error` and render exactly as before, with no link.
+// THE RENDER MOVED at CK-111, with its reason: Get more space is drawn only
+// where the deploy offers plans, read from the signed-in person, so the
+// section renders inside the auth context with a person whose
+// `plans_offered` is true. Nothing it asserts changed.
 function renderMediaInRouter(over: Partial<Parameters<typeof GatheringMedia>[0]> = {}) {
   return render(
     <MemoryRouter initialEntries={['/gatherings/g-1']}>
-      <GatheringMedia
-        gatheringId="g-1"
-        isHost={true}
-        requiresApproval={false}
-        occurrences={detailBody().occurrences}
-        zone="America/Chicago"
-        pollIntervalMs={20}
-        {...over}
-      />
+      <AuthContext.Provider value={auth}>
+        <GatheringMedia
+          gatheringId="g-1"
+          isHost={true}
+          requiresApproval={false}
+          occurrences={detailBody().occurrences}
+          zone="America/Chicago"
+          pollIntervalMs={20}
+          {...over}
+        />
+      </AuthContext.Provider>
     </MemoryRouter>,
   )
 }

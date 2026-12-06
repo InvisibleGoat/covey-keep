@@ -131,6 +131,7 @@ function stubServer() {
           email: 'viewer@example.com',
           timezone: 'America/Chicago',
           account_id: 'acct-viewer',
+          plans_offered: true,
         })
       }
       if (p === '/groups' && method === 'GET') return json(200, { groups: [] })

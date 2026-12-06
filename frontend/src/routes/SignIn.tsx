@@ -5,6 +5,7 @@ import { PRODUCT_NAME, TAGLINE } from '../brand'
 import { Quail, SignInPrints } from '../components/AuthArt'
 import { useFocusRequest } from '../components/useFocusRequest'
 import { apiFetch, TOS_VERSION } from '../lib/api'
+import { readGroupLinkToken } from '../lib/groupJoining'
 import {
   browserSupportsWebAuthn,
   isCeremonyCancelled,
@@ -12,6 +13,21 @@ import {
 } from '../lib/passkeys'
 
 type SubmitState = 'idle' | 'submitting' | 'sent' | 'rateLimited' | 'failed'
+
+// The sign-in body (CK-111; THE DESIGN B.10): the group link a person arrived
+// through, parked by its page, rides along — the server reads it only for an
+// address it would otherwise turn away, and a live link lets that address
+// make an account. No token parked, no key at all. The token goes in this
+// body alone: never rendered, kept in state or logged.
+function signInBody(email: string, tosAccepted: boolean) {
+  const token = readGroupLinkToken()
+  return {
+    email,
+    tos_accepted: tosAccepted,
+    tos_version: TOS_VERSION,
+    ...(token ? { group_link_token: token } : {}),
+  }
+}
 
 export function SignIn() {
   const { status, signIn } = useAuth()
@@ -58,7 +74,7 @@ export function SignIn() {
       const response = await apiFetch('/auth/request-link', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, tos_accepted: tosAccepted, tos_version: TOS_VERSION }),
+        body: JSON.stringify(signInBody(email, tosAccepted)),
       })
       if (response.status === 202) {
         setSubmitState('sent')

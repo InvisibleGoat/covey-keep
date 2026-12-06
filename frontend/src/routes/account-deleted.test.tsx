@@ -61,6 +61,7 @@ const person = {
   // A set zone, so the provider's first-sign-in capture never PATCHes.
   timezone: 'America/Chicago',
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 const billing = {

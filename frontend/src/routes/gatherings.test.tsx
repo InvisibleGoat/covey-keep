@@ -26,6 +26,7 @@ const person: Person = {
   email: 'steven@example.com',
   timezone: profileZone,
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 const auth: AuthState = {

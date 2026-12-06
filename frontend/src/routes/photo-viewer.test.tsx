@@ -654,7 +654,7 @@ test('ONE history entry, its state exactly { photoViewer: true } and nothing in 
 test('the frame’s scroll is unmoved by the viewer’s history entry: the same pathname, no reset', async () => {
   const auth: AuthState = {
     status: 'signedIn',
-    person: { id: 'person-1', display_name: 'Sam Marlowe', email: 'sam@example.com', timezone: 'America/Chicago', account_id: 'acct-1' },
+    person: { id: 'person-1', display_name: 'Sam Marlowe', email: 'sam@example.com', timezone: 'America/Chicago', account_id: 'acct-1', plans_offered: true },
     signIn: () => {},
     signOut: async () => {},
     updatePerson: () => {},

@@ -162,7 +162,7 @@ function stubServer(world: World, over: Record<string, Responder> = {}) {
       if (path === '/health') return Promise.resolve(json(200, { status: 'ok' }))
       if (path === '/auth/me') {
         return Promise.resolve(
-          json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: ZONE, account_id: 'acct-bea' }),
+          json(200, { id: 'person-bea', display_name: 'Bea', email: 'bea@example.com', timezone: ZONE, account_id: 'acct-bea', plans_offered: true }),
         )
       }
       if (path === '/groups') return Promise.resolve(json(200, { groups: [] }))

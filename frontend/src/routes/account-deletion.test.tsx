@@ -61,8 +61,8 @@ const DEAD = {
 const SESSION = 'session-token-sam'
 const LINK_TOKEN = 'tok-delete-abc'
 
-const SAM = { id: 'p-sam', display_name: 'Sam', email: 'sam@example.com', timezone: 'America/Chicago', account_id: 'a-sam' }
-const ROBIN = { id: 'p-robin', display_name: 'Robin', email: 'robin@example.com', timezone: 'America/Chicago', account_id: 'a-robin' }
+const SAM = { id: 'p-sam', display_name: 'Sam', email: 'sam@example.com', timezone: 'America/Chicago', account_id: 'a-sam', plans_offered: true }
+const ROBIN = { id: 'p-robin', display_name: 'Robin', email: 'robin@example.com', timezone: 'America/Chicago', account_id: 'a-robin', plans_offered: true }
 
 interface Call {
   method: string

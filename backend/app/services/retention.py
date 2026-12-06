@@ -190,6 +190,11 @@ EPHEMERAL_TABLES = frozenset(
         # second opening could no longer happen. Reaped at the top of
         # `POST /me/account-deletion`.
         "account_deletion_requests",
+        # CK-111 — the first account's invitation (keyed off `expires_at`):
+        # one address the operator typed and three times. Its spent row too:
+        # it has nothing to say once its week is out. Reaped at the top of
+        # `POST /auth/request-link`, the endpoint that reads it.
+        "account_invitations",
     }
 )
 

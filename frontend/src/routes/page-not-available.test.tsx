@@ -52,6 +52,7 @@ const person: Person = {
   email: 'steven@example.com',
   timezone: 'America/Los_Angeles',
   account_id: 'acct-1',
+  plans_offered: true,
 }
 
 const signedOut: AuthState = {

@@ -1,11 +1,22 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.143.0
+**Version:** 1.144.0
 **Last Updated:** 2026-12-05
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.144.0** (2026-12-05): Phase CK-111 — **ready for production: the plans hidden by a setting, the first account, and a group's link that lets a new person sign up** — made a phase at Steven's approval of 2026-12-05, *"Yes, start it"*, Q1 answered (a), the first account's own small invitation (WON 1.378.0, the Going live plan's rows 9 (b) and 11; 1.379.0, a group's link is an invitation; decision 8, 1.382.0, the note's words) (Hub `decisions/2026-10-10-paid-tiers-on-stripe.md` 1.13.0, §10 and §12 AMENDED; `decisions/2026-08-31-private-alpha-scope.md` 1.11.0, §1 AMENDED; `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.12.0, §2 AMENDED; `reference/backend/api-reference.md` 1.59.0; `database-schema.md` 2.48.0, decisions 58 and 59; `reference/operations/deploy.md` 1.17.0; `reference/frontend/components.md` 1.69.0). Rule 1 moved the entry 1.140.0 to `CLAUDE-history.md`, which takes 1.26.0. **Backend and frontend; one migration, one environment variable, no route, no notice version:**
+  - **new:** `BILLING_MODE` (`config.py`: exactly `stripe` or `off`, default `stripe`; the four `STRIPE_*` required only under `stripe`, shape-checked whenever set); `alembic/versions/0042_…` (`account_invitations`; `magic_link_tokens.group_link_id`, FK `ON DELETE SET NULL`, indexed); `models/auth.py::AccountInvitation`; `services/group_links.py` (whether a link is live, one copy for the link routes and sign-up); `scripts/invite_first_account.py`; the verifier's eight lines;
+  - **changed:** `api/billing.py` (one router dependency: 404 under `off`, before anything); `api/auth.py` (`group_link_token` on request-link, read only for an address admitted no other way, the link's id on the token row; verify asking again; the account invitation a third live invitation, spent at sign-up; `/auth/me`'s `plans_offered`; the note's first paragraph); `api/group_links.py` (the live test imported); `services/retention.py` (`account_invitations` ephemeral); `services/account_deletion.py` (an invitation deleted with its address); `render.yaml` (`BILLING_MODE: stripe`, a plain value); `.env.example`; `lib/billing.ts::plansOffered`; `auth/context.ts`; `You.tsx`, `Settings.tsx`, `GatheringMedia.tsx` and `Plan.tsx` (each surface only where offered, `/plan` otherwise `PageNotAvailable`, no `GET /billing`); `SignIn.tsx` (`signInBody`, the parked link);
+  - **tests:** new `test_billing_mode.py` (15), `test_sign_up_by_group_link.py` (9), `test_first_account.py` (13) and `routes/plans-offered.test.tsx` (8); moved, each with its reason: the note's constant in `test_sign_up_by_invitation.py`; the verifier at 516 across fourteen files and the head at 0042 in five; `EPHEMERAL_TABLES` in `test_retention.py`; the two downgrade tallies in `test_billing.py` (172 and 169 failed of 434, measured); `conftest.py`'s truncate; `media.test.tsx`'s render inside the auth context; `you.test.tsx`'s no-profile case (no row, no read); `plans_offered: true` on forty-one frontend fixtures;
+  - **untouched:** the notice and `TOS_VERSION` 6; both locks; the `rk_test_` check and live mode; every word on every screen; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1326 backend tests** (1289 before) **and 2114 frontend tests in 99 files** (2106 in 98 before). Red first against `40b7375`: 35 of the 37 new backend tests red, the two that held by design (the routes under `stripe`, the default, and the 202's byte-identity, true today), the moved note pin red beside them; 6 of the 8 new frontend tests red against `40b7375`'s sources, the two that held by design (the plan screen when offered, and no key with nothing parked). **15 mutations, each compiling and caught by a named failing test, each restored by sha256**: verify not asking again for a link-admitted address; the token stored on the row; the MAC unchecked; a run-out link admitted; the token printed; the account invitation not spent; the script's guard dropped; the table out of `EPHEMERAL_TABLES`; a Stripe value required under `off`; the Billing router answering under `off`; `/auth/me` true under `off`; the note's old first paragraph; `plansOffered` true for a missing field; You reading `GET /billing` unoffered; *Get more space* drawn unoffered. `alembic check` clean at 0042; the verifier on the dev DB 516 of 516. Build and lint clean (`index-ZFZVLNRS.js`, 1029.67 KiB precache). **The `off` path measured in headless Chrome** against a local API with `BILLING_MODE=off` and no Stripe value, at 375 and 1200: You without the row, Settings without the section, the room refusal's message and *Nothing was uploaded.* with no *Get more space* (the one intent answered in the browser with the API's own 422), `/plan` by address *This page isn't available*; the four billing routes 404 byte for byte as an unknown path; no request to `/billing` among the page's 101.
+
+  **Built otherwise than the kickoff, each with its reason**: the live test is a service, `services/group_links.py`, because `api/group_links.py` imports `api/auth.py` and the reverse would be a cycle; `delete_account` deletes the address's account invitations, a leg the kickoff did not name, because the row carries the address and the magic-link rows beside it already go; the new column is indexed, so the reaper's delete of a link finds its rows; `conftest.py` truncates the new table, so no invitation outlives its test; `/plan` unoffered draws the catch-all's screen inside the frame, where the route sits. Found and left: a method the Billing router does not declare on its paths is FastAPI's 405 under `off` as under `stripe`, method matching running before any dependency.
+
+  Not pushed. The push redeploys Netlify and both Render services. **A migration, so the verifier is owed on the deploy**: head 0042, 516. The dev deploy stays `stripe`, nothing changing there. **The deploy window**: a new bundle on the old API reads no `plans_offered` and hides every plan surface for those minutes; an old bundle on the new API sends no link token and shows its plans as before. Report: `D:\projects\temp\CK-111-report.md`.
 - **1.143.0** (2026-12-05): CK-110's third fix-up — **below 640px the viewer's Download is its icon alone, so the photo's name has room** — at Steven's word of 2026-12-05, *"Icon-only first"* (the second fix-up's pill left the name 31px at 320) (Hub `reference/frontend/components.md` 1.68.0, the Photographs convention's Download bullet rewritten to the current state). Rule 1 moved the entry 1.139.0 to `CLAUDE-history.md`, which takes 1.25.0. **Frontend alone; one span, one media query and one test:**
   - **changed:** `PhotoViewer.tsx` — Download's word in `.vdownload-label`; `App.css` — `@media (max-width: 639px)`, the stylesheet's only max-width query (the pill is the base, so restating it from 640px would copy `.btn`): `.vbar .vdownload-button` 48 by 48, no padding, gap or border, radius 14px, transparent, `--ck-tint` on hover as `.iconbtn`, still `.btn` so `.vbar .btn:disabled` dims it; `.vbar .vdownload-label` clipped as `.visually-hidden` is, so its name is Download at every width; from 640px the pill exactly as at `69f064c`; the Download comment says so;
   - **tests:** one new in `routes/downloads.test.tsx`: the word in its span, and from `App.css?raw` the narrow rules as written, with no rule taking `.vdownload-label` out by `display: none` or `visibility: hidden`; every existing test naming Download unchanged and green;
@@ -24,18 +35,7 @@
   - **untouched:** every word, behaviour, route and request; the Download Deploys bullet and the Hub, which call a chosen tile ringed in the accent and still may.
 
   **2104 frontend tests in 98 files** (2103 before); the backend untouched at 1289. Red first against `ddf3ed6`: the new test, on the chosen rule's outline. **One mutation**, the outline put back beside the mark, caught by that test and restored by sha256. Measured in headless Chrome by computed style: at `ddf3ed6` a focused chosen tile read `solid 4px` at offset `-4px`, the same as an unfocused one; now it reads the 3px ring at offset 2px, both keep the `::before` inset ring, and an unchosen tile reads as before. Build and lint clean (`index-BQJfV4qR.js`, 1028.96 KiB precache). Not pushed; the push carries `ddf3ed6` and this. Report: `D:\projects\temp\CK-110-report.md`, its Fix-up section.
-- **1.140.0** (2026-12-04): Phase CK-110 — **Download: any photo you can see, at full size, one or several** — made a phase at Steven's approval of 2026-12-04 (Q1 to Q3 as recommended): the delete card gets a line and a link to Your gatherings, and nothing downloads across gatherings (Q1); 1,000 photos an hour for each person (Q2); THE WORDS as written (Q3) (Hub `decisions/2026-09-09-who-may-see-an-unapproved-photograph.md` 1.3.0 AMENDED; `decisions/2026-08-25-media-derivative-layers.md` 1.3.0, §4 AMENDED; `decisions/2026-08-20-export-architecture-and-consent-channel.md` 1.3.0, SUPERSEDED IN PART; `decisions/2026-08-31-private-alpha-scope.md` 1.10.0, §5 AMENDED; `decisions/2026-08-19-content-removal-and-account-deletion.md` 1.8.0, §5.1 item 1 BUILT; `reference/backend/api-reference.md` 1.58.0; `reference/backend/media-pipeline.md` 1.37.0, §5.19; `reference/frontend/components.md` 1.67.0). Rule 1 moved the entry 1.136.0 to `CLAUDE-history.md`, which takes 1.22.0. **Backend and frontend; no migration, notice version, environment variable or dependency:**
-  - **new:** `POST /gatherings/{id}/media/downloads` (`api/media.py::download_media`: the memory tier, then `_visible_media` in the same WHERE as the gathering, the `ready` rung and the archival layer; 1 to 100 ids; a repeat `duplicate`, anything else `not_found` at its entry; then the limit, a 429 `too_many_downloads` minting nothing; one presigned GET of each archival layer through the serve credential, never logged); `services/download_limit.py` (each person's links in the last hour, in memory alone, 1,000; the check and the record one step); `lib/downloads.ts` (the links a local, one fetch each; the name; share or save; THE WORDS); `components/DownloadSelection.tsx` (the select mode's group and its run); the `download` icon;
-  - **changed:** `PhotoViewer.tsx` (Download after Full screen, its line beneath the bar, for every photo it shows, a group's page included with no change to `GroupPhotos.tsx`); `GatheringMedia.tsx` (Select beside the count, the tiles as toggles in the select mode); `lib/accountDeletion.ts`, `Settings.tsx` and `AccountDeletion.tsx` (the download line and Go to your gatherings; the page's fourth line; `.deletion-list`, the rider); `App.css` (the viewer's Download row and its 900px grid row, the select mode, the list's rule); comments that said the archival layer is never served now say *for viewing* (`api/media.py`, `api/covers.py`, `lib/media.ts`, `Cover.tsx`, `PhotoViewer.tsx`, `test_media_reads.py`'s docstring);
-  - **tests:** new `test_downloads.py` (17), `lib/downloads.test.ts` (11) and `routes/downloads.test.tsx` (22), one in `group-photos.test.tsx` (the group page's viewer downloads, no act, no seat read) and two in `account-deletion.test.tsx` (the link, the list's rule); moved, with its reason: `account-deletion.test.tsx`'s card lines and ready lines, each gaining the approved line;
-  - **untouched:** `GET /media/{id}/url` and its refusal word for word; the notice at version 6 (read sentence by sentence: none made false); `TOS_VERSION`, `render.yaml`, both locks, R2, `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
-
-  **1289 backend tests** (1272 before) **and 2103 frontend tests in 98 files** (2067 in 96 before). Red first against `39578fc`: 15 of the 17 backend tests red with an inert store — the two that held do by design (the unchanged archival refusal, and the store's source scan, which the inert module satisfies); all 36 new frontend tests red with an inert `lib/downloads.ts`, and the two moved pins. **14 mutations, each compiling and caught by a named failing test, each restored by sha256**: visibility dropped from the WHERE; another gathering's photo served; the limit recorded before its check; the limit not checked; a URL logged; the web layer served for the archival; the link put on an element; the share opened without the second press; a cancelled share read as a failure; Select all taking the drawn tiles; Try the rest downloading everything again; a repeated name not numbered; the caption as the name; focus left on the body after a save. `alembic check` clean at 0041; the verifier on the dev DB 508 of 508. Build and lint clean (`index-JZOPDuq6.js`, 1028.86 KiB precache).
-
-  **Built otherwise than the kickoff, each with its reason**: the select mode is its own component, `DownloadSelection.tsx`, so `GatheringMedia.tsx` holds only what is chosen; `GroupPhotos.tsx` needed no change, Download living in the viewer; on a phone the links are minted per share set of 20, so none is held across presses; the `File` is made from the bytes, which jsdom needs and every browser takes; the viewer's line is a row of its own beneath the bar, so the bar holds Close, the name, Full screen and Download alone.
-
-  Not pushed. The push redeploys Netlify and both Render services; no migration, so the verifier is owed only the gate's 508 at 0041. **The deploy window**: a new bundle on the old API reads *The photo couldn't be downloaded just now.* from the route's 404; an old bundle on the new API has no Download. **(sj) is Steven's**, on their iPhone: the number a share sheet takes sets `SHARE_BATCH`. Report: `D:\projects\temp\CK-110-report.md`.
-- *The 60 changelog entries that stood here — versions **1.139.0 down to 1.85.0** (2026-12-04 back to 2026-10-27), Phases CK-78 to CK-109 with CK-105's fix-up, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0 and 1.139.0 at 1.143.0; nothing in them was rewritten.*
+- *The 61 changelog entries that stood here — versions **1.140.0 down to 1.85.0** (2026-12-04 back to 2026-10-27), Phases CK-78 to CK-110 with CK-105's fix-up, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0 and 1.140.0 at 1.144.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -577,6 +577,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + the shelf and the riders (CK-108: the form offers no Memorial while one made before reads Memorial; a 5xx on a send a lost answer)
                    # + the deletion link (CK-109: the card asks and deletes nothing; the page previews, drops the fragment, deletes on the press)
                    # + download (CK-110: the viewer's Download on both paths, the select mode and its batches, the names; no link in the markup)
+                   # + the plans and the link (CK-111: four surfaces by plans_offered, /plan the catch-all's, the parked link in the sign-in body)
 ```
 
 ### Dev database (repo root)
@@ -624,6 +625,10 @@ python scripts/verify_email_delivery.py   # sends ONE message, no link, through 
                                  # for that command alone, from the API's Web Shell,
                                  # after a key, sender or DNS change (see below);
                                  # prints nothing secret
+python scripts/invite_first_account.py   # the first account's invitation (CK-111): asks for
+                                 # the address, shows it back, writes one row on a y;
+                                 # refuses once a real account exists; run once, in the
+                                 # production API's Web Shell, at the cutover (Deploys)
 python -m app.worker             # the ingest worker (CK-35; processing since CK-36):
                                  # poll forever — Render's start command; reads
                                  # WorkerSettings (six vars; the two R2_WORKER_*
@@ -712,12 +717,15 @@ $env:R2_SERVE_ACCESS_KEY_ID = '00000000000000000000000000000000'; $env:R2_SERVE_
 # Stripe (CK-73): four more required settings; the key must start rk_test_ and the secret whsec_, the shapes the boot check requires
 $env:STRIPE_API_KEY = 'rk_test_placeholder'; $env:STRIPE_WEBHOOK_SECRET = 'whsec_placeholder'
 $env:STRIPE_PRICE_LOOKUP_100K = 'ck_photos_100k_monthly'; $env:STRIPE_PRICE_LOOKUP_300K = 'ck_photos_300k_monthly'
+# or, in place of the four Stripe lines (CK-111): plans off, the four then optional and unread
+# $env:BILLING_MODE = 'off'
 ```
 
 (`hide_input_in_errors` means the boot error names the missing field and
 echoes nothing — so the symptom is a bare validation error, not a hint about
 R2 — or, since CK-73, about Stripe: the four `STRIPE_*` settings are required
-the same way, and the block above carries them.) Adding the lines — seven, and
+the same way while `BILLING_MODE` is `stripe`, its default, and the block above
+carries them, or `BILLING_MODE=off` in their place since CK-111.) Adding the lines — seven, and
 four more since CK-73 — to `.env` with placeholders would also work and
 is Steven's call, not a session's: `.env` is Steven's file.
 
@@ -1556,8 +1564,16 @@ is Steven's call, not a session's: `.env` is Steven's file.
   **Deleting an account reaches Stripe first**: the customer deleted — which
   cancels its subscriptions at once — BEFORE the anonymization transaction,
   refused with a 503 `billing_unavailable` and nothing anonymized if Stripe
-  cannot be reached, the two billing rows deleted in the transaction. **Four
-  dashboard values on `covey-keep-api` ALONE, required with no default** —
+  cannot be reached, the two billing rows deleted in the transaction. **Whether
+  a deploy sells plans is `BILLING_MODE`** (CK-111): exactly `stripe` or `off`,
+  any other spelling refusing to boot; `stripe`, the default, written in
+  `render.yaml` as a plain value for the dev deploy; `off`, which the
+  production blueprint writes (Steven, 2026-12-03), answers the Billing
+  router's four routes 404 as an unknown path, sets `/auth/me`'s
+  `plans_offered` false so the screens above are hidden (`/plan` the
+  catch-all's screen), and needs none of the four values below. **Four
+  dashboard values on `covey-keep-api` ALONE, required with no default while
+  the mode is `stripe`, and shape-checked whenever set** —
   `STRIPE_API_KEY` (a RESTRICTED sandbox key, boot-checked to
   start `rk_test_`: a full-access `sk_` key and a live `rk_live_` key each
   refuse to boot naming the field), `STRIPE_WEBHOOK_SECRET` (`whsec_`),
@@ -2713,8 +2729,17 @@ is Steven's call, not a session's: `.env` is Steven's file.
   by someone else since the request makes nobody: the uniform error, the
   consume rolled back. The 202 is byte-identical in every case and never
   gains a send-status field; the token row is written for a refused request
-  too, so the rate limits count it. The group's link alone makes no
-  account, and an email change is unchanged. **Reserved test addresses** —
+  too, so the rate limits count it. Since CK-111 two more ways in: a
+  **group's live link** — the parked token sent as `group_link_token`, read
+  only for an address admitted no other way, the token row keeping the
+  link's id (`magic_link_tokens.group_link_id`) and never the token, and
+  verify asking again whether the link is still live; signing up joins
+  nothing, the request still waiting for a yes — and the **first account's
+  invitation** (`account_invitations`, written by
+  `scripts/invite_first_account.py` alone, refused once a real account
+  exists, spent at sign-up). The note's first paragraph is the words
+  Steven approved on 2026-12-03, its subject and second paragraph
+  unchanged. An email change is unchanged. **Reserved test addresses** —
   example.com, .net and .org, and the `example`, `test`, `invalid` and
   `localhost` top-level names (RFC 2606, RFC 6761), each with every name
   beneath it — are decided by ONE function,
@@ -3284,7 +3309,7 @@ covey-keep/            # the code root (this repo)
 │       ├── brand.test.tsx # pins the heading, tagline and title to brand.ts
 │       ├── auth/          # session state
 │       │   ├── AuthContext.tsx # AuthProvider: the session, signIn/signOut, the /auth/me load, signedOutSinceLoad; signOut clears the sign-in return
-│       │   ├── context.ts      # the AuthState and Person types and the context object
+│       │   ├── context.ts      # the AuthState and Person types (plans_offered optional) and the context object
 │       │   └── useAuth.ts      # the useAuth() hook
 │       ├── components/    # shared components and the app-update provider
 │       │   ├── AppUpdateProvider.tsx # THE one owner of the service worker: useRegisterSW exactly once; hourly and on-visible checks
@@ -3384,11 +3409,11 @@ covey-keep/            # the code root (this repo)
 │       │   ├── media-failure.test.ts # each failure reason's line and retry
 │       │   ├── downloads.ts          # Download: the links (a local, one fetch each), the full-size File, its name, share or save, every line; no URL kept
 │       │   ├── downloads.test.ts     # the names, the device's path, save and share, the links' outcomes, the batches; no other file asks for a link
-│       │   ├── billing.ts            # the plan screen's types, the Checkout and portal acts (the URL followed inside the call) and its copy
+│       │   ├── billing.ts            # plansOffered (exactly true); the plan screen's types, Checkout and portal acts (URL followed in the call), copy
 │       │   ├── billing.test.ts       # every number from the body; the URL never returned
 │       │   └── passkeys.ts           # WebAuthn ceremonies and usernameless sign-in
 │       ├── routes/        # one screen per route in App.tsx's table, tests beside them
-│       │   ├── SignIn.tsx                   # `/`: the prints, the lockup, the magic-link form with the private-test consent checkbox, and Use a passkey; after an answer focus on the sent card's heading, the address field or the button pressed, its three error lines alerts (CK-96)
+│       │   ├── SignIn.tsx                   # `/`: the prints, the lockup, the link form (its body the parked group link), the consent box, Use a passkey; focus
 │       │   ├── AuthCallback.tsx             # `/auth/callback`: the session from the fragment, then the sign-in return, a parked invitation or /groups
 │       │   ├── Gatherings.tsx               # `/gatherings`: the featured card, Coming up, Past with Show all (still open on a return), Photos you can see; its empty state, Try again; since CK-91 the switch, Cards or Calendar (stored through lib/gatheringsView.ts), the Calendar view reading the calendar route alone; Try again landing on the <h1> or the new Try again (CK-96)
 │       │   ├── GatheringNew.tsx             # `/gatherings/new`, and a group's form with Who it's for; no Memorial offered
@@ -3401,15 +3426,15 @@ covey-keep/            # the code root (this repo)
 │       │   ├── GroupJoin.tsx                # `/groups/join`, signed in or out: the link's landing; asking to join is a press, never an opening; after an answer focus on Ask to join or the new screen's <h1>, Try again landing on the screen's <h1> (CK-96)
 │       │   ├── GroupInvitationAccept.tsx    # `/groups/invitations/accept`: opening accepts when sent to the caller, else the step; Try again
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
-│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan, sign-in email, passkeys, the delete card (download first; asks for the link); focus after answers
-│       │   ├── Plan.tsx                     # `/plan`: the current plan, usage, the other plans, Checkout's return wait; after an answer focus on the button pressed, Manage your plan once the plan read lands, the <h1> or the new Try again, Back to settings kept the same element through the wait (CK-96); since CK-97 a refused already_subscribed's line beneath the Upgrade pressed, an alert, moving beneath Manage your plan — no alert, Manage described by it — once the read shows a plan held
+│       │   ├── Settings.tsx                 # `/settings`: profile, Your plan where offered, sign-in email, passkeys, the delete card (asks for the link); focus
+│       │   ├── Plan.tsx                     # `/plan` where plans are offered, else the catch-all's screen: the plan, usage, the other plans, Checkout's wait
 │       │   ├── Tos.tsx                      # `/tos`: the private test notice, version 6 — a living description of what is stored (the Gotcha)
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
 │       │   ├── AccountDeletion.tsx          # `/account-deletion`: the link's page; the fragment read once and dropped, a preview, deletion on the press alone
 │       │   ├── AccountDeleted.tsx           # `/account-deleted`: ends the session once rendered, on the deletion's one-shot signal alone
 │       │   ├── PageNotAvailable.tsx         # `*`: keeps the address, reads nothing from it, offers Reload when a newer version waits
 │       │   ├── Calendar.tsx                 # `/calendar`: the Calendar tab, and a group's calendar at ?group=<id> (its name read first, its opening day from its gatherings only with no day; Showing … only and Show all groups; the group page's not-found screen for a group the caller cannot read); Try again landing on the <h1> or the new Try again (CK-96)
-│       │   ├── You.tsx                      # `/you`: the person, Display → Menu layout (One list or Rail and panel, stored through lib/menuLayout.ts) and Appearance (Light or Dark, stored through lib/theme.ts), Settings, Your plan, Sign out; since CK-97 a Try again under the profile line, landing on the <h1> You or the new Try again
+│       │   ├── You.tsx                      # `/you`: the person, Menu layout and Appearance, Settings, Your plan where offered, Sign out; Try again
 │       │   ├── account-deleted.test.tsx     # the deletion from its link, real route table, lands on /account-deleted, then signs out
 │       │   ├── account-deletion.test.tsx    # the card asks, deletes nothing, says to download first; the page: preview, fragment gone, each state, its list
 │       │   ├── add-another-date.test.tsx    # Add another date on the new date's Starts, on both New gathering forms; a person elsewhere keeping their place
@@ -3464,6 +3489,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── page-place.test.tsx          # a page keeps its place through the real route table on a stub scroller: Back and Forward, a new page, the crumb, a hash, the viewer, the person acting, moving on after a return, the layouts and the breakpoint, a path's search, scrollRestoration, a sign-out, the lists that opened, focus, no markup moved
 │       │   ├── photo-viewer.test.tsx        # the section open on load and its count, the grid and See all, the viewer (modal, inert, focus, the bar, the layers, the keys, full screen and zoom, the history entry, the frame's scroll), the acts by seat, a row's photo alone, and its thumbnail when it can't be shown; the viewer's steps found by their sentence and taking focus on the step (CK-95)
 │       │   ├── plan.test.tsx                # the plan screen in every state
+│       │   ├── plans-offered.test.tsx       # the four plan surfaces by plans_offered, /plan the catch-all's with no read; the sign-in body's parked link
 │       │   ├── rail-and-panel.test.tsx      # Rail and panel through the real route table: the setting, One list unchanged, the panel from the address, Home's and a group's panels, the reads, the drawer's exception under StrictMode too, focus, the arrival at #photos, the strip, the gutter's rule; the foot's scroll padding in a block of its own, and no scroll-padding-top (CK-96)
 │       │   ├── rsvps.test.tsx               # the RSVP block, companions, arrival time
 │       │   ├── settings.test.tsx            # Settings' Your plan section
@@ -3499,13 +3525,13 @@ covey-keep/            # the code root (this repo)
 │   │   ├── text.py          # Text, SavableJson, Instant: a NUL or half a surrogate pair, or an instant with no UTC instant, refused at its field; no logger
 │   │   ├── worker.py        # the worker (python -m app.worker [--once]): claims, processes, destroys; sweeps bin and held messages when on
 │   │   ├── brand.py         # PRODUCT_NAME and FROM_DISPLAY_NAME — the only backend home for user-visible brand strings
-│   │   ├── config.py        # Settings (the API's) and WorkerSettings (six required + SWEEP_ENABLED); key shapes and the email mode checked at boot
+│   │   ├── config.py        # Settings (the API's) and WorkerSettings (six + SWEEP_ENABLED); key shapes, email and billing modes checked at boot
 │   │   ├── db.py            # the async engine (hide_parameters=True, as the worker's) and session factory (expire_on_commit=False)
 │   │   ├── security.py      # token hashing, the stdlib HS256 session JWT, the group link's derived token (never stored)
 │   │   ├── api/             # the routers, registered in main.py
 │   │   │   ├── __init__.py          # empty package marker
 │   │   │   ├── deps.py              # get_db and get_auth_context: every endpoint's auth gate; slides the session
-│   │   │   ├── auth.py              # /auth: request-link, verify, email-change (voids a deletion link), the deletion link's preview and confirm, me, logout
+│   │   │   ├── auth.py              # /auth: request-link and verify (a live group link admits), email-change, the deletion link, me (plans_offered), logout
 │   │   │   ├── profile.py           # /me: profile, email change, asking for the deletion link (the account's own address)
 │   │   │   ├── passkeys.py          # /me/passkeys enrolment and usernameless /auth/passkey sign-in
 │   │   │   ├── gatherings.py        # gatherings and dates (a memorial refused), the read tiers, roles, places, the outside setting
@@ -3532,6 +3558,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── download_limit.py # each person's download links in the last hour: in memory alone, 1,000; check and record one step; no logger
 │   │   │   ├── email.py       # the two-mode email adapter, a coroutine; the provider's call in a worker thread; is_reserved_address: a reserved address prints
 │   │   │   ├── group_chat.py  # a group's chat container (made under the group's row lock), the join and setting lines; models, sqlalchemy
+│   │   │   ├── group_links.py # whether a group's link is live: one test for the link routes and sign-up; never logs, never stores a token
 │   │   │   ├── groups.py      # the person-spine group writes: the deletion leg's succession, a group gathering's invitation and place rows; joining clears from_outside
 │   │   │   ├── ingest.py      # worker-only: the claim service, the publish transaction, the destruction ladder
 │   │   │   ├── keeping.py     # resolve_keeper, keep/unkeep, the quota in photographs, the paid entitlement; never imports stripe
@@ -3544,7 +3571,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── base.py         # Base, the naming convention, the uuid and created_at helpers, db_enum
 │   │       ├── enums.py        # every enum and its PostgreSQL type; post_kind, post_reaction_kind, and gathering_type's group_media, a group's chat container
 │   │       ├── account.py      # Account: the supertype every person and organization points at
-│   │       ├── auth.py         # magic-link tokens, sessions, email-change requests, deletion links, WebAuthn, ToS acceptances
+│   │       ├── auth.py         # magic-link tokens (a link's id, never its token), sessions, email changes, deletion links, account invitations, WebAuthn, ToS
 │   │       ├── household.py    # Household and Person
 │   │       ├── organization.py # Organization
 │   │       ├── group.py        # Group, SubGroup, GroupCoAdmin, GroupInvitationPending, GroupLink (no token column, ever), GroupJoinRequest
@@ -3560,7 +3587,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
 │   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction stamps), PostReaction, ChatReadPosition (a place)
 │   │       └── next_step.py    # the next-step suggestion tables
-│   ├── alembic/             # migrations; head 0041, applied by the API's pre-deploy step alone
+│   ├── alembic/             # migrations; head 0042, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
 │   │   ├── env.py         # the async env, its engine hiding parameters; fileConfig keeps app loggers enabled; no include_object hook
 │   │   ├── script.py.mako # a new migration's template
@@ -3605,9 +3632,11 @@ covey-keep/            # the code root (this repo)
 │   │       ├── 0038_the_chat_posts_kind_and_the_group_media_label.py # posts.kind, words on a message alone, its CHECKs, a reading index; group_media (CK-102)
 │   │       ├── 0039_reactions_and_reading_positions.py # post_reactions and its enum, posts.reactions_updated_at, chat_read_positions (CK-104)
 │   │       ├── 0040_a_destroyed_photos_words_deleted.py # a photograph being or been destroyed: its file name, caption and tags cleared (CK-108)
-│   │       └── 0041_account_deletion_requests.py # account_deletion_requests: a person's id, a token's hash and three times (CK-109)
+│   │       ├── 0041_account_deletion_requests.py # account_deletion_requests: a person's id, a token's hash and three times (CK-109)
+│   │       └── 0042_account_invitations_and_the_group_link_on_a_sign_in.py # account_invitations; magic_link_tokens.group_link_id (CK-111)
 │   ├── scripts/             # operator scripts, run from backend/
-│   │   ├── verify_schema.py         # the read-only verifier: head 0041, 508 assertions; run after every migration on Render
+│   │   ├── verify_schema.py         # the read-only verifier: head 0042, 516 assertions; run after every migration on Render
+│   │   ├── invite_first_account.py  # the first account's invitation: one row on a y, refused once a real account exists; run once at the cutover
 │   │   ├── verify_email_delivery.py # sends one message, no link, to an inbox the operator types; run from the Render Web Shell after a key or DNS change
 │   │   └── verify_r2_credentials.py # proves the R2 credential split against live R2 (one generated object); run from the Render Web Shell
 │   └── tests/               # the pytest + httpx ASGI suite; needs the dev DB container up
@@ -3623,6 +3652,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_account_deletion_link.py # the ask, its email and fragment, the preview, the confirm, the email change's void, 0041, the verifier
 │       ├── test_auth.py                  # magic-link sign-in, ToS versions, rate limits
 │       ├── test_billing.py               # paid plans, offline: allowance, config shapes, checkout, portal, webhook, deletion's Stripe leg
+│       ├── test_billing_mode.py          # BILLING_MODE: the boot check, the four values by mode, the router's 404, plans_offered, deletion under off
 │       ├── test_brand.py                 # brand strings built from app/brand.py
 │       ├── test_calendar.py              # the calendar: the invited tier by seat, the group route's 404 first, the half-open range and its refusals, the caller's own answer, position and date_count, the photo count against the charge, the body against the detail and the list, one statement
 │       ├── test_caller_response.py       # the caller's own answer on each date of a gathering body, in one statement
@@ -3647,6 +3677,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_email_mode.py            # reserved test addresses in the log, both directions; the boot check; the blueprint's two slots
 │       ├── test_email_off_the_loop.py    # the email sends off the event loop: the provider's call in a thread, every caller awaiting it
 │       ├── test_failure_reason.py        # failure_reason at every dead-letter, the uploader-only failed row, dismiss
+│       ├── test_first_account.py         # the account invitation: admits, spent, reaped, deleted; the script's write and refusals; 0042, the verifier
 │       ├── test_gathering_bin.py         # the gathering's bin: the removed view, the host's restore and destroy
 │       ├── test_gatherings.py            # gathering and occurrence CRUD, the creation transaction, a memorial refused, the review switch
 │       ├── test_group_gatherings.py      # a group's gathering: create, its invitations, newcomers, members_only, the template rung
@@ -3681,6 +3712,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_rsvps.py                 # the RSVP upsert, companions, visibility, removing an answered date
 │       ├── test_schema_keeper.py         # the accounts and gatherings spine's shape
 │       ├── test_sessions.py              # sliding sessions and the 365-day cap
+│       ├── test_sign_up_by_group_link.py # a live group link admits a new address, its id kept and never the token; verify asks again; joins nothing
 │       ├── test_sign_up_by_invitation.py # a link only for an account, a live invitation or a reserved address; the note; verify asks again
 │       ├── test_storage.py               # the R2 client types and presigning, no network
 │       ├── test_subprocess_limits.py     # every test file's subprocess limits: one named constant, 300 s; the worker's 120 s boot listed

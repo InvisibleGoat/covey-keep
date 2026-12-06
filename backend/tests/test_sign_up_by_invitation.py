@@ -55,12 +55,15 @@ COUSIN = "cousin.ray@kinmail.net"
 STRANGER = "stranger@kinmail.net"
 
 # THE WORDS (approved by Steven 2026-11-19), the product's name from the brand
-# module — word for word, as the console line carries them.
+# module — word for word, as the console line carries them. THE FIRST
+# PARAGRAPH MOVED at CK-111, with its reason: Steven approved its new words on
+# 2026-12-03 (decision 8, WON 1.382.0); the subject and the second paragraph
+# are unchanged.
 INVITE_ONLY_SUBJECT = f"{PRODUCT_NAME} is open by invitation"
 INVITE_ONLY_BODY = (
     f"Someone asked for a {PRODUCT_NAME} sign-in link for this address. "
-    f"{PRODUCT_NAME} is a small private test, open only to people who've been "
-    "invited, and there's no invitation for this address.\n\n"
+    f"{PRODUCT_NAME} is open only to people who've been invited, and there's no "
+    "invitation for this address.\n\n"
     "If you were expecting to join, ask the person who invited you to send the "
     "invitation to this address. If you didn't ask for this, you can ignore this email."
 )

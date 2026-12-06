@@ -68,6 +68,15 @@ the root's capture).
 Every Stripe error class the handlers name is re-exported by
 services/billing.py: this module does not import `stripe` (the seam is
 one module — its docstring).
+
+UNDER BILLING_MODE=off (CK-111; record §10 as amended, Steven's ruling of
+2026-12-03) ALL FOUR ROUTES ANSWER 404, the same body an unknown path
+answers, through ONE check on the router that runs before anything else —
+before the auth gate, so a caller with no session reads the same 404, and
+before the webhook reads its body. Nothing on any path calls Stripe, and no
+Stripe value need be set: production runs `off` and offers no plan.
+Account deletion's Stripe step is unchanged (services/account_deletion.py):
+under `off` no Checkout ever ran, so it finds no customer and calls nothing.
 """
 
 import logging
@@ -80,10 +89,21 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, get_auth_context, get_db
+from app.config import settings
 from app.models import Account, BillingCustomer, BillingPlan, Subscription
 from app.services import billing, keeping
 
-router = APIRouter(tags=["billing"])
+
+def _plans_offered() -> None:
+    """THE ONE CHECK (CK-111): under BILLING_MODE=off every route of this
+    router is the 404 an unknown path is — Starlette's own body, so nothing
+    tells the two apart. A router dependency, so it runs before each route's
+    own: the auth gate, the body, the webhook's signature."""
+    if not settings.plans_offered:
+        raise HTTPException(404, "Not Found")
+
+
+router = APIRouter(tags=["billing"], dependencies=[Depends(_plans_offered)])
 
 log = logging.getLogger("covey-keep.billing")
 

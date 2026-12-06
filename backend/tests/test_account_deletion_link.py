@@ -65,8 +65,8 @@ SPENT_LABEL = "no deletion link is spent for a live account"
 
 def test_the_verifier_counts_six_lines_more():
     # 502 at head 0040 (CK-108); CK-109's four shape lines and two data lines
-    # make 508, the count every verifier pin in the suite reads since.
-    assert VERIFIER_TOTAL == 502 + 6 == 508
+    # made 508; CK-111's eight (tests/test_first_account.py) make 516.
+    assert VERIFIER_TOTAL == 502 + 6 + 8 == 516
 
 
 def _now() -> datetime:
