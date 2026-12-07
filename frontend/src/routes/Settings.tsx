@@ -18,7 +18,7 @@ import { authFetch } from '../lib/api'
 import { planLine, plansOffered, readBilling, type Billing } from '../lib/billing'
 import { describedBy, errorsFromResponse, noErrors, type FormErrors } from '../lib/formErrors'
 import { detectTimeZone, groupedTimeZones, timeZoneLabel } from '../lib/timezone'
-import type { Person } from '../auth/context'
+import { mergeProfile, type ProfileAnswer } from '../auth/profile'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'failed'
 
@@ -121,8 +121,11 @@ export function Settings() {
       })
       if (response.ok) {
         // The auth context holds the person — updating it here is what makes
-        // the new name show up in the signed-in shell without a reload.
-        updatePerson((await response.json()) as Person)
+        // the new name show up in the signed-in shell without a reload. The
+        // answer is the profile alone, laid over the person held now, so
+        // plans_offered and the rest stay (CK-111's fix-up).
+        const answer = (await response.json()) as ProfileAnswer
+        updatePerson((held) => mergeProfile(held, answer))
         setSaveState('saved')
         focusInProfile(saveButton)
       } else if (response.status === 422) {

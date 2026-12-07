@@ -4,6 +4,7 @@ import { clearReturnPath } from '../lib/returnPath'
 import { clearToken, getToken, setToken, subscribe } from '../lib/session'
 import { detectTimeZone } from '../lib/timezone'
 import { AuthContext, type AuthStatus, type Person } from './context'
+import { mergeProfile, type ProfileAnswer } from './profile'
 
 // Dedupes the first-sign-in timezone capture when React runs effects twice in
 // development (StrictMode). Not a "once ever" latch: a failed attempt may
@@ -41,7 +42,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ timezone: detected }),
       })
-      if (response.ok) setPerson((await response.json()) as Person)
+      // The answer is the profile alone, laid over the person held now, so
+      // nothing else /auth/me carried is dropped (CK-111's fix-up).
+      if (response.ok) {
+        const answer = (await response.json()) as ProfileAnswer
+        setPerson((held) => mergeProfile(held, answer))
+      }
       // Failure (including a zone the server doesn't recognize) is silent:
       // capture is best-effort and /settings remains the explicit path.
     } catch {
@@ -110,7 +116,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus('signedOut')
   }, [])
 
-  const updatePerson = useCallback((next: Person) => setPerson(next), [])
+  const updatePerson = useCallback(
+    (next: Person | ((held: Person | null) => Person | null)) => setPerson(next),
+    [],
+  )
 
   return (
     <AuthContext.Provider

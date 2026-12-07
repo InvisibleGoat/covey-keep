@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.26.0
-**Last Updated:** 2026-12-05
+**Version:** 1.27.0
+**Last Updated:** 2026-12-06
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.27.0** (2026-12-06): One section appended at the code-root `CLAUDE.md` 1.145.0 (CK-111's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.141.0 (2026-12-05, CK-110's fix-up), as it stood in v1.144.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.27.0 added and the section heading are new. 1,056,808 → 1,059,431 bytes.
 - **1.26.0** (2026-12-05): One section appended at the code-root `CLAUDE.md` 1.144.0 (Phase CK-111), under its rule 1 — the changelog keeps its newest four entries: the entry 1.140.0 (2026-12-04, Phase CK-110), as it stood in v1.143.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.26.0 added and the section heading are new. 1,050,822 → 1,056,808 bytes.
 - **1.25.0** (2026-12-05): One section appended at the code-root `CLAUDE.md` 1.143.0 (CK-110's third fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.139.0 (2026-12-04, Phase CK-109), as it stood in v1.142.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.25.0 added and the section heading are new. 1,042,858 → 1,050,822 bytes.
 - **1.24.0** (2026-12-05): One section appended at the code-root `CLAUDE.md` 1.142.0 (CK-110's second fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.138.0 (2026-12-04, Phase CK-108), as it stood in v1.141.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.24.0 added and the section heading are new. 1,036,269 → 1,042,858 bytes.
@@ -87,6 +88,8 @@
 **What 1.25.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.143.0 (2026-12-05, CK-110's third fix-up) under its rule 1: the changelog entry 1.139.0 (Phase CK-109), as it stood in v1.142.0. Verbatim, proved against `CLAUDE.md` at `69f064c` by CK-53's six conditions.
 
 **What 1.26.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.144.0 (2026-12-05, Phase CK-111) under its rule 1: the changelog entry 1.140.0 (Phase CK-110), as it stood in v1.143.0. Verbatim, proved against `CLAUDE.md` at `40b7375` by CK-53's six conditions.
+
+**What 1.27.0 added.** One section at the end, moved from `CLAUDE.md` at its 1.145.0 (2026-12-06, CK-111's fix-up) under its rule 1: the changelog entry 1.141.0 (CK-110's fix-up), as it stood in v1.144.0. Verbatim, proved against `CLAUDE.md` at `c5c40ee` by CK-53's six conditions.
 
 ---
 ## The `**Source:**` line, as it stood in `CLAUDE.md` v1.87.0
@@ -1246,3 +1249,12 @@ The three Deploys bullets that carried no amendment mark, so the 1.89.0 rewrite 
   **Built otherwise than the kickoff, each with its reason**: the select mode is its own component, `DownloadSelection.tsx`, so `GatheringMedia.tsx` holds only what is chosen; `GroupPhotos.tsx` needed no change, Download living in the viewer; on a phone the links are minted per share set of 20, so none is held across presses; the `File` is made from the bytes, which jsdom needs and every browser takes; the viewer's line is a row of its own beneath the bar, so the bar holds Close, the name, Full screen and Download alone.
 
   Not pushed. The push redeploys Netlify and both Render services; no migration, so the verifier is owed only the gate's 508 at 0041. **The deploy window**: a new bundle on the old API reads *The photo couldn't be downloaded just now.* from the route's 404; an old bundle on the new API has no Download. **(sj) is Steven's**, on their iPhone: the number a share sheet takes sets `SHARE_BATCH`. Report: `D:\projects\temp\CK-110-report.md`.
+
+## Changelog entry 1.141.0, as it stood in `CLAUDE.md` v1.144.0
+
+- **1.141.0** (2026-12-05): CK-110's fix-up — **a chosen tile keeps its focus ring** — at Steven's word of 2026-12-05, *"Fix it first"*, before the push. Rule 1 moved the entry 1.137.0 to `CLAUDE-history.md`, which takes 1.23.0. **Frontend alone; one stylesheet rule and one test:**
+  - **changed:** `App.css` — the select mode's chosen mark was `outline: 4px` on `.ph[aria-pressed='true']`, whose (0,2,0) beat `base.css`'s `:focus-visible` (0,1,0), so a focused chosen tile looked the same as an unfocused one; the mark is now an inset ring, `box-shadow: inset 0 0 0 4px var(--pg-events-accent)`, on `.ph[aria-pressed='true']::before` (absolute, inset 0, `z-index: 1` above the dimmed photo, whose opacity makes it a layer, `border-radius: inherit`, no pointer events), and no rule on a tile sets an outline;
+  - **tests:** one new in `routes/downloads.test.tsx`, read from `App.css?raw` and `base.css?raw`: `base.css`'s ring the only outline a tile can have, and the mark's rule as written;
+  - **untouched:** every word, behaviour, route and request; the Download Deploys bullet and the Hub, which call a chosen tile ringed in the accent and still may.
+
+  **2104 frontend tests in 98 files** (2103 before); the backend untouched at 1289. Red first against `ddf3ed6`: the new test, on the chosen rule's outline. **One mutation**, the outline put back beside the mark, caught by that test and restored by sha256. Measured in headless Chrome by computed style: at `ddf3ed6` a focused chosen tile read `solid 4px` at offset `-4px`, the same as an unfocused one; now it reads the 3px ring at offset 2px, both keep the `::before` inset ring, and an unchosen tile reads as before. Build and lint clean (`index-BQJfV4qR.js`, 1028.96 KiB precache). Not pushed; the push carries `ddf3ed6` and this. Report: `D:\projects\temp\CK-110-report.md`, its Fix-up section.

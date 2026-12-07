@@ -36,9 +36,12 @@ export interface AuthState {
   signedOutSinceLoad?: boolean
   signIn: (token: string) => void
   signOut: () => Promise<void>
-  // Called with the server's response after a profile save so edits show up
-  // everywhere immediately (no reload, no refetch).
-  updatePerson: (person: Person) => void
+  // A whole person from /auth/me puts it in place (You's Try again, an email
+  // change's outcome); a function is given the person held now and returns
+  // the next, as a profile save's answer does through auth/profile.ts's
+  // mergeProfile (CK-111's fix-up), so an edit shows everywhere at once with
+  // nothing /auth/me carried dropped.
+  updatePerson: (next: Person | ((held: Person | null) => Person | null)) => void
 }
 
 export const AuthContext = createContext<AuthState | null>(null)
