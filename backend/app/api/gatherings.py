@@ -166,7 +166,7 @@ from sqlalchemy import and_, case, delete, exists, func, or_, select, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import AuthContext, get_auth_context, get_db
+from app.api.deps import AuthContext, get_auth_context, get_auth_context_before_terms, get_db
 from app.api.groups import (
     _group_for_read,
     _no_such_member,
@@ -1755,7 +1755,9 @@ def _list_items(rows, ctx: AuthContext) -> list[dict]:
 
 @router.get("/gatherings")
 async def list_gatherings(
-    ctx: AuthContext = Depends(get_auth_context),
+    # Served before the current terms are accepted (CK-112): the terms
+    # screen's Download your photos lists the gatherings from here.
+    ctx: AuthContext = Depends(get_auth_context_before_terms),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """The gatherings the caller holds an accepted INVITATION to (CK-25 —

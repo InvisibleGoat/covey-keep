@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { BrandMark, Quail, SignInPrints } from '../components/AuthArt'
 import { InvitationStep } from '../components/InvitationStep'
+import { TermsScreen } from '../components/TermsScreen'
 import { useFocusRequest } from '../components/useFocusRequest'
 import { apiFetch } from '../lib/api'
 import {
@@ -14,6 +15,7 @@ import {
   type InvitationPreview,
 } from '../lib/invitations'
 import { parkReturnPath } from '../lib/returnPath'
+import { termsPending } from '../lib/terms'
 
 // The acceptance landing screen (CK-25). The emailed invitation link ends
 // here with the token in the URL FRAGMENT (never the query string — it must
@@ -60,6 +62,10 @@ type ScreenState =
 
 export function InvitationAccept() {
   const { status: authStatus, person, signOut } = useAuth()
+  // The terms first (CK-112): signed in with terms not current, the terms
+  // screen stands in this landing's place, the parked token kept, and nothing
+  // is previewed or accepted until the person accepts them.
+  const termsWait = termsPending(authStatus, person)
   const navigate = useNavigate()
   const [token, setToken] = useState<string | null>(null)
   const [fragmentConsumed, setFragmentConsumed] = useState(false)
@@ -107,7 +113,7 @@ export function InvitationAccept() {
 
   useEffect(() => {
     const key = `${authStatus}:${attempt}`
-    if (!fragmentConsumed || authStatus === 'loading' || startedFor.current === key) return
+    if (!fragmentConsumed || authStatus === 'loading' || termsWait || startedFor.current === key) return
     if (token === null) {
       setScreen({ status: 'missing' })
       return
@@ -182,7 +188,7 @@ export function InvitationAccept() {
       }
     }
     void act(token)
-  }, [fragmentConsumed, token, authStatus, attempt, navigate, requestFocus])
+  }, [fragmentConsumed, token, authStatus, attempt, navigate, requestFocus, termsWait])
 
   // Accept as {name}: the acceptance again, confirmed. A landing navigates;
   // a dead token is spent and draws its screen; a failure keeps the step.
@@ -228,6 +234,8 @@ export function InvitationAccept() {
   // quail while the invitation is checked, and the signed-out landing beside
   // the prints, with the small mark and the screen's own words. The dead
   // tokens' screens below keep their markup and take the look.
+  if (termsWait) return <TermsScreen />
+
   if (screen.status === 'working') {
     return (
       <main className="auth-screen" ref={mainRef}>

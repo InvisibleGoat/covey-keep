@@ -2562,6 +2562,93 @@ body.viewer-open {
   line-height: 1.6;
 }
 
+/* The Terms of Service and the Privacy Policy (CK-112): the notice's card,
+   with the published text's headings, lists and tables. A table never runs
+   wider than its card: its cells wrap, a long word anywhere. */
+.terms-text h2 {
+  margin-top: 0.75rem;
+  font-size: 1.375rem;
+}
+
+.terms-text h3 {
+  margin-top: 0.25rem;
+  font-size: 1.125rem;
+}
+
+.terms-text ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.terms-text li {
+  font-size: 1.0625rem;
+  line-height: 1.6;
+}
+
+.terms-text hr {
+  width: 100%;
+  margin: 0.5rem 0;
+  border: 0;
+  border-top: 1px solid var(--pg-surface-edge);
+}
+
+.terms-text table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 0.9375rem;
+  line-height: 1.5;
+}
+
+.terms-text th,
+.terms-text td {
+  padding: 8px 10px 8px 0;
+  border-bottom: 1px solid var(--pg-surface-edge);
+  overflow-wrap: anywhere;
+  text-align: left;
+  vertical-align: top;
+}
+
+.terms-text th {
+  font-weight: 600;
+}
+
+.terms-effective {
+  color: var(--ck-muted);
+}
+
+/* The terms screen (CK-112): the sign-in card's column, its two cards and
+   what each opens. */
+.terms-screen .auth-card {
+  max-width: 26rem;
+}
+
+.terms-lede {
+  max-width: 26rem;
+}
+
+.terms-downloads,
+.terms-delete {
+  display: grid;
+  gap: 0.625rem;
+}
+
+/* The run's status line is there from the start, so what it later says is
+   announced; empty, it gives back the gap it would open. */
+.terms-downloads > [role='status']:empty {
+  margin-top: -0.625rem;
+}
+
+.terms-gatherings {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
 /* ---------- Your plan (CK-74; the mockup's screen 14) ---------- */
 
 .plan-screen {
@@ -4877,9 +4964,11 @@ body.menu-open {
   bottom: max(-4.5px, min(0px, calc(50% - 22px)));
 }
 
-/* The notice's link inside the sign-in checkbox's label stays above the
-   label's touch area, so a press on its words opens it; it keeps its drawn
-   size (accepted; Steven, 2026-11-19). */
+/* The links inside the terms checkbox's label — the Terms of Service and the
+   Privacy Policy since CK-112, the notice's one until then — stay above the
+   label's touch area, so a press on their words opens them; they keep their
+   drawn size (the notice's accepted, Steven, 2026-11-19; the two measured at
+   CK-112). */
 .tos-row a {
   position: relative;
   z-index: 1;

@@ -38,6 +38,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { InvitationStep } from '../components/InvitationStep'
+import { TermsScreen } from '../components/TermsScreen'
 import { useFocusRequest } from '../components/useFocusRequest'
 import {
   acceptGroupInvitation,
@@ -48,6 +49,7 @@ import {
   storeGroupInvitationToken,
 } from '../lib/groupJoining'
 import { parkReturnPath } from '../lib/returnPath'
+import { termsPending } from '../lib/terms'
 
 type ScreenState =
   | { status: 'working' }
@@ -62,6 +64,10 @@ type ScreenState =
 
 export function GroupInvitationAccept() {
   const { status: authStatus, person, signOut } = useAuth()
+  // The terms first (CK-112): signed in with terms not current, the terms
+  // screen stands in this landing's place, the parked token kept, and nothing
+  // is previewed or accepted until the person accepts them.
+  const termsWait = termsPending(authStatus, person)
   const navigate = useNavigate()
   const [token, setToken] = useState<string | null>(null)
   const [fragmentConsumed, setFragmentConsumed] = useState(false)
@@ -100,7 +106,7 @@ export function GroupInvitationAccept() {
 
   useEffect(() => {
     const key = `${authStatus}:${attempt}`
-    if (!fragmentConsumed || authStatus === 'loading' || startedFor.current === key) return
+    if (!fragmentConsumed || authStatus === 'loading' || termsWait || startedFor.current === key) return
     if (token === null) {
       setScreen({ status: 'missing' })
       return
@@ -163,7 +169,7 @@ export function GroupInvitationAccept() {
       show({ status: preview.status })
     }
     void act(token)
-  }, [fragmentConsumed, token, authStatus, attempt, navigate, requestFocus])
+  }, [fragmentConsumed, token, authStatus, attempt, navigate, requestFocus, termsWait])
 
   // Accept as {name}: the acceptance again, confirmed. A landing navigates;
   // a dead token is spent and draws its screen; a failure keeps the step.
@@ -204,6 +210,8 @@ export function GroupInvitationAccept() {
     setScreen({ status: 'working' })
     setAttempt((n) => n + 1)
   }
+
+  if (termsWait) return <TermsScreen />
 
   if (screen.status === 'working') {
     return (

@@ -98,7 +98,9 @@ export function onMenuChange(listener: () => void): () => void {
   }
 }
 
-async function listGatherings(): Promise<{ ok: true; gatherings: GatheringListItem[] } | { ok: false }> {
+// The gatherings list; also read once by the terms screen's Download your
+// photos (CK-112).
+export async function listGatherings(): Promise<{ ok: true; gatherings: GatheringListItem[] } | { ok: false }> {
   try {
     const response = await authFetch('/gatherings')
     if (!response.ok) return { ok: false }

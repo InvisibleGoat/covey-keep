@@ -17,6 +17,11 @@ export interface Person {
   // exactly `true` — an old API that sends none included — hides every plan
   // screen.
   plans_offered?: boolean
+  // Whether the person has accepted the current terms (CK-112). Exactly
+  // `false` shows the terms screen in place of every signed-in page
+  // (lib/terms.ts::termsPending); a body without it — an old API, during the
+  // deploy window — shows none, because the server is the gate.
+  terms_current?: boolean
 }
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn'

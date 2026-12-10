@@ -31,6 +31,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
+import { TermsScreen } from '../components/TermsScreen'
 import { useFocusRequest } from '../components/useFocusRequest'
 import { networkErrors } from '../lib/formErrors'
 import {
@@ -47,6 +48,7 @@ import {
   type LinkStatus,
 } from '../lib/groupJoining'
 import { parkReturnPath } from '../lib/returnPath'
+import { termsPending } from '../lib/terms'
 
 type Preview =
   | { status: 'working' }
@@ -63,6 +65,12 @@ function groupLabel(groupName: string | null): string {
 
 export function GroupJoin() {
   const { status: authStatus, person } = useAuth()
+  // The terms first (CK-112): signed in with terms not current, the terms
+  // screen stands in this landing's place, the parked token kept, and the
+  // link is not previewed until the person accepts them — so the preview
+  // waits for the auth state to settle, which signed out it already has.
+  const termsWait = termsPending(authStatus, person)
+  const previewWaits = authStatus === 'loading' || termsWait
   const navigate = useNavigate()
   const [token, setToken] = useState<string | null>(null)
   const [fragmentConsumed, setFragmentConsumed] = useState(false)
@@ -101,7 +109,7 @@ export function GroupJoin() {
   }, [])
 
   useEffect(() => {
-    if (!fragmentConsumed || previewedFor.current === previewKey) return
+    if (!fragmentConsumed || previewWaits || previewedFor.current === previewKey) return
     previewedFor.current = previewKey
     if (token === null) {
       setPreview({ status: 'missing' })
@@ -123,7 +131,7 @@ export function GroupJoin() {
       setPreview({ status: outcome.status, groupName: outcome.groupName })
     }
     void check(token)
-  }, [fragmentConsumed, token, previewKey, requestFocus])
+  }, [fragmentConsumed, token, previewKey, requestFocus, previewWaits])
 
   async function ask() {
     if (token === null || asking) return
@@ -164,6 +172,8 @@ export function GroupJoin() {
 
   const groupName = 'groupName' in preview ? preview.groupName : null
   const shown = asked?.status ?? preview.status
+
+  if (termsWait) return <TermsScreen />
 
   if (shown === 'working' || (preview.status === 'valid' && authStatus === 'loading')) {
     return (

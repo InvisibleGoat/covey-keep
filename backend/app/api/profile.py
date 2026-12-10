@@ -5,15 +5,24 @@ from typing import Optional
 from zoneinfo import available_timezones
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, StrictInt, field_validator, model_validator
 from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.auth import RATE_WINDOW
-from app.api.deps import AuthContext, client_ip, get_auth_context, get_db, normalize_email
+from app.api.deps import (
+    TOS_VERSION,
+    AuthContext,
+    client_ip,
+    get_auth_context,
+    get_auth_context_before_terms,
+    get_db,
+    newest_acceptance,
+    normalize_email,
+)
 from app.brand import PRODUCT_NAME
 from app.config import settings
-from app.models import AccountDeletionRequest, EmailChangeRequest, Person
+from app.models import AccountDeletionRequest, EmailChangeRequest, Person, TosAcceptance
 from app.security import hash_token
 from app.services.account_deletion import ANONYMIZED_DISPLAY_NAME
 from app.services.email import send_email
@@ -287,10 +296,62 @@ class AccountDeletionAsk(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
 
+class TermsAcceptanceBody(BaseModel):
+    """`{"version": 7}` (CK-112): the version the person accepted on the
+    terms screen — a strict integer, exactly TOS_VERSION. An older number is
+    not an agreement to the current terms and a newer one names no text, so
+    anything else is a 422 at `version`, and nothing is written."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: StrictInt
+
+    @field_validator("version")
+    @classmethod
+    def _current(cls, value: int) -> int:
+        if value != TOS_VERSION:
+            raise ValueError("not the current terms version")
+        return value
+
+
+@router.post("/terms-acceptance", status_code=204)
+async def accept_terms(
+    body: TermsAcceptanceBody,
+    request: Request,
+    ctx: AuthContext = Depends(get_auth_context_before_terms),
+    db: AsyncSession = Depends(get_db),
+) -> None:
+    """Accept the current terms (CK-112) — the terms screen's Accept and
+    continue, after sign-in, for an account whose newest acceptance is older.
+    Writes one `tos_acceptances` row — the version, the time and the network
+    address, as sign-up does — when the newest is older, and nothing when it
+    is already current; 204 either way, so a second press is harmless. The
+    person's row is locked first and the newest read again under it, so two
+    presses at once take turns and write one row (the CK-77.2 rule)."""
+    person_id = ctx.person.id
+    newest = (
+        await db.execute(
+            select(newest_acceptance()).where(Person.id == person_id).with_for_update(of=Person)
+        )
+    ).scalar_one()
+    if newest != TOS_VERSION:
+        db.add(
+            TosAcceptance(
+                person_id=person_id,
+                version=body.version,
+                accepted_at=datetime.now(timezone.utc),
+                accepted_ip=client_ip(request),
+            )
+        )
+    await db.commit()
+
+
 @router.post("/account-deletion", status_code=202)
 async def request_account_deletion(
     body: Optional[AccountDeletionAsk] = None,
-    ctx: AuthContext = Depends(get_auth_context),
+    # Served before the current terms are accepted (CK-112): the terms
+    # screen's Delete your account asks for the link here.
+    ctx: AuthContext = Depends(get_auth_context_before_terms),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """Ask to delete the account (CK-109; the content-removal record §5.1

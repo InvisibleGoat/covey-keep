@@ -4,11 +4,12 @@ from typing import AsyncIterator, Optional
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import async_session_factory
-from app.models import Person, Session
+from app.models import Person, Session, TosAcceptance
 from app.security import decode_session_jwt
 
 # Trusted-device session lifetime (CK-9, decisions/2026-08-20-sign-in-ergonomics.md
@@ -24,6 +25,28 @@ SESSION_ABSOLUTE_CAP = timedelta(days=365)
 # Refresh only when last_seen_at has gone stale — otherwise every authenticated
 # call becomes a database write for no benefit.
 SESSION_REFRESH_THRESHOLD = timedelta(hours=24)
+
+# The terms the sign-in form presents today, and that every account must have
+# accepted to use anything behind a session (CK-112). 1 = the CK-26 private
+# test notice; 2 = the notice as revised at CK-73.3; 3 = version 2 with
+# CK-83b's paragraph on covers; 4 = version 3 with CK-100's photos and email
+# paragraphs; 5 = version 4 with CK-102's paragraph on the chat; 6 = version 5
+# with CK-104's sentences on reactions, how far a person has read and typing;
+# 7 = the published Terms of Service and Privacy Policy (CK-112). The sign-in
+# validator keeps accepting every version from 1 up to this one: a browser
+# still on an old bundle showed its user that version's text, and the number
+# it sends is then the TRUE record of what they agreed to. Never renumber an
+# existing version, and never narrow the lower bound
+# (decisions/2026-08-31-private-alpha-scope.md §3, §3.1). It lives here, not
+# in api/auth.py, because the gate below reads it and auth.py imports this
+# module; auth.py imports it from here.
+TOS_VERSION = 7
+
+# The refusal of a person whose newest acceptance is older than TOS_VERSION:
+# a 403 in the code-bearing shape (`{"detail": {"code", "message"}}`), the
+# shape the deletion link's and the billing refusals use, so the frontend
+# switches on the code and never the words.
+TERMS_NOT_ACCEPTED = "terms_not_accepted"
 
 
 async def get_db() -> AsyncIterator[AsyncSession]:
@@ -55,6 +78,10 @@ def normalize_email(value: str) -> str:
 class AuthContext:
     person: Person
     session: Session
+    # Whether the person's newest acceptance is TOS_VERSION. True on every
+    # context get_auth_context returns; read by the seven routes the second
+    # dependency serves (`/auth/me` says it).
+    terms_current: bool = True
 
 
 def _unauthorized() -> HTTPException:
@@ -65,10 +92,19 @@ def _unauthorized() -> HTTPException:
     )
 
 
-async def get_auth_context(
-    db: AsyncSession = Depends(get_db),
-    authorization: Optional[str] = Header(default=None),
-) -> AuthContext:
+def newest_acceptance():
+    """The person's newest accepted version, as a scalar subquery correlated
+    to `Person` — read in the statement that loads the person, so the gate
+    adds no statement to any request (CK-112)."""
+    return (
+        select(func.max(TosAcceptance.version))
+        .where(TosAcceptance.person_id == Person.id)
+        .correlate(Person)
+        .scalar_subquery()
+    )
+
+
+async def _authenticate(db: AsyncSession, authorization: Optional[str]) -> AuthContext:
     """Resolve the bearer JWT to a live person + session.
 
     A valid signature alone is NOT sufficient: the sessions row must exist and
@@ -95,7 +131,10 @@ async def get_auth_context(
     ):
         raise _unauthorized()
 
-    person = await db.get(Person, person_id)
+    loaded = (
+        await db.execute(select(Person, newest_acceptance()).where(Person.id == person_id))
+    ).one_or_none()
+    person, newest = loaded if loaded is not None else (None, None)
     if person is None or person.anonymized_at is not None:
         # An anonymized person is no longer a user. Deletion hard-deletes the
         # sessions rows, so normally this arm is unreachable — but a token
@@ -114,4 +153,37 @@ async def get_auth_context(
         if slid > session.expires_at:
             session.expires_at = slid
         await db.commit()
-    return AuthContext(person=person, session=session)
+    return AuthContext(person=person, session=session, terms_current=newest == TOS_VERSION)
+
+
+async def get_auth_context(
+    db: AsyncSession = Depends(get_db),
+    authorization: Optional[str] = Header(default=None),
+) -> AuthContext:
+    """Every route behind a session: a live person + session whose terms are
+    current. A person whose newest acceptance is older is refused 403
+    `terms_not_accepted` — after the 401s, and after the session slides, so a
+    person reading the new terms keeps their session (CK-112)."""
+    ctx = await _authenticate(db, authorization)
+    if not ctx.terms_current:
+        raise HTTPException(
+            status_code=403,
+            detail={"code": TERMS_NOT_ACCEPTED, "message": "accept the current terms to continue"},
+        )
+    return ctx
+
+
+async def get_auth_context_before_terms(
+    db: AsyncSession = Depends(get_db),
+    authorization: Optional[str] = Header(default=None),
+) -> AuthContext:
+    """Everything get_auth_context does but the terms check, on exactly the
+    seven routes a person who has not accepted the current terms may still
+    use: `GET /auth/me`, `POST /auth/logout`, `POST /me/terms-acceptance`,
+    `POST /me/account-deletion`, `GET /gatherings`,
+    `GET /gatherings/{gathering_id}/media` and
+    `POST /gatherings/{gathering_id}/media/downloads` — reading who they are,
+    signing out, accepting, and the two ways to leave with their photos or
+    their account. tests/test_terms_acceptance.py enumerates every route, so a
+    route added here is a decision, never an accident."""
+    return await _authenticate(db, authorization)

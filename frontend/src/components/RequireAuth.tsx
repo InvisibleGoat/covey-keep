@@ -2,6 +2,8 @@ import { useEffect, type ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { parkReturnPath } from '../lib/returnPath'
+import { termsPending } from '../lib/terms'
+import { TermsScreen } from './TermsScreen'
 
 // The route guard. A signed-out visitor is sent to the sign-in screen at `/`
 // — that redirect is unchanged since CK-6 — and, since CK-79, the page they
@@ -16,8 +18,12 @@ import { parkReturnPath } from '../lib/returnPath'
 // sign in on a shared device must not land on the last one's page. What
 // parks is `pathname + search` and never `hash`: a fragment is where this
 // app carries tokens.
+//
+// Signed in with `terms_current` exactly false (CK-112), the terms screen is
+// drawn in place of the children — the address kept, no frame, nothing of the
+// page read — and accepting marks the person current, so the page renders.
 export function RequireAuth({ children }: { children: ReactNode }) {
-  const { status, signedOutSinceLoad } = useAuth()
+  const { status, person, signedOutSinceLoad } = useAuth()
   const location = useLocation()
   const turnedAway = location.pathname + location.search
   const parks = status === 'signedOut' && signedOutSinceLoad === true
@@ -39,5 +45,6 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     )
   }
   if (status === 'signedOut') return <Navigate to="/" replace />
+  if (termsPending(status, person)) return <TermsScreen />
   return <>{children}</>
 }

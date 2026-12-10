@@ -15,7 +15,6 @@ import { MemoryRouter, useLocation } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { AuthContext, type AuthState, type Person } from '../auth/context'
-import { PRODUCT_NAME } from '../brand'
 import { AppUpdateContext, type AppUpdateState } from '../components/appUpdate'
 import { PageNotAvailable } from './PageNotAvailable'
 import pageSource from './PageNotAvailable.tsx?raw'
@@ -288,12 +287,12 @@ test('the screen never reads, navigates or stores: the source, comments stripped
 // path, and the catch-all's heading is nowhere on it.
 // ---------------------------------------------------------------------------
 
-test('/tos still renders the notice at /tos', () => {
+// Moved at CK-112, with its reason: /tos is the Terms of Service since the
+// published terms replaced the private test notice there.
+test('/tos still renders its page at /tos', () => {
   renderAppAt('/tos', signedOut)
   expect(locationText()).toBe('/tos')
-  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-    `${PRODUCT_NAME} is a private test`,
-  )
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Terms of Service')
   expect(screen.queryByText(HEADING)).toBeNull()
 })
 

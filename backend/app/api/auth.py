@@ -14,10 +14,12 @@ from app.api.deps import (
     SESSION_ABSOLUTE_CAP,
     SESSION_TTL,
     AuthContext,
+    TOS_VERSION,
     client_ip,
-    get_auth_context,
+    get_auth_context_before_terms,
     get_db,
     normalize_email,
+    newest_acceptance,
 )
 from app.brand import PRODUCT_NAME
 from app.config import settings
@@ -54,19 +56,11 @@ MAX_REQUESTS_PER_EMAIL = 5
 # cap is evadable and must never be treated as the load-bearing limit.
 # MAX_REQUESTS_PER_EMAIL above is what actually protects an account.
 MAX_REQUESTS_PER_IP = 20
-# The ToS version the sign-in form presents today, recorded per account at
-# creation (verify). 1 = the CK-26 private test notice; 2 = the notice as
-# revised at CK-73.3; 3 = version 2 with CK-83b's paragraph on covers; 4 =
-# version 3 with CK-100's photos and email paragraphs, true about what is
-# stored and who handles email; 5 = version 4 with CK-102's paragraph on the
-# chat, which stores a person's messages; 6 = version 5 with CK-104's
-# sentences on reactions, how far a person has read and typing; the
-# published terms take 7. The validator keeps accepting every version from
-# 1 up to this one: a browser still on an old bundle showed its user that
-# version's text, and the number it sends is then the TRUE record of what
-# they agreed to. Never renumber an existing version, and never narrow the
-# lower bound (decisions/2026-08-31-private-alpha-scope.md §3, §3.1).
-TOS_VERSION = 6
+# TOS_VERSION — the terms the sign-in form presents today, 7 since CK-112, the
+# published Terms of Service and Privacy Policy — lives in app/api/deps.py,
+# whose gate reads it, and is imported above. Verify records it for a new
+# account, and for an existing one whose link carried a newer version than its
+# newest acceptance (CK-112).
 
 # The one and only /auth/request-link success body. Byte-identical whether or
 # not the email is known, and it must NEVER gain a send-status field — failure
@@ -384,14 +378,32 @@ async def verify(
     if consumed.rowcount != 1:
         return _callback_redirect(_ERROR_FRAGMENT)
 
-    person = (
-        await db.execute(select(Person).where(Person.email == email))
-    ).scalar_one_or_none()
+    # The person and their newest accepted version, in one statement (CK-112).
+    found = (
+        await db.execute(select(Person, newest_acceptance()).where(Person.email == email))
+    ).one_or_none()
+    person, newest = found if found is not None else (None, None)
     if person is None and tos_version is None:
         # Pre-CK-6 token: no consent was collected when it was minted, so no
-        # account may be created from it. (Existing people are unaffected —
-        # a returning sign-in records no new acceptance.)
+        # account may be created from it. (Existing people are unaffected.)
         return _callback_redirect(_ERROR_FRAGMENT)
+
+    if person is not None and tos_version is not None and (newest is None or tos_version > newest):
+        # A RETURNING SIGN-IN UNDER NEWER TERMS (CK-112): the box was ticked
+        # under a label naming a version newer than the account's newest
+        # acceptance — today, an account that accepted 6 signing in from the
+        # bundle that shows 7 — so that agreement is recorded, as sign-up
+        # records it, and the person is not asked again after signing in. A
+        # link that carried the same or an older version (a tab still on an
+        # old bundle) records nothing: an older text never replaces a newer.
+        db.add(
+            TosAcceptance(
+                person_id=person.id,
+                version=tos_version,
+                accepted_at=now,
+                accepted_ip=client_ip(request),
+            )
+        )
 
     if person is None and not (
         is_reserved_address(email)
@@ -739,7 +751,7 @@ async def confirm_account_deletion(
 
 
 @router.get("/me")
-async def me(ctx: AuthContext = Depends(get_auth_context)) -> dict:
+async def me(ctx: AuthContext = Depends(get_auth_context_before_terms)) -> dict:
     return {
         "id": str(ctx.person.id),
         "display_name": ctx.person.display_name,
@@ -755,12 +767,16 @@ async def me(ctx: AuthContext = Depends(get_auth_context)) -> dict:
         # BILLING_MODE is stripe. About the deploy, not the person; the
         # frontend hides every plan screen without it (lib/billing.ts).
         "plans_offered": settings.plans_offered,
+        # Whether the person has accepted the current terms (CK-112): false,
+        # and every route behind a session but seven refuses them 403
+        # terms_not_accepted until POST /me/terms-acceptance.
+        "terms_current": ctx.terms_current,
     }
 
 
 @router.post("/logout", status_code=204)
 async def logout(
-    ctx: AuthContext = Depends(get_auth_context), db: AsyncSession = Depends(get_db)
+    ctx: AuthContext = Depends(get_auth_context_before_terms), db: AsyncSession = Depends(get_db)
 ) -> None:
     ctx.session.revoked_at = datetime.now(timezone.utc)
     await db.commit()

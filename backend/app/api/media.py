@@ -498,7 +498,7 @@ from sqlalchemy import and_, case, delete, exists, func, literal_column, not_, o
 from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import AuthContext, get_auth_context, get_db
+from app.api.deps import AuthContext, get_auth_context, get_auth_context_before_terms, get_db
 from app.api.gatherings import (
     _field_422,
     _gathering_for_invited,
@@ -1466,7 +1466,9 @@ async def list_media(
     q: Optional[Text] = Query(default=None, max_length=MAX_SEARCH_LENGTH),
     awaiting_review: bool = Query(default=False),
     removed: bool = Query(default=False),
-    ctx: AuthContext = Depends(get_auth_context),
+    # Served before the current terms are accepted (CK-112): the terms
+    # screen reads a gathering's photos to download them.
+    ctx: AuthContext = Depends(get_auth_context_before_terms),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """The photographs of this gathering THE CALLER MAY SEE — filtered by
@@ -1709,7 +1711,9 @@ class MediaDownloadsIn(BaseModel):
 async def download_media(
     gathering_id: UUID,
     body: MediaDownloadsIn,
-    ctx: AuthContext = Depends(get_auth_context),
+    # Served before the current terms are accepted (CK-112): the terms
+    # screen's Download your photos.
+    ctx: AuthContext = Depends(get_auth_context_before_terms),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
     """One presigned GET of each listed photograph's ARCHIVAL layer — the

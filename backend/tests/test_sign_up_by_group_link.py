@@ -23,6 +23,7 @@ from uuid import UUID, uuid4
 
 from sqlalchemy import func, select, text, update
 
+from app.api import auth as auth_api
 from app.models import GroupJoinRequest, GroupLink, MagicLinkToken, Membership, Person, TosAcceptance
 from tests.test_auth import ERROR_REDIRECT, LINK_RE, TOKEN_REDIRECT_RE, _verify
 from tests.test_gatherings import _signed_in_headers
@@ -39,7 +40,10 @@ async def _ask(client, capsys, address: str, token=None, *, omit: bool = False):
     """One sign-in request carrying `group_link_token`; the response and what
     it printed."""
     capsys.readouterr()
-    body = {"email": address, "tos_accepted": True, "tos_version": 6}
+    # The current bundle's version (CK-112; a literal 6 until then): an account
+    # made with an older one is asked to accept the current terms before any
+    # route behind a session serves it, the group's link among them.
+    body = {"email": address, "tos_accepted": True, "tos_version": auth_api.TOS_VERSION}
     if not omit:
         body["group_link_token"] = token
     response = await client.post("/auth/request-link", json=body)

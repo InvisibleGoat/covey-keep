@@ -188,8 +188,11 @@ class WebauthnChallenge(Base):
 
 
 class TosAcceptance(Base):
-    """Affirmative ToS acceptance, captured at account creation (roadmap §2).
-    The copy is routes/Tos.tsx (version 6); this row records the version accepted."""
+    """Affirmative acceptance of the terms (roadmap §2): written at account
+    creation, by a sign-in whose link carried a newer version than the
+    person's newest, and by POST /me/terms-acceptance (CK-112). The text is
+    routes/Tos.tsx and routes/Privacy.tsx (version 7); each row records the
+    version accepted, and the newest row is what the gate reads."""
 
     __tablename__ = "tos_acceptances"
 

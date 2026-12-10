@@ -26,13 +26,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   if (status === 'signedIn' && signedOutSinceLoad !== false) setSignedOutSinceLoad(false)
   else if (status === 'signedOut' && signedOutSinceLoad === null) setSignedOutSinceLoad(true)
 
-  const captureTimeZone = useCallback(async (loaded: Person) => {
+  const captureTimeZone = useCallback(async () => {
     // Silent first-sign-in capture (CK-7). Browsers know the person's own
     // zone and every calendar product records it — but it is still a write
     // the user didn't ask for, so: only when nothing is set (a chosen value
     // is NEVER overwritten — the null check is the whole rule), and the
-    // settings screen shows the result plainly so it stays correctable.
-    if (loaded.timezone !== null || timezoneCaptureInFlight) return
+    // settings screen shows the result plainly so it stays correctable. The
+    // effect below calls it only for a person whose zone is missing.
+    if (timezoneCaptureInFlight) return
     const detected = detectTimeZone()
     if (!detected) return
     timezoneCaptureInFlight = true
@@ -64,7 +65,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const loaded = (await response.json()) as Person
         setPerson(loaded)
         setStatus('signedIn')
-        void captureTimeZone(loaded)
       } else if (response.status === 401) {
         // authFetch already cleared the token; state follows the server.
         setPerson(null)
@@ -78,7 +78,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setPerson(null)
       setStatus(getToken() ? 'signedIn' : 'signedOut')
     }
-  }, [captureTimeZone])
+  }, [])
 
   useEffect(() => {
     if (getToken()) void loadPerson()
@@ -90,6 +90,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     })
   }, [loadPerson])
+
+  // The first-load time zone capture (CK-7), once a person is held whose zone
+  // was never captured — and only once their terms are current (CK-112): a
+  // PATCH /me/profile is refused 403 terms_not_accepted until then, so the
+  // capture waits for the terms screen's acceptance, which sets
+  // terms_current true and runs it.
+  const personId = person?.id ?? null
+  const zoneMissing = person !== null && person.timezone === null
+  const termsWaiting = person?.terms_current === false
+  useEffect(() => {
+    // Keyed on who the person is, whether their zone is missing and whether
+    // the terms wait — never on the person object, which every answer renews.
+    if (status !== 'signedIn' || personId === null || !zoneMissing || termsWaiting) return
+    void captureTimeZone()
+  }, [status, personId, zoneMissing, termsWaiting, captureTimeZone])
 
   const signIn = useCallback(
     (token: string) => {

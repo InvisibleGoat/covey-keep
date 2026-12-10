@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Link, Navigate } from 'react-router-dom'
+import { Navigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { PRODUCT_NAME, TAGLINE } from '../brand'
 import { Quail, SignInPrints } from '../components/AuthArt'
+import { TermsLabel } from '../components/TermsLabel'
 import { useFocusRequest } from '../components/useFocusRequest'
 import { apiFetch, TOS_VERSION } from '../lib/api'
 import { readGroupLinkToken } from '../lib/groupJoining'
@@ -171,9 +172,7 @@ export function SignIn() {
                 checked={tosAccepted}
                 onChange={(event) => setTosAccepted(event.target.checked)}
               />
-              <span>
-                I've read the <Link to="/tos">private test notice</Link> and agree to take part
-              </span>
+              <TermsLabel />
             </label>
             <button ref={submitRef} type="submit" disabled={!tosAccepted || submitState === 'submitting'}>
               {submitState === 'submitting' ? 'Sending…' : 'Email me a sign-in link'}

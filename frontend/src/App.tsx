@@ -25,6 +25,7 @@ import { PageNotAvailable } from './routes/PageNotAvailable'
 import { Plan } from './routes/Plan'
 import { Settings } from './routes/Settings'
 import { SignIn } from './routes/SignIn'
+import { Privacy } from './routes/Privacy'
 import { Tos } from './routes/Tos'
 import { You } from './routes/You'
 
@@ -97,6 +98,7 @@ function App() {
             must see what they were invited to and where to sign in. */}
         <Route path="/invitations/accept" element={<InvitationAccept />} />
         <Route path="/tos" element={<Tos />} />
+        <Route path="/privacy" element={<Privacy />} />
         <Route path="/email-change" element={<EmailChangeResult />} />
         <Route path="/account-deletion" element={<AccountDeletion />} />
         <Route path="/account-deleted" element={<AccountDeleted />} />
