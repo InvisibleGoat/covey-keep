@@ -34,6 +34,7 @@ import { AuthProvider } from '../auth/AuthContext'
 import { PRODUCT_NAME } from '../brand'
 import { clearToken, setToken } from '../lib/session'
 import { gate, settle, type Gate } from '../test-support/focus'
+import appCss from '../App.css?raw'
 
 vi.mock('virtual:pwa-register/react', () => ({
   useRegisterSW: () => ({
@@ -445,4 +446,58 @@ test("a group's link opened signed in waits for the screen, its token kept, then
   expect(within(main.closest('main') as HTMLElement).getByRole('button', { name: 'Ask to join' })).toBeTruthy()
   // Asking to join is still a press, never an opening.
   expect(world.log).not.toContain('POST /group-links/join')
+})
+
+// --- the screen's spacing (CK-112's fix-up) -----------------------------------------------
+
+// Every rule in App.css whose selector list names `needle`, as [selector, body].
+function rulesNaming(needle: string): [string, string][] {
+  const css = appCss.replace(/\/\*[\s\S]*?\*\//g, '')
+  const found: [string, string][] = []
+  for (const match of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    const selector = match[1].trim().replace(/\s+/g, ' ')
+    if (selector.includes(needle)) found.push([selector, match[2].replace(/\s+/g, ' ').trim()])
+  }
+  return found
+}
+
+test("the downloads' status line, empty, takes no place in the grid and stays in the tree; no negative margin stands in", async () => {
+  // As written: out of the grid's flow, so it opens no row and no gap; the area
+  // holds it, so it stays inside the card.
+  expect(rulesNaming(".terms-downloads > [role='status']:empty")).toEqual([
+    [".terms-downloads > [role='status']:empty", 'position: absolute;'],
+  ])
+  expect(rulesNaming('.terms-downloads').find(([selector]) => selector === '.terms-downloads')).toEqual([
+    '.terms-downloads',
+    'position: relative;',
+  ])
+  // Never taken out of the tree, so what it later says is announced; and the
+  // old negative margin is gone, since it never gave the track back.
+  for (const [, body] of rulesNaming('.terms-downloads')) {
+    expect(body).not.toMatch(/display:\s*none|visibility:\s*hidden|margin-top:\s*-/)
+  }
+  // On the screen it is there from the first render, empty, a status.
+  renderAppAt('/groups')
+  await theScreen()
+  const area = screen.getByRole('button', { name: 'Download your photos' }).closest('.terms-downloads') as HTMLElement
+  const lines = within(area).getAllByRole('status')
+  expect(lines).toHaveLength(1)
+  expect(lines[0].textContent).toBe('')
+})
+
+test("the delete card opened on the screen is spaced as Settings' card spaces its lines, in the area's gap and not 1.5rem beyond it", async () => {
+  // Settings' card is an .auth-card: a column with a 0.75rem gap.
+  expect(rulesNaming('.auth-card').find(([selector]) => selector === '.auth-card')?.[1]).toContain('gap: 0.75rem;')
+  expect(rulesNaming('.terms-delete > .danger-zone')).toEqual([
+    ['.terms-delete > .danger-zone', 'display: grid; gap: 0.75rem; margin-top: 0;'],
+  ])
+  // The shared rule is unchanged, so Settings' card does not move.
+  expect(rulesNaming('.danger-zone').find(([selector]) => selector === '.danger-zone')?.[1]).toBe(
+    'margin-top: 1.5rem; border-color: var(--ck-error);',
+  )
+  renderAppAt('/groups')
+  await theScreen()
+  fireEvent.click(screen.getByRole('button', { name: 'Delete your account' }))
+  const explainer = await screen.findByText(CARD_EXPLAINER)
+  expect(explainer.parentElement?.matches('.terms-delete > .danger-zone')).toBe(true)
 })

@@ -2636,9 +2636,26 @@ body.viewer-open {
 }
 
 /* The run's status line is there from the start, so what it later says is
-   announced; empty, it gives back the gap it would open. */
+   announced. Empty, it is taken out of the grid's flow, so it opens no row and
+   no gap (a negative margin never gave the track back: CK-112's checks measured
+   22px between the buttons where the card's rhythm is 12); it stays in the tree,
+   never display: none or visibility: hidden, and its area holds it. With words,
+   it takes its row and the area's gap. */
+.terms-downloads {
+  position: relative;
+}
+
 .terms-downloads > [role='status']:empty {
-  margin-top: -0.625rem;
+  position: absolute;
+}
+
+/* The delete card opened on the screen spaces its lines as Settings' card does
+   (an .auth-card: a 0.75rem gap), and sits in the area's gap rather than the
+   shared rule's 1.5rem beyond it. Settings' card keeps the shared rule. */
+.terms-delete > .danger-zone {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 0;
 }
 
 .terms-gatherings {
