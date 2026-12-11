@@ -211,3 +211,13 @@ databases:
     # Pro — and a restore makes a NEW instance. Backups and restore are
     # written in the Hub's reference/operations/deploy.md.
     plan: basic-256mb
+    # CK-113's fix-up: ONLY INTERNAL CONNECTIONS. An empty list is the
+    # Blueprint spec's "Only allow internal connections"; left out, Render
+    # admits every address that holds the password, to the database that
+    # holds the family's data. Render's services in the same region still
+    # connect over the internal URL, the DATABASE_URL both services are
+    # given, and the Web Shell runs inside the API's own instance, so the
+    # verifier and the first-account script run there as before. A
+    # point-in-time recovery copies this list to the new instance. The dev
+    # database (render.yaml) names none and keeps the workstation route.
+    ipAllowList: []

@@ -4,6 +4,19 @@
   # Relative to base — publishes frontend/dist.
   publish = "dist"
 
+# The old address goes to the app (CK-113's fix-up). Netlify does not redirect
+# a site's netlify.app address to its primary domain on its own, so after the
+# cutover it would serve production's bundle to an API that refuses its origin.
+# A `from` with a host matches that host alone: develop--covey-keep.netlify.app,
+# deploy previews and a deploy's own permalink are other hosts. It stands BEFORE
+# the fallback because Netlify takes the first rule that matches. 301, because
+# nobody will want that address back; force, so no file at the path shadows it.
+[[redirects]]
+  from = "https://covey-keep.netlify.app/*"
+  to = "https://app.coveykeep.com/:splat"
+  status = 301
+  force = true
+
 # SPA fallback: every route serves the app shell; client-side routing takes over.
 [[redirects]]
   from = "/*"

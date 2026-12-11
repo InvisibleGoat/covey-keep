@@ -164,6 +164,19 @@ def test_the_database_is_postgres_16_in_ohio_on_the_plan_steven_chose(prod):
     assert database["plan"] == "basic-256mb"
 
 
+def test_productions_database_admits_no_connection_from_outside_render(prod, dev):
+    # CK-113's fix-up. An empty list is the Blueprint spec's "Only allow
+    # internal connections": services in the same region still connect over
+    # the internal URL, the DATABASE_URL both services are given, and the
+    # Web Shell runs in the API's own instance. Left out, Render allows every
+    # address holding the password. The dev database keeps the workstation
+    # route, so its file names no list.
+    (database,) = prod["databases"]
+    assert database["ipAllowList"] == []
+    (dev_database,) = dev["databases"]
+    assert "ipAllowList" not in dev_database
+
+
 def test_the_services_are_built_and_run_as_the_dev_deploys_are(prod, dev):
     # Production runs the code dev ran, the same way: region, runtime, root,
     # instance type, build, start (the proxy flags with it), health check and

@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.148.0
+**Version:** 1.148.1
 **Last Updated:** 2026-12-10
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.148.1** (2026-12-10): CK-113's fix-up — **the old Netlify address goes to the app, production's database takes internal connections alone, and a restore under a Blueprint** — at Steven's word of 2026-12-10, *"Fix them first"*, after the planning session's review of the report (Hub `reference/operations/deploy.md` 1.18.1). A patch, so no entry moves. **`netlify.toml`** gains one rule before the SPA fallback: `https://covey-keep.netlify.app/*` to `https://app.coveykeep.com/:splat`, 301, forced — the report's finding 1, which 1.148.0 found and left; a host-qualified `from` is Netlify's documented way to reach one domain, and its docs name no branch deploy, deploy preview or permalink, so the push to `develop` is the live check that `develop--covey-keep.netlify.app` still serves the dev app. **`render.production.yaml`**: `ipAllowList: []` on `covey-keep-db-prod`, the Blueprint spec's *Only allow internal connections*, so the verifier on production runs from its API's Web Shell alone; `render.yaml` untouched. **The Hub's restore paragraph** accounts for the Blueprint's sync: a point-in-time restore is put in service by naming the new instance in `render.production.yaml`, merged to `main`, never by a dashboard edit a sync puts back. **Tests**: new `tests/test_netlify_redirects.py` (5, `tomllib`: the rule exactly, before the fallback, the fallback unchanged, no other rule naming a host, the build settings), and one in `test_production_blueprint.py` (24); red first against `719b61e`, the four new rules failing; **two mutations**, the rule moved after the fallback and the list dropped, each caught by its named test and restored by sha256. No route, model, migration, screen, word or lock; the frontend's source untouched. Not pushed. Report: `D:\projects\temp\CK-113-report.md`, its Fix-up section.
 - **1.148.0** (2026-12-10): Phase CK-113 — **the cutover: production's own Blueprint, and the records going live makes false** — approved by Steven on 2026-12-10, the four questions as recommended: Q1 (a), a second file, `render.production.yaml`, its own Blueprint on `main`, its resources `covey-keep-api-prod`, `covey-keep-worker-prod` and `covey-keep-db-prod`; Q2 (a), the passkey domain `coveykeep.com` and the origin `https://app.coveykeep.com`; Q3, the database `basic-256mb`, with point-in-time recovery as its backup; Q4 (a), one `@example.com` throwaway after Steven's own first account (Hub `reference/operations/deploy.md` 1.18.0; `reference/architecture/overview.md` 1.9.0; `decisions/2026-08-31-private-alpha-scope.md` 1.13.0, RETIRED; `decisions/2026-08-19-transactional-email-provider.md` 1.1.0 and `decisions/2026-08-20-browser-session-storage.md` 1.3.0, AMENDED). Rule 1 moved the entry 1.144.0 to `CLAUDE-history.md`, which takes 1.30.0 with six Deploys bullets beside it, moved VERBATIM before rule 2 rewrote them. **Two blueprints, one test file and two comments; no route, model, migration, screen, word or lock:**
   - **new:** `render.production.yaml` — the API (the `preDeployCommand` its alone), the worker (none, ever) and the database (Postgres 16 written out, `basic-256mb`), every service off `main` and built and run as dev's; the origin, the two base URLs, the passkey domain and `EMAIL_MODE: provider` as plain values; `SESSION_SECRET` `generateValue: true`; production's two buckets; `BILLING_MODE: "off"` and no `STRIPE_*` key; nine `sync: false` slots, `R2_WORKER_*` on the worker alone; `tests/test_production_blueprint.py` (23: the two files read as YAML, and the API and the worker booted from the production file's values);
   - **changed:** `render.yaml` (its header names the dev deploy and production's own file; `ALLOWED_ORIGINS` the dev frontend alone, without `https://covey-keep.netlify.app`; the WebAuthn and R2 comments); comments alone in `config.py` (each deploy's passkey domain) and `lib/session.ts` (the cookie re-taken, *not yet*);
@@ -741,15 +742,19 @@ is Steven's call, not a session's: `.env` is Steven's file.
 | Backend dev API | https://covey-keep-api.onrender.com | push to `develop` |
 | Ingest worker dev | Render `covey-keep-worker` (no URL — serves nothing) | push to `develop` — the same push deploys both services |
 
-- Netlify builds from `netlify.toml` (base `frontend/`, SPA fallback) on the Node version
+- Netlify builds from `netlify.toml` (base `frontend/`, the old address's redirect, the SPA fallback) on the Node version
   in `frontend/.nvmrc` — exact, `22.23.4` since 1.78.1 (its entry is in `CLAUDE-history.md`); never leave it to Netlify's default. `VITE_API_URL`
   is a Netlify env var with **one value per deploy context**, in the dashboard alone
   (`netlify.toml` sets none): Production `https://api.coveykeep.com`, Deploy
   Previews and Branch deploys the dev API — baked in at **build** time, so changing
   it requires a redeploy of that context. `app.coveykeep.com` is the site's primary
   domain, a CNAME at Cloudflare, DNS only. **Netlify does not redirect
-  `covey-keep.netlify.app` to it**, so that address serves production's bundle,
-  whose API refuses its origin; nobody is sent there, and no redirect is built.
+  `covey-keep.netlify.app` to it on its own**, so `netlify.toml`'s first rule
+  does: that host, and that host alone, 301 to `https://app.coveykeep.com`, the
+  path kept, before the SPA fallback because Netlify takes the first rule that
+  matches (`tests/test_netlify_redirects.py`). `develop--covey-keep.netlify.app`,
+  a deploy preview and a deploy's permalink are other hosts, which Netlify's docs
+  do not name: the dev deploy still serving after a push to `develop` is the proof.
 - Render builds from **two Blueprints** (CK-113): the dev deploy's reads
   `render.yaml` on `develop` — `covey-keep-api`, `covey-keep-worker` and Postgres
   `covey-keep-db-dev` — and production's, `covey-keep-production`, reads
@@ -3286,9 +3291,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   exercise. Run `python backend/scripts/verify_schema.py` after every migration
   that reaches Render — on **two databases** since CK-113, the dev DB on the push
   to `develop` and production's on the merge to `main`. From that API's Web Shell
-  it needs nothing (Hub `reference/operations/deploy.md`, Route 1, preferred);
-  from a workstation, the **external** connection string supplied by env var and
-  nothing else:
+  it needs nothing (Hub `reference/operations/deploy.md`, Route 1, preferred, and
+  **production's only route**: `covey-keep-db-prod` takes internal connections
+  alone, `ipAllowList: []`); for the dev DB alone, from a workstation, the
+  **external** connection string supplied by env var and nothing else:
   ```powershell
   $env:VERIFY_DATABASE_URL = Read-Host "Render external connection string"
   python backend/scripts/verify_schema.py
@@ -3790,11 +3796,12 @@ covey-keep/            # the code root (this repo)
 │       ├── test_media_schema.py          # the media schema's shape
 │       ├── test_media_words.py           # filename, caption, tags, and search inside the audience
 │       ├── test_member_places.py         # invited, shared with, left out; keeping lets no one in
+│       ├── test_netlify_redirects.py     # netlify.toml: the old netlify.app address 301 to the app, before the fallback; the fallback unchanged; one host rule
 │       ├── test_outside_invitations.py   # inviting people outside the group: the setting by seat, invitations and acceptance, the outsider never a member, the turn-off, joining's clear, the detail's three fields, the alert, the roster, the races staged, the verifier and the round trip; a former member's place kept, the places route's lock pinned at its wait, the preview's count, the deleted host's answer
 │       ├── test_passkeys.py              # passkeys, against a software authenticator
 │       ├── test_photo_count.py           # photo_count moving with total_bytes in one statement; the round-trip fixture
 │       ├── test_processing.py            # decode, orient, strip, render, against the real fixtures
-│       ├── test_production_blueprint.py  # production's blueprint: its names, main, values and boot; no resource in both; dev's own addresses
+│       ├── test_production_blueprint.py  # production's blueprint: names, main, values, boot; internal connections alone; no resource in both; dev's addresses
 │       ├── test_profile.py               # GET and PATCH /me/profile
 │       ├── test_publication.py           # the publication ladder, pure
 │       ├── test_race_backstops.py        # race backstops that survive their own rollback (staged races; the competitor bounded, and the places route's two held behind its lock)
@@ -3817,7 +3824,7 @@ covey-keep/            # the code root (this repo)
 │       └── test_worker.py                # the worker: claim, retry, dead-letter, publish, backoff, the sweep
 ├── .gitignore         # Node, Python, .env (not .env.example), editor and log files
 ├── docker-compose.yml # the dev database: covey-keep-db, postgres:16, host port 5434
-├── netlify.toml       # the frontend build (base frontend/) and the SPA fallback
+├── netlify.toml       # the frontend build (base frontend/), the old netlify.app address 301 to app.coveykeep.com, then the SPA fallback
 ├── render.yaml        # the dev deploy's blueprint, read on develop: covey-keep-api, covey-keep-worker (no pre-deploy step, ever), covey-keep-db-dev
 ├── render.production.yaml # production's blueprint, read on main: covey-keep-api-prod, covey-keep-worker-prod (no pre-deploy step), covey-keep-db-prod
 ├── README.md          # what CoveyKeep is, in one paragraph
