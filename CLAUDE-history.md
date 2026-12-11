@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.29.0
+**Version:** 1.30.0
 **Last Updated:** 2026-12-10
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.30.0** (2026-12-10): Two sections appended at the code-root `CLAUDE.md` 1.148.0 (Phase CK-113): under its rule 1 — the changelog keeps its newest four entries — the entry 1.144.0 (2026-12-05, Phase CK-111), as it stood in v1.147.0; and six Deploys bullets, as they stood in v1.147.0 — the Netlify bullet, the Render, CORS and auth env bullets, the WebAuthn bullet and the line saying there was no backend prod service yet — before 1.148.0 rewrote them to say the current state under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version line, the paragraph saying what the Deploys section holds and the two section headings are new.
 - **1.29.0** (2026-12-10): One section appended at the code-root `CLAUDE.md` 1.147.0 (CK-112's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.143.0 (2026-12-05, CK-110's third fix-up), as it stood in v1.146.0. Verbatim; above it only this entry, the version and date lines and the section heading are new.
 - **1.28.0** (2026-12-10): Two sections appended at the code-root `CLAUDE.md` 1.146.0 (Phase CK-112): under its rule 1 — the changelog keeps its newest four entries — the entry 1.142.0 (2026-12-05, CK-110's second fix-up), as it stood in v1.145.0; and the Gotcha on `/tos`, as it stood in v1.145.0, before 1.146.0 rewrote it to say the current state (the published terms and asking again), the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Gotcha's section holds and the two section headings are new.
 - **1.27.0** (2026-12-06): One section appended at the code-root `CLAUDE.md` 1.145.0 (CK-111's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.141.0 (2026-12-05, CK-110's fix-up), as it stood in v1.144.0. Verbatim; above it only this entry, the version and date lines, the paragraph saying what 1.27.0 added and the section heading are new. 1,056,808 → 1,059,431 bytes.
@@ -1284,3 +1285,46 @@ The Gotcha that stood in `CLAUDE.md`'s Gotchas section until 1.146.0 (2026-12-10
   - **untouched:** every word, behaviour, route and request; Save photo (`btn btn-primary`); the Download Deploys bullet.
 
   **2106 frontend tests in 98 files** (2105 before); the backend untouched at 1289. Red first against `69f064c`: the new test, on the missing span. **One mutation**, the label `display: none` below 640, caught by that test and restored by sha256. Measured in headless Chrome under viewport emulation, the name read from Chrome's accessibility tree (`Accessibility.getPartialAXTree`): at 320, 375 and 639 Download 48 by 48, radius 14px, transparent, its label a clipped 1px box; at 640 and 1200 the 144 by 48 pill, its label 74px; the name Download at all five; inside the bar, no overflow, no overlap; the title 127px at 320 (31 before), 182 at 375 (86), 446 at 639 (350), 351 at 640 and 911 at 1200 (unchanged). Build and lint clean (`index-DmuR45nb.js`, 1029.38 KiB precache). Not pushed; the push carries `69f064c` and this. Report: `D:\projects\temp\CK-110-report.md`, its Third fix-up section.
+
+## Changelog entry 1.144.0, as it stood in `CLAUDE.md` v1.147.0
+
+- **1.144.0** (2026-12-05): Phase CK-111 — **ready for production: the plans hidden by a setting, the first account, and a group's link that lets a new person sign up** — made a phase at Steven's approval of 2026-12-05, *"Yes, start it"*, Q1 answered (a), the first account's own small invitation (WON 1.378.0, the Going live plan's rows 9 (b) and 11; 1.379.0, a group's link is an invitation; decision 8, 1.382.0, the note's words) (Hub `decisions/2026-10-10-paid-tiers-on-stripe.md` 1.13.0, §10 and §12 AMENDED; `decisions/2026-08-31-private-alpha-scope.md` 1.11.0, §1 AMENDED; `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.12.0, §2 AMENDED; `reference/backend/api-reference.md` 1.59.0; `database-schema.md` 2.48.0, decisions 58 and 59; `reference/operations/deploy.md` 1.17.0; `reference/frontend/components.md` 1.69.0). Rule 1 moved the entry 1.140.0 to `CLAUDE-history.md`, which takes 1.26.0. **Backend and frontend; one migration, one environment variable, no route, no notice version:**
+  - **new:** `BILLING_MODE` (`config.py`: exactly `stripe` or `off`, default `stripe`; the four `STRIPE_*` required only under `stripe`, shape-checked whenever set); `alembic/versions/0042_…` (`account_invitations`; `magic_link_tokens.group_link_id`, FK `ON DELETE SET NULL`, indexed); `models/auth.py::AccountInvitation`; `services/group_links.py` (whether a link is live, one copy for the link routes and sign-up); `scripts/invite_first_account.py`; the verifier's eight lines;
+  - **changed:** `api/billing.py` (one router dependency: 404 under `off`, before anything); `api/auth.py` (`group_link_token` on request-link, read only for an address admitted no other way, the link's id on the token row; verify asking again; the account invitation a third live invitation, spent at sign-up; `/auth/me`'s `plans_offered`; the note's first paragraph); `api/group_links.py` (the live test imported); `services/retention.py` (`account_invitations` ephemeral); `services/account_deletion.py` (an invitation deleted with its address); `render.yaml` (`BILLING_MODE: stripe`, a plain value); `.env.example`; `lib/billing.ts::plansOffered`; `auth/context.ts`; `You.tsx`, `Settings.tsx`, `GatheringMedia.tsx` and `Plan.tsx` (each surface only where offered, `/plan` otherwise `PageNotAvailable`, no `GET /billing`); `SignIn.tsx` (`signInBody`, the parked link);
+  - **tests:** new `test_billing_mode.py` (15), `test_sign_up_by_group_link.py` (9), `test_first_account.py` (13) and `routes/plans-offered.test.tsx` (8); moved, each with its reason: the note's constant in `test_sign_up_by_invitation.py`; the verifier at 516 across fourteen files and the head at 0042 in five; `EPHEMERAL_TABLES` in `test_retention.py`; the two downgrade tallies in `test_billing.py` (172 and 169 failed of 434, measured); `conftest.py`'s truncate; `media.test.tsx`'s render inside the auth context; `you.test.tsx`'s no-profile case (no row, no read); `plans_offered: true` on forty-one frontend fixtures;
+  - **untouched:** the notice and `TOS_VERSION` 6; both locks; the `rk_test_` check and live mode; every word on every screen; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1326 backend tests** (1289 before) **and 2114 frontend tests in 99 files** (2106 in 98 before). Red first against `40b7375`: 35 of the 37 new backend tests red, the two that held by design (the routes under `stripe`, the default, and the 202's byte-identity, true today), the moved note pin red beside them; 6 of the 8 new frontend tests red against `40b7375`'s sources, the two that held by design (the plan screen when offered, and no key with nothing parked). **15 mutations, each compiling and caught by a named failing test, each restored by sha256**: verify not asking again for a link-admitted address; the token stored on the row; the MAC unchecked; a run-out link admitted; the token printed; the account invitation not spent; the script's guard dropped; the table out of `EPHEMERAL_TABLES`; a Stripe value required under `off`; the Billing router answering under `off`; `/auth/me` true under `off`; the note's old first paragraph; `plansOffered` true for a missing field; You reading `GET /billing` unoffered; *Get more space* drawn unoffered. `alembic check` clean at 0042; the verifier on the dev DB 516 of 516. Build and lint clean (`index-ZFZVLNRS.js`, 1029.67 KiB precache). **The `off` path measured in headless Chrome** against a local API with `BILLING_MODE=off` and no Stripe value, at 375 and 1200: You without the row, Settings without the section, the room refusal's message and *Nothing was uploaded.* with no *Get more space* (the one intent answered in the browser with the API's own 422), `/plan` by address *This page isn't available*; the four billing routes 404 byte for byte as an unknown path; no request to `/billing` among the page's 101.
+
+  **Built otherwise than the kickoff, each with its reason**: the live test is a service, `services/group_links.py`, because `api/group_links.py` imports `api/auth.py` and the reverse would be a cycle; `delete_account` deletes the address's account invitations, a leg the kickoff did not name, because the row carries the address and the magic-link rows beside it already go; the new column is indexed, so the reaper's delete of a link finds its rows; `conftest.py` truncates the new table, so no invitation outlives its test; `/plan` unoffered draws the catch-all's screen inside the frame, where the route sits. Found and left: a method the Billing router does not declare on its paths is FastAPI's 405 under `off` as under `stripe`, method matching running before any dependency.
+
+  Not pushed. The push redeploys Netlify and both Render services. **A migration, so the verifier is owed on the deploy**: head 0042, 516. The dev deploy stays `stripe`, nothing changing there. **The deploy window**: a new bundle on the old API reads no `plans_offered` and hides every plan surface for those minutes; an old bundle on the new API sends no link token and shows its plans as before. Report: `D:\projects\temp\CK-111-report.md`.
+
+## Six Deploys bullets, as they stood in `CLAUDE.md` v1.147.0
+
+The bullets that stood in `CLAUDE.md`'s Deploys section until 1.148.0 (2026-12-10), verbatim, when CK-113 built production's own Blueprint and the section was rewritten to say the current state.
+
+- Netlify builds from `netlify.toml` (base `frontend/`, SPA fallback) on the Node version
+  in `frontend/.nvmrc` — exact, `22.23.4` since 1.78.1 (its entry is in `CLAUDE-history.md`); never leave it to Netlify's default. `VITE_API_URL`
+  is a Netlify env var (all contexts) — baked in at **build** time, so changing it
+  requires a redeploy. Both contexts point at the dev API until the prod cutover phase.
+- Render builds from `render.yaml`: service `covey-keep-api` + Postgres
+  `covey-keep-db-dev` (Ohio). `preDeployCommand` runs `alembic upgrade head`
+  before each deploy — migrations on `develop` apply to the Render dev DB
+  automatically; a failing migration aborts the deploy.
+- Backend CORS origins come from `ALLOWED_ORIGINS` (comma-separated), set in
+  `render.yaml`; code default is `http://localhost:5173`.
+- Auth env surface (CK-5): `APP_BASE_URL` / `API_BASE_URL` / `EMAIL_MODE=provider`
+  (the email bullet below) are literal values in `render.yaml`; **`SESSION_SECRET` is `sync: false`** —
+  the blueprint declares the slot, the Render dashboard holds the value (Render
+  never populates a `sync: false` var added after the service exists). The app
+  crashes on boot without it, by design.
+- WebAuthn env surface (CK-10): `WEBAUTHN_RP_ID` (bare domain) and
+  `WEBAUTHN_ORIGIN` (full origin) are literal values in `render.yaml`;
+  `config.py` defaults cover local dev (`localhost` / `http://localhost:5173`).
+  **A passkey is cryptographically bound to its RP ID and does not survive a
+  domain change** — every credential enrolled on `*.netlify.app` dies at the
+  custom-domain cutover, so the passkey UI stays quiet (settings-only, never
+  promoted) until that domain is final, and the prod-cutover phase must warn
+  that existing passkeys need re-enrolment.
+- No backend prod service yet — dev-first; prod cutover is its own later phase.

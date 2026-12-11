@@ -248,10 +248,11 @@ class Settings(BaseSettings):
     # WebAuthn Relying Party identity (CK-10). rp_id is the BARE DOMAIN a
     # passkey is cryptographically bound to; origin is the full origin the
     # browser reports during the ceremony. A passkey does not survive an rp_id
-    # change — every credential enrolled against *.netlify.app dies the day the
-    # app moves to a custom domain, which is why the passkey UI stays
-    # unpromoted until that domain is final (docs-root CLAUDE.md, Gotchas).
-    # Defaults cover local dev; render.yaml overrides both.
+    # change, so each deploy's passkeys are bound to its own: the dev deploy's
+    # to its develop--covey-keep.netlify.app address (render.yaml), production's
+    # to coveykeep.com (render.production.yaml, CK-113), on its final domain
+    # from its first day, so no passkey made there needs re-enrolling.
+    # Defaults cover local dev; each blueprint overrides both.
     webauthn_rp_id: str = "localhost"
     webauthn_origin: str = "http://localhost:5173"
 

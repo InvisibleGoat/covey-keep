@@ -1,11 +1,17 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.147.0
+**Version:** 1.148.0
 **Last Updated:** 2026-12-10
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.148.0** (2026-12-10): Phase CK-113 — **the cutover: production's own Blueprint, and the records going live makes false** — approved by Steven on 2026-12-10, the four questions as recommended: Q1 (a), a second file, `render.production.yaml`, its own Blueprint on `main`, its resources `covey-keep-api-prod`, `covey-keep-worker-prod` and `covey-keep-db-prod`; Q2 (a), the passkey domain `coveykeep.com` and the origin `https://app.coveykeep.com`; Q3, the database `basic-256mb`, with point-in-time recovery as its backup; Q4 (a), one `@example.com` throwaway after Steven's own first account (Hub `reference/operations/deploy.md` 1.18.0; `reference/architecture/overview.md` 1.9.0; `decisions/2026-08-31-private-alpha-scope.md` 1.13.0, RETIRED; `decisions/2026-08-19-transactional-email-provider.md` 1.1.0 and `decisions/2026-08-20-browser-session-storage.md` 1.3.0, AMENDED). Rule 1 moved the entry 1.144.0 to `CLAUDE-history.md`, which takes 1.30.0 with six Deploys bullets beside it, moved VERBATIM before rule 2 rewrote them. **Two blueprints, one test file and two comments; no route, model, migration, screen, word or lock:**
+  - **new:** `render.production.yaml` — the API (the `preDeployCommand` its alone), the worker (none, ever) and the database (Postgres 16 written out, `basic-256mb`), every service off `main` and built and run as dev's; the origin, the two base URLs, the passkey domain and `EMAIL_MODE: provider` as plain values; `SESSION_SECRET` `generateValue: true`; production's two buckets; `BILLING_MODE: "off"` and no `STRIPE_*` key; nine `sync: false` slots, `R2_WORKER_*` on the worker alone; `tests/test_production_blueprint.py` (23: the two files read as YAML, and the API and the worker booted from the production file's values);
+  - **changed:** `render.yaml` (its header names the dev deploy and production's own file; `ALLOWED_ORIGINS` the dev frontend alone, without `https://covey-keep.netlify.app`; the WebAuthn and R2 comments); comments alone in `config.py` (each deploy's passkey domain) and `lib/session.ts` (the cookie re-taken, *not yet*);
+  - **untouched:** every route, model, migration, screen, word and email; both locks; `netlify.toml`; the four operator scripts, whose text names `covey-keep-api` (on production they run in `covey-keep-api-prod`).
+
+  **1363 backend tests** (1340 before); the frontend untouched at 2144 in 103 files. Red first against `6944dac`: 22 of the 23 new tests errored on the missing file and the twenty-third failed on the dev file's old origin. **Seven mutations**, each caught by a named failing test and restored by sha256: a pre-deploy step on the worker; `R2_WORKER_ACCESS_KEY_ID` on the API; `BILLING_MODE: stripe`; a trailing slash on the origin; the dev database on the production API; `develop` on the worker; the passkey domain `covey-keep.netlify.app`. The runbook checked by a script of its own against the file: the nine slots and their rows, every plain value, the worker's list, the R2 CORS origin, and no secret-shaped string. STEP 1's vendor facts, each with its page, are in the report. Build and lint clean, the bundle unchanged (`index-D5u-EbzL.js`, 1090.22 KiB precache): the frontend change is a comment. Not pushed. **The push changes only the dev deploy's `ALLOWED_ORIGINS`**, after which `covey-keep.netlify.app`, still `main`'s old bundle, can no longer reach the dev API, and nobody uses it. **Production is Steven's to build**, from `D:\projects\temp\CK-113-cutover-runbook.md`, and the merge to `main` is a production release. Found and left: Netlify does not redirect `covey-keep.netlify.app` to a site's primary domain, so after the merge that address serves production's bundle with an API that refuses its origin. Report: `D:\projects\temp\CK-113-report.md`.
 - **1.147.0** (2026-12-10): CK-112's fix-up — **the terms screen's two spacing faults** — at Steven's word of 2026-12-10, *"Fix them first"*, after checks `(sq)`–`(st)` passed and `(su)` was done (the checks' results 4.3, 4.7 and O2). Rule 1 moved the entry 1.143.0 to `CLAUDE-history.md`, which takes 1.29.0. **Frontend styles alone; one stylesheet and one test file:**
   - **the faults:** *Not ready to accept?*'s buttons stood 22px and 12px apart, because the downloads' empty status line, pulled up by a negative margin, still took its grid track and opened the area's 10px gap; and the delete card opened on the screen, a `.danger-zone` that is no `.auth-card`, stacked its lines with no space, 34px below its button (the area's gap and the shared rule's 1.5rem);
   - **changed:** `App.css` — `.terms-downloads` positioned and its empty status line `position: absolute`, out of the grid's flow and still in the tree (never `display: none` or `visibility: hidden`), so it opens no row until it has words, then takes its row and the area's gap; `.terms-delete > .danger-zone` a grid with Settings' card's 0.75rem gap and no top margin, so it sits in the area's 10px gap; the shared `.danger-zone` rule untouched;
@@ -29,18 +35,7 @@
   - **untouched:** every word, route and request; the backend; the Your plan convention and the Hub, whose sentences still hold.
 
   **2119 frontend tests in 101 files** (2114 in 99 before); the backend untouched at 1326. Red first against `c5c40ee`: both route tests, You's row and Settings' section gone once the answer landed. **Two mutations**, the old replace put back where a person is held, one at each site, each compiling and caught by its own test, each restored by sha256. Build and lint clean (`index-BeM-UbpT.js`, 1029.77 KiB precache). Found and left: the first full run failed one test, `focus-reads.test.tsx`'s group calendar not-found focus, which passed alone three times and in the second full run, 2119 of 2119 — a flake under load this change does not touch. Not pushed; the push carries `c5c40ee` and this. Report: `D:\projects\temp\CK-111-report.md`, its Fix-up section.
-- **1.144.0** (2026-12-05): Phase CK-111 — **ready for production: the plans hidden by a setting, the first account, and a group's link that lets a new person sign up** — made a phase at Steven's approval of 2026-12-05, *"Yes, start it"*, Q1 answered (a), the first account's own small invitation (WON 1.378.0, the Going live plan's rows 9 (b) and 11; 1.379.0, a group's link is an invitation; decision 8, 1.382.0, the note's words) (Hub `decisions/2026-10-10-paid-tiers-on-stripe.md` 1.13.0, §10 and §12 AMENDED; `decisions/2026-08-31-private-alpha-scope.md` 1.11.0, §1 AMENDED; `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.12.0, §2 AMENDED; `reference/backend/api-reference.md` 1.59.0; `database-schema.md` 2.48.0, decisions 58 and 59; `reference/operations/deploy.md` 1.17.0; `reference/frontend/components.md` 1.69.0). Rule 1 moved the entry 1.140.0 to `CLAUDE-history.md`, which takes 1.26.0. **Backend and frontend; one migration, one environment variable, no route, no notice version:**
-  - **new:** `BILLING_MODE` (`config.py`: exactly `stripe` or `off`, default `stripe`; the four `STRIPE_*` required only under `stripe`, shape-checked whenever set); `alembic/versions/0042_…` (`account_invitations`; `magic_link_tokens.group_link_id`, FK `ON DELETE SET NULL`, indexed); `models/auth.py::AccountInvitation`; `services/group_links.py` (whether a link is live, one copy for the link routes and sign-up); `scripts/invite_first_account.py`; the verifier's eight lines;
-  - **changed:** `api/billing.py` (one router dependency: 404 under `off`, before anything); `api/auth.py` (`group_link_token` on request-link, read only for an address admitted no other way, the link's id on the token row; verify asking again; the account invitation a third live invitation, spent at sign-up; `/auth/me`'s `plans_offered`; the note's first paragraph); `api/group_links.py` (the live test imported); `services/retention.py` (`account_invitations` ephemeral); `services/account_deletion.py` (an invitation deleted with its address); `render.yaml` (`BILLING_MODE: stripe`, a plain value); `.env.example`; `lib/billing.ts::plansOffered`; `auth/context.ts`; `You.tsx`, `Settings.tsx`, `GatheringMedia.tsx` and `Plan.tsx` (each surface only where offered, `/plan` otherwise `PageNotAvailable`, no `GET /billing`); `SignIn.tsx` (`signInBody`, the parked link);
-  - **tests:** new `test_billing_mode.py` (15), `test_sign_up_by_group_link.py` (9), `test_first_account.py` (13) and `routes/plans-offered.test.tsx` (8); moved, each with its reason: the note's constant in `test_sign_up_by_invitation.py`; the verifier at 516 across fourteen files and the head at 0042 in five; `EPHEMERAL_TABLES` in `test_retention.py`; the two downgrade tallies in `test_billing.py` (172 and 169 failed of 434, measured); `conftest.py`'s truncate; `media.test.tsx`'s render inside the auth context; `you.test.tsx`'s no-profile case (no row, no read); `plans_offered: true` on forty-one frontend fixtures;
-  - **untouched:** the notice and `TOS_VERSION` 6; both locks; the `rk_test_` check and live mode; every word on every screen; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
-
-  **1326 backend tests** (1289 before) **and 2114 frontend tests in 99 files** (2106 in 98 before). Red first against `40b7375`: 35 of the 37 new backend tests red, the two that held by design (the routes under `stripe`, the default, and the 202's byte-identity, true today), the moved note pin red beside them; 6 of the 8 new frontend tests red against `40b7375`'s sources, the two that held by design (the plan screen when offered, and no key with nothing parked). **15 mutations, each compiling and caught by a named failing test, each restored by sha256**: verify not asking again for a link-admitted address; the token stored on the row; the MAC unchecked; a run-out link admitted; the token printed; the account invitation not spent; the script's guard dropped; the table out of `EPHEMERAL_TABLES`; a Stripe value required under `off`; the Billing router answering under `off`; `/auth/me` true under `off`; the note's old first paragraph; `plansOffered` true for a missing field; You reading `GET /billing` unoffered; *Get more space* drawn unoffered. `alembic check` clean at 0042; the verifier on the dev DB 516 of 516. Build and lint clean (`index-ZFZVLNRS.js`, 1029.67 KiB precache). **The `off` path measured in headless Chrome** against a local API with `BILLING_MODE=off` and no Stripe value, at 375 and 1200: You without the row, Settings without the section, the room refusal's message and *Nothing was uploaded.* with no *Get more space* (the one intent answered in the browser with the API's own 422), `/plan` by address *This page isn't available*; the four billing routes 404 byte for byte as an unknown path; no request to `/billing` among the page's 101.
-
-  **Built otherwise than the kickoff, each with its reason**: the live test is a service, `services/group_links.py`, because `api/group_links.py` imports `api/auth.py` and the reverse would be a cycle; `delete_account` deletes the address's account invitations, a leg the kickoff did not name, because the row carries the address and the magic-link rows beside it already go; the new column is indexed, so the reaper's delete of a link finds its rows; `conftest.py` truncates the new table, so no invitation outlives its test; `/plan` unoffered draws the catch-all's screen inside the frame, where the route sits. Found and left: a method the Billing router does not declare on its paths is FastAPI's 405 under `off` as under `stripe`, method matching running before any dependency.
-
-  Not pushed. The push redeploys Netlify and both Render services. **A migration, so the verifier is owed on the deploy**: head 0042, 516. The dev deploy stays `stripe`, nothing changing there. **The deploy window**: a new bundle on the old API reads no `plans_offered` and hides every plan surface for those minutes; an old bundle on the new API sends no link token and shows its plans as before. Report: `D:\projects\temp\CK-111-report.md`.
-- *The 64 changelog entries that stood here — versions **1.143.0 down to 1.85.0** (2026-12-05 back to 2026-10-27), Phases CK-78 to CK-110 with CK-105's fix-up and CK-110's first, second and third, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0 and 1.143.0 at 1.147.0; nothing in them was rewritten.*
+- *The 65 changelog entries that stood here — versions **1.144.0 down to 1.85.0** (2026-12-05 back to 2026-10-27), Phases CK-78 to CK-111 with CK-105's fix-up and CK-110's first, second and third, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0 and 1.144.0 at 1.148.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -739,49 +734,75 @@ is Steven's call, not a session's: `.env` is Steven's file.
 
 | What | URL | Trigger |
 |---|---|---|
-| Frontend prod | https://covey-keep.netlify.app | push/merge to `main` |
+| Frontend prod | https://app.coveykeep.com | merge to `main` |
 | Frontend dev | https://develop--covey-keep.netlify.app | push to `develop` |
+| Backend prod API | https://api.coveykeep.com — Render `covey-keep-api-prod` | merge to `main` |
+| Ingest worker prod | Render `covey-keep-worker-prod` (no URL — serves nothing) | merge to `main` — the same merge deploys both production services |
 | Backend dev API | https://covey-keep-api.onrender.com | push to `develop` |
 | Ingest worker dev | Render `covey-keep-worker` (no URL — serves nothing) | push to `develop` — the same push deploys both services |
 
 - Netlify builds from `netlify.toml` (base `frontend/`, SPA fallback) on the Node version
   in `frontend/.nvmrc` — exact, `22.23.4` since 1.78.1 (its entry is in `CLAUDE-history.md`); never leave it to Netlify's default. `VITE_API_URL`
-  is a Netlify env var (all contexts) — baked in at **build** time, so changing it
-  requires a redeploy. Both contexts point at the dev API until the prod cutover phase.
-- Render builds from `render.yaml`: service `covey-keep-api` + Postgres
-  `covey-keep-db-dev` (Ohio). `preDeployCommand` runs `alembic upgrade head`
-  before each deploy — migrations on `develop` apply to the Render dev DB
-  automatically; a failing migration aborts the deploy.
-- Backend CORS origins come from `ALLOWED_ORIGINS` (comma-separated), set in
-  `render.yaml`; code default is `http://localhost:5173`.
+  is a Netlify env var with **one value per deploy context**, in the dashboard alone
+  (`netlify.toml` sets none): Production `https://api.coveykeep.com`, Deploy
+  Previews and Branch deploys the dev API — baked in at **build** time, so changing
+  it requires a redeploy of that context. `app.coveykeep.com` is the site's primary
+  domain, a CNAME at Cloudflare, DNS only. **Netlify does not redirect
+  `covey-keep.netlify.app` to it**, so that address serves production's bundle,
+  whose API refuses its origin; nobody is sent there, and no redirect is built.
+- Render builds from **two Blueprints** (CK-113): the dev deploy's reads
+  `render.yaml` on `develop` — `covey-keep-api`, `covey-keep-worker` and Postgres
+  `covey-keep-db-dev` — and production's, `covey-keep-production`, reads
+  `render.production.yaml` on `main` — `covey-keep-api-prod`,
+  `covey-keep-worker-prod` and `covey-keep-db-prod` (Postgres 16, `basic-256mb`,
+  with point-in-time recovery). No resource is named in both, so a sync of one
+  never touches the other; `tests/test_production_blueprint.py` pins the
+  production file. Ohio, every resource. Each API's `preDeployCommand` runs
+  `alembic upgrade head` before each deploy — a push to `develop` migrates the
+  dev DB and a merge to `main` production's; a failing migration aborts the
+  deploy. Neither worker has one, ever.
+- Backend CORS origins come from `ALLOWED_ORIGINS` (comma-separated), and **each
+  API admits its own frontend alone**: `https://develop--covey-keep.netlify.app`
+  in `render.yaml`, `https://app.coveykeep.com` in `render.production.yaml`; code
+  default is `http://localhost:5173`.
 - Auth env surface (CK-5): `APP_BASE_URL` / `API_BASE_URL` / `EMAIL_MODE=provider`
-  (the email bullet below) are literal values in `render.yaml`; **`SESSION_SECRET` is `sync: false`** —
-  the blueprint declares the slot, the Render dashboard holds the value (Render
-  never populates a `sync: false` var added after the service exists). The app
-  crashes on boot without it, by design.
+  (the email bullet below) are literal values in each blueprint — production's
+  `https://app.coveykeep.com` and `https://api.coveykeep.com`, so production's
+  custom domain answers before its first sign-in link is sent.
+  **`SESSION_SECRET` is `sync: false` on the dev deploy** — the blueprint declares
+  the slot, the Render dashboard holds the value (Render never populates a
+  `sync: false` var added after the service exists) — **and `generateValue: true`
+  on production**, made once by Render at the Blueprint's creation and seen by
+  nobody. The app crashes on boot without it, by design.
 - WebAuthn env surface (CK-10): `WEBAUTHN_RP_ID` (bare domain) and
-  `WEBAUTHN_ORIGIN` (full origin) are literal values in `render.yaml`;
-  `config.py` defaults cover local dev (`localhost` / `http://localhost:5173`).
-  **A passkey is cryptographically bound to its RP ID and does not survive a
-  domain change** — every credential enrolled on `*.netlify.app` dies at the
-  custom-domain cutover, so the passkey UI stays quiet (settings-only, never
-  promoted) until that domain is final, and the prod-cutover phase must warn
-  that existing passkeys need re-enrolment.
+  `WEBAUTHN_ORIGIN` (full origin) are literal values in each blueprint — the dev
+  deploy's `develop--covey-keep.netlify.app`, production's RP ID `coveykeep.com`
+  and origin `https://app.coveykeep.com` (Steven, 2026-12-10) — and `config.py`'s
+  defaults cover local dev (`localhost` / `http://localhost:5173`). **A passkey is
+  cryptographically bound to its RP ID and does not survive a domain change**:
+  production is on its final domain from its first day and started with no
+  account, so nobody re-enrols, and the two deploys' passkeys are never offered
+  across. The passkey UI stays quiet (settings-only, never promoted); promoting
+  it is a decision of its own.
 - R2 env surface (CK-33): seven variables, **all required, no defaults** —
   `R2_ENDPOINT_URL`, `R2_BUCKET_QUARANTINE`, `R2_BUCKET_PUBLISHED`,
   `R2_UPLOAD_ACCESS_KEY_ID`/`R2_UPLOAD_SECRET_ACCESS_KEY` (quarantine only,
   read+write — signs the presigned PUTs) and
   `R2_SERVE_ACCESS_KEY_ID`/`R2_SERVE_SECRET_ACCESS_KEY` (published only, read
-  only — signs the presigned GETs). The dashboard values were set on
+  only — signs the presigned GETs). The dev deploy's dashboard values were set on
   2026-09-07, before `render.yaml` declared the slots (the SESSION_SECRET
   ordering); the blueprint carries the two bucket names as plain values and
   everything else as `sync: false` — including the endpoint URL, which
   carries the account id this repo does not record, and which a placeholder
   `value:` would overwrite on the next blueprint sync. **The worker
-  credential never enters this service** (CK-35). **After the deploy, and
-  after any change to a token or bucket, Steven runs
-  `python scripts/verify_r2_credentials.py` from the Render Web Shell**
-  (`cd ~/project/src/backend`) — the credentials never leave Render, the
+  credential never enters this service** (CK-35). **Production has its own**
+  (CK-113): the buckets `coveykeep-prod-quarantine` and `coveykeep-prod`, three
+  tokens of its own typed at its Blueprint's creation, the quarantine lifecycle
+  rule and both CORS policies copied from dev's with `https://app.coveykeep.com`
+  alone; the third bucket, `coveykeep`, is referenced by nothing. **After a
+  deploy, and after any change to a token or bucket, Steven runs
+  `python scripts/verify_r2_credentials.py` from the Web Shell of the API it
+  concerns** (`cd ~/project/src/backend`) — the credentials never leave Render, the
   output is safe to paste, and an assertion-3 failure ("serve credential is
   REFUSED reading quarantine") is a finding about live infrastructure, never
   a reason to relax the assertion. Since CK-33 a local `.env` needs the seven
@@ -852,8 +873,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   gathering today; the bullet below), in the same statement, and stays
   `pending` where it resolves gated, for the host — whose review (the
   queue, publish, decline) is built at CK-43 (the bullet below).
-  **Uploads on the dev deploy are Steven's own test images only** — the
-  private-alpha scope has not widened.
+  **Production holds the family's photographs from its first day** (CK-113);
+  the dev deploy's family content is deleted about two weeks after production
+  opens, on Steven's date, and from then on the dev deploy holds Steven's own
+  test images alone.
 - Reading back (CK-37): `GET /gatherings/{id}/media` lists the
   photographs **the caller may see** and
   `GET /media/{id}/url?layer=web|thumbnail` mints one presigned GET through
@@ -1573,8 +1596,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   cannot be reached, the two billing rows deleted in the transaction. **Whether
   a deploy sells plans is `BILLING_MODE`** (CK-111): exactly `stripe` or `off`,
   any other spelling refusing to boot; `stripe`, the default, written in
-  `render.yaml` as a plain value for the dev deploy; `off`, which the
-  production blueprint writes (Steven, 2026-12-03), answers the Billing
+  `render.yaml` as a plain value for the dev deploy; `off`, which
+  `render.production.yaml` writes on `covey-keep-api-prod`, with no Stripe key
+  there (Steven, 2026-12-03; CK-113), answers the Billing
   router's four routes 404 as an unknown path, sets `/auth/me`'s
   `plans_offered` false so the screens above are hidden (`/plan` the
   catch-all's screen), and needs none of the four values below. **Four
@@ -3230,20 +3254,24 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `${APP_BASE_URL}/auth/callback#token=<jwt>` — the JWT rides the URL
   **fragment**, never the query string; the frontend stores it in
   `localStorage` (must survive a browser restart — the trusted-device
-  promise; httpOnly cookie deferred to the prod cutover). Sessions are
+  promise; the httpOnly cookie re-taken at CK-113 and answered *not yet*, the
+  default before public beta — the browser-session record §3). Sessions are
   **90-day sliding** (pushed forward on use, refreshed at most daily) with a
   **365-day absolute cap** from `issued_at`; revoked/expired sessions are
   never extended. Decision records: docs root
   `decisions/2026-08-20-browser-session-storage.md`,
   `decisions/2026-08-20-sign-in-ergonomics.md` §2.
-- Email is **provider mode** since CK-100's switch (2026-11-20): every email
+- Email is **provider mode** on both deploys — the dev deploy's since CK-100's
+  switch (2026-11-20), production's from its first deploy (CK-113): every email
   goes through Resend from `hello@coveykeep.com` (coveykeep.com verified in
-  Resend, with SPF and DKIM and a DMARC record at `p=none`), and the API's log
-  names a real recipient by a hash prefix alone. A **reserved test address**
+  Resend, with SPF and DKIM and a DMARC record at `p=none`), each API with its
+  own key on one account, the two sharing its daily cap (production's first
+  wave paced, about 20 invitations a day), and an API's log names a real
+  recipient by a hash prefix alone. A **reserved test address**
   (`is_reserved_address`, the *Sign-up by invitation* bullet above) still
   prints in console form, link and all, and never reaches Resend — so a
   check signs in `@example.com` throwaways from the log, and any other
-  address a check types is a real send. The mode is `render.yaml`'s
+  address a check types is a real send. The mode is each blueprint's
   `EMAIL_MODE`, changed by a commit and never a dashboard edit, because the
   blueprint syncs on every push and puts a dashboard value back to the
   file's; never change it as a side effect of another change. **The
@@ -3256,8 +3284,11 @@ is Steven's call, not a session's: `.env` is Steven's file.
   upgrade head` *ran*, not what shape it left — and a backfill only has real
   rows to act on in the deployed DB, which is exactly what local tests never
   exercise. Run `python backend/scripts/verify_schema.py` after every migration
-  that reaches Render, with the **external** connection string supplied by env
-  var and nothing else:
+  that reaches Render — on **two databases** since CK-113, the dev DB on the push
+  to `develop` and production's on the merge to `main`. From that API's Web Shell
+  it needs nothing (Hub `reference/operations/deploy.md`, Route 1, preferred);
+  from a workstation, the **external** connection string supplied by env var and
+  nothing else:
   ```powershell
   $env:VERIFY_DATABASE_URL = Read-Host "Render external connection string"
   python backend/scripts/verify_schema.py
@@ -3272,7 +3303,14 @@ is Steven's call, not a session's: `.env` is Steven's file.
   assertion is a **finding** — a schema repair is its own phase with its own
   migration, never a relaxed assertion. With no `VERIFY_DATABASE_URL` it checks
   the local dev DB, which is how the assertions earn trust before a deploy run.
-- No backend prod service yet — dev-first; prod cutover is its own later phase.
+- **Production** (CK-113) serves the family at `https://app.coveykeep.com` and
+  `https://api.coveykeep.com`, built by Steven from the cutover runbook: its own
+  Blueprint, database, buckets, tokens and email key; `BILLING_MODE` `"off"` and
+  no Stripe key; the bare domain and `www` redirected to the app by a temporary
+  302 at Cloudflare until the landing page comes; backups by Render's
+  point-in-time recovery, and none for R2 (Hub `reference/operations/deploy.md`,
+  *Backups and restore*). **A merge to `main` is a production release**, made on
+  Steven's word after the dev deploy's checks.
 
 ## Gotchas & lessons learned
 
@@ -3756,6 +3794,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_passkeys.py              # passkeys, against a software authenticator
 │       ├── test_photo_count.py           # photo_count moving with total_bytes in one statement; the round-trip fixture
 │       ├── test_processing.py            # decode, orient, strip, render, against the real fixtures
+│       ├── test_production_blueprint.py  # production's blueprint: its names, main, values and boot; no resource in both; dev's own addresses
 │       ├── test_profile.py               # GET and PATCH /me/profile
 │       ├── test_publication.py           # the publication ladder, pure
 │       ├── test_race_backstops.py        # race backstops that survive their own rollback (staged races; the competitor bounded, and the places route's two held behind its lock)
@@ -3779,13 +3818,14 @@ covey-keep/            # the code root (this repo)
 ├── .gitignore         # Node, Python, .env (not .env.example), editor and log files
 ├── docker-compose.yml # the dev database: covey-keep-db, postgres:16, host port 5434
 ├── netlify.toml       # the frontend build (base frontend/) and the SPA fallback
-├── render.yaml        # the Render blueprint: covey-keep-api, covey-keep-worker (no pre-deploy step, ever), covey-keep-db-dev
+├── render.yaml        # the dev deploy's blueprint, read on develop: covey-keep-api, covey-keep-worker (no pre-deploy step, ever), covey-keep-db-dev
+├── render.production.yaml # production's blueprint, read on main: covey-keep-api-prod, covey-keep-worker-prod (no pre-deploy step), covey-keep-db-prod
 ├── README.md          # what CoveyKeep is, in one paragraph
 ├── CLAUDE.md          # this file: commands, deploys, gotchas, this map
 └── CLAUDE-history.md  # this file's older changelog, its Source line, its old map and restated Deploys bullets; not auto-loaded
 ```
 
-Branching: `develop` → `main` (work lands on develop; merge to main after verification).
+Branching: `develop` → `main` (work lands on develop; **a merge to main is a production release** — the Netlify production context and both production Render services, production's migration included — made on Steven's word after the dev deploy's verification).
 
 ## Canonical docs pointer
 

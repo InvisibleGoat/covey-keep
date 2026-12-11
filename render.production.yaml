@@ -1,0 +1,213 @@
+# Render blueprint — PRODUCTION (CK-113; Steven's answers of 2026-12-10).
+#
+# Production's own Blueprint, linked to branch `main`, reads THIS file
+# (Blueprint Path: render.production.yaml). The dev deploy's Blueprint reads
+# render.yaml on `develop`. Render warns that no resource may be managed by
+# two Blueprints, so every name here is production's own and none appears in
+# render.yaml (pinned: backend/tests/test_production_blueprint.py). A
+# production setting changes only when this file reaches `main`, which is a
+# production release, made on Steven's word after a phase is verified.
+#
+# Production holds real family data from its first day. Nothing secret is in
+# this file: every secret is a `sync: false` slot Steven types into Render,
+# or a value Render generates, and none is the dev deploy's.
+services:
+  - type: web
+    name: covey-keep-api-prod
+    runtime: python
+    region: ohio
+    # preDeployCommand requires a paid instance type; free would need
+    # migrations folded into buildCommand instead. `starter` is the dev
+    # deploy's instance type (Render's legacy name for 0.5c-512mb, still
+    # valid in a Blueprint, read 2026-12-10).
+    plan: starter
+    branch: main
+    rootDir: backend
+    autoDeploy: true
+    # The universal, hash-checked lock compiled from requirements.in (CK-72):
+    # the same tree the dev deploy ran, a function of the commit.
+    buildCommand: pip install -r requirements.txt
+    # THE API ALONE MIGRATES. Every deploy runs `alembic upgrade head` against
+    # covey-keep-db-prod before the new code serves; a failing migration
+    # aborts the deploy and the old version keeps serving. Its first deploy
+    # migrates an empty database from nothing to the head.
+    preDeployCommand: alembic upgrade head
+    # --forwarded-allow-ips="*" is safe HERE ONLY because Render's load
+    # balancer is the sole ingress to the service port — the app is not
+    # otherwise reachable, so every peer is the proxy. Never copy the
+    # wildcard to a service whose port is directly reachable. Without these
+    # flags uvicorn trusts only 127.0.0.1, ignores X-Forwarded-For, and every
+    # request records the load balancer's address as the client (breaking the
+    # per-IP rate limit and the tos_acceptances.accepted_ip audit trail).
+    # ONE PROCESS, on purpose (CK-104): no --workers, no instance count — who
+    # is typing in a chat is kept in this process's memory.
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+    healthCheckPath: /health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      - key: DATABASE_URL
+        fromDatabase:
+          name: covey-keep-db-prod
+          property: connectionString
+      # The app's one origin, exactly APP_BASE_URL: no trailing slash, no
+      # second address. The dev deploy's addresses are not here and never
+      # are; a browser on any other origin is refused.
+      - key: ALLOWED_ORIGINS
+        value: https://app.coveykeep.com
+      - key: APP_BASE_URL
+        value: https://app.coveykeep.com
+      # Sign-in links are minted against this address, so it must answer
+      # (its custom domain attached, its certificate issued) before anyone
+      # asks for a link.
+      - key: API_BASE_URL
+        value: https://api.coveykeep.com
+      # WebAuthn Relying Party (CK-10; Q2 (a)). A passkey is cryptographically
+      # BOUND to its RP ID for good. coveykeep.com, the domain itself, so a
+      # passkey made at app.coveykeep.com keeps working if the app moves to
+      # another coveykeep.com address; every address under it is ours.
+      # Production starts empty on its final domain, so no passkey made here
+      # ever needs re-enrolling. The origin is the app's, exactly.
+      - key: WEBAUTHN_RP_ID
+        value: coveykeep.com
+      - key: WEBAUTHN_ORIGIN
+        value: https://app.coveykeep.com
+      # Provider mode sends every email through Resend; a reserved test
+      # address (example.com and the rest, app/services/email.py) still prints
+      # in console form, link and all, and never reaches Resend. A commit and
+      # never a dashboard edit, because a Blueprint sync puts a dashboard value
+      # back to this file's. Console here would print real addresses and links
+      # to the log and make the Privacy Policy (version 7) false. The API
+      # refuses to boot on any other spelling, and in provider mode without
+      # EMAIL_API_KEY and EMAIL_FROM (app/config.py).
+      - key: EMAIL_MODE
+        value: provider
+      # The sending address, bare: the display name rides in from app/brand.py.
+      # coveykeep.com is verified in Resend.
+      - key: EMAIL_FROM
+        value: hello@coveykeep.com
+      # Resend's API key: PRODUCTION'S OWN, made in Resend beside the dev
+      # deploy's, typed by Steven into Render's form (or this service's
+      # Environment page), never the worker's, never a file.
+      - key: EMAIL_API_KEY
+        sync: false
+      # The session-JWT signing key, and since CK-75 the key every group
+      # link's token derives from. Render generates it once, at creation — a
+      # random base64-encoded 256-bit value — and never again on a sync, so
+      # nobody types or reads it. Never the dev deploy's. Rotating it ends
+      # every session and kills every group link.
+      - key: SESSION_SECRET
+        generateValue: true
+      # Cloudflare R2 (CK-33): production's own two buckets and two tokens.
+      # The bucket names are plain values (configuration). The endpoint URL is
+      # a slot: it carries the Cloudflare account id, which no file in either
+      # repo records, and a placeholder `value:` would OVERWRITE the real
+      # value on the next sync. The two credentials are scoped differently on
+      # purpose — upload: coveykeep-prod-quarantine only, Object Read & Write;
+      # serve: coveykeep-prod only, Object Read only — and
+      # scripts/verify_r2_credentials.py, run from this service's Shell,
+      # proves that split against the live buckets.
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_BUCKET_QUARANTINE
+        value: coveykeep-prod-quarantine
+      - key: R2_BUCKET_PUBLISHED
+        value: coveykeep-prod
+      - key: R2_UPLOAD_ACCESS_KEY_ID
+        sync: false
+      - key: R2_UPLOAD_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_SERVE_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SERVE_SECRET_ACCESS_KEY
+        sync: false
+      # R2_WORKER_* MUST NEVER BE ADDED HERE, in the blueprint or in this
+      # service's dashboard. That credential is read-write on BOTH buckets —
+      # it can read quarantine AND serve published, the exact combination the
+      # two-bucket split exists to prevent — and verify_r2_credentials.py
+      # would not catch it landing here, because it tests the credentials it
+      # is given, not which service holds them. One dashboard entry in the
+      # wrong column silently undoes what CK-33 proved. The web Settings
+      # class has no field for it, by construction (config.py).
+      #
+      # No STRIPE_* variable is declared, and none may be: under `off` none is
+      # read. Plans are hidden on production (Steven, 2026-12-03, row 9):
+      # every plan screen hidden, the four Billing routes answering 404.
+      # Stripe's live mode is its own gate (the paid-tiers record §13). A
+      # plain value, never a dashboard edit: the blueprint puts it back on
+      # sync. Without it the API would refuse to boot, naming the first
+      # Stripe value it lacks — it never shows the family a payment screen
+      # by accident.
+      - key: BILLING_MODE
+        value: "off"
+
+  # The ingest worker (CK-35) — the second service off the same repo, branch
+  # and database. Background workers have no free instance type, hence
+  # starter.
+  - type: worker
+    name: covey-keep-worker-prod
+    runtime: python
+    region: ohio
+    plan: starter
+    branch: main
+    rootDir: backend
+    autoDeploy: true
+    buildCommand: pip install -r requirements.txt
+    # NO preDeployCommand HERE, AND NONE MAY EVER BE ADDED. Only the web
+    # service runs `alembic upgrade head`: a merge to main deploys BOTH
+    # services, and two `alembic upgrade` processes racing one database fail
+    # on the first deploy. This is the single line most likely to be
+    # "helpfully" added later — do not. The worker tolerates starting against
+    # a schema the web service has not finished migrating: it fails its poll
+    # and retries; it never crash-loops on it (app/worker.py, pinned by test).
+    startCommand: python -m app.worker
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.13.1
+      # SIX application variables, and exactly six, REQUIRED (WorkerSettings
+      # in config.py): the database, the endpoint, the two bucket names, and
+      # the WORKER credential (Object Read & Write on both production buckets).
+      # Not SESSION_SECRET, not R2_UPLOAD_*, not R2_SERVE_*, not EMAIL_*, not
+      # BILLING_MODE — the worker has no field for any of them; adding one
+      # here would give one process the powers the split keeps apart. Plus
+      # SWEEP_ENABLED, the bin sweep's switch, which grants no powers.
+      # The endpoint and the two credential halves are `sync: false` slots:
+      # typed by Steven when the Blueprint is created, or — if Render's form
+      # does not ask for them — in THIS service's Environment page, then a
+      # manual deploy. Its first boot failing on a missing value breaks
+      # nothing: no request depends on a background worker.
+      - key: DATABASE_URL
+        fromDatabase:
+          name: covey-keep-db-prod
+          property: connectionString
+      - key: R2_ENDPOINT_URL
+        sync: false
+      - key: R2_BUCKET_QUARANTINE
+        value: coveykeep-prod-quarantine
+      - key: R2_BUCKET_PUBLISHED
+        value: coveykeep-prod
+      - key: R2_WORKER_ACCESS_KEY_ID
+        sync: false
+      - key: R2_WORKER_SECRET_ACCESS_KEY
+        sync: false
+      # The bin sweep (CK-59) ON from the first day, as on the dev deploy since
+      # (gt): a photograph a person removed is destroyed once its 30 days have
+      # passed, and a chat's held message deleted (CK-102). "true" here so a
+      # Blueprint sync keeps it on; the code default stays False, so a local
+      # worker and the suite are dark. The startup line reads `sweep=on`.
+      - key: SWEEP_ENABLED
+        value: "true"
+
+databases:
+  - name: covey-keep-db-prod
+    region: ohio
+    # Pinned: left out, Render makes a new instance on its newest major
+    # (18 when read, 2026-12-10), and the version cannot change after
+    # creation. 16 matches the dev deploy and the postgres:16 dev container.
+    postgresMajorVersion: "16"
+    # Steven's Q3: the dev database's instance type to start (Render's legacy
+    # name for 0.1c-256mb, still valid in a Blueprint). Paid, so Render keeps
+    # point-in-time recovery for it — 3 days back in a Hobby workspace, 7 in
+    # Pro — and a restore makes a NEW instance. Backups and restore are
+    # written in the Hub's reference/operations/deploy.md.
+    plan: basic-256mb

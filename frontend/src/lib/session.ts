@@ -1,9 +1,12 @@
 // Browser session storage. localStorage is deliberate: the session must
 // survive a browser restart (the trusted-device promise — 90 days, sliding,
-// capped at a year since CK-9), and an httpOnly cookie is not viable while
-// the frontend (*.netlify.app) and API (*.onrender.com) are cross-site —
-// revisit at the prod cutover phase
-// (decisions/2026-08-20-browser-session-storage.md in the docs root).
+// capped at a year since CK-9). An httpOnly cookie was not viable while the
+// frontend (*.netlify.app) and API (*.onrender.com) were cross-site; on
+// production the two share a site (app.coveykeep.com, api.coveykeep.com),
+// and the cookie decision was re-taken at the cutover (CK-113) and answered
+// "not yet" for the family launch — re-taken, the cookie by default, before
+// public beta (decisions/2026-08-20-browser-session-storage.md §3 in the
+// docs root). The dev deploy stays cross-site.
 
 const STORAGE_KEY = 'covey-keep:session-token'
 

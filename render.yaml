@@ -1,5 +1,7 @@
-# Render blueprint — dev environment only (backend serves from develop).
-# Prod backend service and custom domain are a later phase.
+# Render blueprint — the DEV DEPLOY (backend serves from develop).
+# Its Blueprint reads this file on `develop`. Production is built by its own
+# Blueprint on `main` from render.production.yaml (CK-113), whose resources
+# carry names of their own: no resource is managed by both Blueprints.
 services:
   - type: web
     name: covey-keep-api
@@ -30,17 +32,16 @@ services:
           name: covey-keep-db-dev
           property: connectionString
       - key: ALLOWED_ORIGINS
-        value: https://covey-keep.netlify.app,https://develop--covey-keep.netlify.app
+        value: https://develop--covey-keep.netlify.app
       - key: APP_BASE_URL
         value: https://develop--covey-keep.netlify.app
       - key: API_BASE_URL
         value: https://covey-keep-api.onrender.com
       # WebAuthn Relying Party (CK-10). A passkey is cryptographically BOUND to
-      # its RP ID: every credential enrolled against this *.netlify.app name
-      # becomes useless the day the app moves to a custom domain (the name is
-      # not cleared yet). That is why the passkey UI stays unpromoted until the
-      # domain is final, and why the prod-cutover phase must warn that existing
-      # passkeys need re-enrolment when these values change.
+      # its RP ID for good: the dev deploy's passkeys are bound to this
+      # develop-- address and work nowhere else, and production's to
+      # coveykeep.com (render.production.yaml, CK-113), so a passkey made on
+      # one deploy is never offered on the other.
       - key: WEBAUTHN_RP_ID
         value: develop--covey-keep.netlify.app
       - key: WEBAUTHN_ORIGIN
@@ -78,8 +79,8 @@ services:
       # in the dashboard on 2026-09-07, BEFORE these lines existed — the
       # ordering the SESSION_SECRET note above makes mandatory. The dashboard
       # is the running service's source of truth; the lines exist for the
-      # blueprint's completeness and for the prod service, which will be
-      # created from this file and will need its own values set the same way.
+      # blueprint's completeness. Production's own buckets and tokens are
+      # render.production.yaml's (CK-113), never these.
       # Two bucket names are plain values (they are configuration, and they
       # match the dashboard exactly). The endpoint URL is a slot: it carries
       # the Cloudflare account id, which no file in either repo records, and a
