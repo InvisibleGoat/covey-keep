@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0042"
+EXPECTED_REVISION = "0043"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3701,6 +3701,60 @@ async def verify(conn, ck: Checks) -> None:
             "no account invitation waits for an address that already holds an account",
             "a table is missing",
         )
+
+    # --- The photo backup (CK-114, 0043) -------------------------------------
+    # When a photo's backup was written: a copy of its print-size layer in the
+    # private bucket the worker alone reaches (database-schema decision 60).
+    # Set by the worker's `ready` statement, or by the backup pass for a photo
+    # ready before 0043; cleared by the statement that makes a row
+    # `destroyed`. Nullable with no default and nothing backfilled: NULL on a
+    # ready row is "waiting for the backup pass", counted below and never a
+    # failure.
+    print("\n-- media: the photo backup (CK-114, 0043) --")
+    assert_columns(ck, columns, "media", nullable=("backed_up_at",))
+    stamp_column = await column_type_and_default(conn, "media", "backed_up_at")
+    ck.check(
+        stamp_column is not None and stamp_column[0] == "timestamp with time zone",
+        "media.backed_up_at is a timestamp with time zone",
+        f"found {stamp_column!r}",
+    )
+    ck.check(
+        stamp_column is not None and stamp_column[1] is None,
+        "media.backed_up_at has no server default (the worker writes it, or nothing does)",
+        f"default is {stamp_column[1] if stamp_column else None!r}",
+    )
+    if "media" in tables and "backed_up_at" in columns.get("media", {}):
+        # A stamp only where a copy can exist: a ready photo, or one on its
+        # way to destruction (the mark leaves the stamp; the routine deletes
+        # the copy, then clears it at `destroyed`). Never a failed, an
+        # in-flight or a destroyed row. Compared as text (the CK-71 rule).
+        misplaced = await scalar(
+            conn,
+            "SELECT count(*) FROM media WHERE backed_up_at IS NOT NULL "
+            "AND status::text NOT IN ('ready', 'destroying')",
+        )
+        ck.check(
+            misplaced == 0,
+            "only a ready or destroying photo carries a backup stamp; a destroyed photo carries none",
+            f"{misplaced} row(s) stamped in another rung",
+        )
+        early = await scalar(
+            conn, "SELECT count(*) FROM media WHERE backed_up_at IS NOT NULL AND backed_up_at < created_at"
+        )
+        ck.check(early == 0, "no photo was backed up before it was made", f"{early} row(s)")
+        ck.info(
+            "ready photos waiting for the backup pass (informational, not an assertion)",
+            await scalar(
+                conn, "SELECT count(*) FROM media WHERE status::text = 'ready' AND backed_up_at IS NULL"
+            ),
+        )
+    else:
+        ck.check(
+            False,
+            "only a ready or destroying photo carries a backup stamp; a destroyed photo carries none",
+            "media table or its backed_up_at column missing",
+        )
+        ck.check(False, "no photo was backed up before it was made", "media table or its backed_up_at column missing")
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

@@ -1,4 +1,7 @@
-"""CK-112 — version 7 published, and asking again when it changes.
+"""CK-112 — version 7 published, and asking again when it changes. CK-114 —
+version 8, and every pin moved one: 8 the current version, 7 the old bundle's
+and every dev account's after the push (6 until then), 9 a number no text
+stands behind.
 
 The values under test:
 
@@ -17,7 +20,7 @@ The values under test:
   loads the person, so no request gains one.
 - `/auth/me`'s `terms_current`, true exactly when the terms are current; a
   new account current with no extra step.
-- ACCEPTING. `POST /me/terms-acceptance` with `{"version": 7}`: one row when
+- ACCEPTING. `POST /me/terms-acceptance` with `{"version": 8}`: one row when
   the newest acceptance is older, nothing when current, 204 either way; any
   other version, or anything that is not a strict integer, a 422 at
   `version` with nothing written.
@@ -27,9 +30,9 @@ The values under test:
   one.
 
 An older acceptance is made two ways, as the deploy makes it: an account
-signed up by asking for a link with version 6, as a browser on the old bundle
+signed up by asking for a link with version 7, as a browser on the old bundle
 does; or an account made current through the route, whose acceptance is then
-put back to 6 in the database, as every dev account stands after the push.
+put back to 7 in the database, as every dev account stands after the push.
 """
 
 import re
@@ -94,12 +97,12 @@ async def _versions(db_session_factory, address: str) -> list[int]:
         return list(rows)
 
 
-async def _put_back_to_6(db_session_factory, address: str) -> None:
-    """Every dev account after the push: its newest acceptance is 6."""
+async def _put_back_to_7(db_session_factory, address: str) -> None:
+    """Every dev account after the push: its newest acceptance is 7."""
     async with db_session_factory() as db:
         person = (await db.execute(select(Person).where(Person.email == address))).scalar_one()
         await db.execute(delete(TosAcceptance).where(TosAcceptance.person_id == person.id))
-        db.add(TosAcceptance(person_id=person.id, version=6, accepted_at=datetime.now(timezone.utc)))
+        db.add(TosAcceptance(person_id=person.id, version=7, accepted_at=datetime.now(timezone.utc)))
         await db.commit()
 
 
@@ -110,8 +113,8 @@ def _refused(response) -> bool:
 # --- the gate ----------------------------------------------------------------------------
 
 
-async def test_an_account_signed_up_with_version_6_is_refused_on_a_route_behind_a_session(client, capsys):
-    headers = await _sign_in_with(client, capsys, "old-bundle@example.com", 6)
+async def test_an_account_signed_up_with_version_7_is_refused_on_a_route_behind_a_session(client, capsys):
+    headers = await _sign_in_with(client, capsys, "old-bundle@example.com", 7)
     response = await client.get("/groups", headers=headers)
     assert response.status_code == 403
     assert response.json() == {
@@ -121,7 +124,7 @@ async def test_an_account_signed_up_with_version_6_is_refused_on_a_route_behind_
 
 async def test_an_older_acceptance_is_served_on_each_of_the_seven(client, capsys, db_session_factory):
     address = "pending@example.com"
-    headers = await _sign_in_with(client, capsys, address, 7)
+    headers = await _sign_in_with(client, capsys, address, 8)
     made = await client.post(
         "/gatherings",
         json={"gathering_type": "potluck", "title": "Sunday Supper", "occurrences": [{"starts_at": "2026-09-01T18:00:00+00:00"}]},
@@ -129,7 +132,7 @@ async def test_an_older_acceptance_is_served_on_each_of_the_seven(client, capsys
     )
     assert made.status_code == 201, made.text
     gathering_id = made.json()["id"]
-    await _put_back_to_6(db_session_factory, address)
+    await _put_back_to_7(db_session_factory, address)
 
     # A route behind a session refuses...
     assert _refused(await client.get(f"/gatherings/{gathering_id}", headers=headers))
@@ -147,16 +150,16 @@ async def test_an_older_acceptance_is_served_on_each_of_the_seven(client, capsys
     assert downloads.status_code in (404, 422) and not _refused(downloads), downloads.text
     asked = await client.post("/me/account-deletion", headers=headers)
     assert asked.status_code == 202, asked.text
-    accepted = await client.post("/me/terms-acceptance", json={"version": 7}, headers=headers)
+    accepted = await client.post("/me/terms-acceptance", json={"version": 8}, headers=headers)
     assert accepted.status_code == 204, accepted.text
-    await _put_back_to_6(db_session_factory, address)
+    await _put_back_to_7(db_session_factory, address)
     logout = await client.post("/auth/logout", headers=headers)
     assert logout.status_code == 204
 
 
 async def test_a_refusal_comes_after_the_401s_and_after_the_session_slides(client, capsys, db_session_factory):
     address = "slides@example.com"
-    headers = await _sign_in_with(client, capsys, address, 6)
+    headers = await _sign_in_with(client, capsys, address, 7)
     # No session: the 401, never the 403.
     assert (await client.get("/groups")).status_code == 401
     assert (await client.get("/groups", headers={"Authorization": "Bearer nonsense"})).status_code == 401
@@ -175,22 +178,22 @@ async def test_a_refusal_comes_after_the_401s_and_after_the_session_slides(clien
 
 async def test_a_new_account_is_current_with_no_extra_step(client, capsys, db_session_factory):
     address = "new@example.com"
-    headers = await _sign_in_with(client, capsys, address, 7)
+    headers = await _sign_in_with(client, capsys, address, 8)
     me = await client.get("/auth/me", headers=headers)
     assert me.status_code == 200 and me.json()["terms_current"] is True
     assert (await client.get("/groups", headers=headers)).status_code == 200
-    assert await _versions(db_session_factory, address) == [7]
+    assert await _versions(db_session_factory, address) == [8]
 
 
 async def test_auth_me_says_terms_current_both_ways(client, capsys, db_session_factory):
-    current = await _sign_in_with(client, capsys, "current@example.com", 7)
-    older = await _sign_in_with(client, capsys, "older@example.com", 6)
+    current = await _sign_in_with(client, capsys, "current@example.com", 8)
+    older = await _sign_in_with(client, capsys, "older@example.com", 7)
     assert (await client.get("/auth/me", headers=current)).json()["terms_current"] is True
     assert (await client.get("/auth/me", headers=older)).json()["terms_current"] is False
 
 
 async def test_no_request_gains_a_statement_the_newest_version_rides_the_persons_read(client, capsys):
-    headers = await _sign_in_with(client, capsys, "counted@example.com", 7)
+    headers = await _sign_in_with(client, capsys, "counted@example.com", 8)
     # The first request slides the new session (an UPDATE); count the next.
     assert (await client.get("/auth/me", headers=headers)).status_code == 200
     made: list[str] = []
@@ -246,7 +249,7 @@ def test_exactly_the_seven_use_the_second_dependency_and_no_route_uses_both():
 
 
 async def test_every_other_route_behind_a_session_refuses_an_older_acceptance(client, capsys):
-    headers = await _sign_in_with(client, capsys, "sweep@example.com", 6)
+    headers = await _sign_in_with(client, capsys, "sweep@example.com", 7)
     gated = sorted((m, p) for m, p, calls in _routes() if deps.get_auth_context in calls)
     # Enough to be the app, not a handful: every router puts its routes here.
     assert len(gated) > 80, len(gated)
@@ -265,19 +268,19 @@ async def test_every_other_route_behind_a_session_refuses_an_older_acceptance(cl
 
 async def test_accepting_writes_one_row_then_nothing_and_answers_204_both_times(client, capsys, db_session_factory):
     address = "accepts@example.com"
-    headers = await _sign_in_with(client, capsys, address, 6)
+    headers = await _sign_in_with(client, capsys, address, 7)
     assert _refused(await client.get("/groups", headers=headers))
-    first = await client.post("/me/terms-acceptance", json={"version": 7}, headers=headers)
+    first = await client.post("/me/terms-acceptance", json={"version": 8}, headers=headers)
     assert first.status_code == 204 and first.content == b""
-    assert await _versions(db_session_factory, address) == [6, 7]
-    second = await client.post("/me/terms-acceptance", json={"version": 7}, headers=headers)
+    assert await _versions(db_session_factory, address) == [7, 8]
+    second = await client.post("/me/terms-acceptance", json={"version": 8}, headers=headers)
     assert second.status_code == 204
-    assert await _versions(db_session_factory, address) == [6, 7]
+    assert await _versions(db_session_factory, address) == [7, 8]
     assert (await client.get("/groups", headers=headers)).status_code == 200
     assert (await client.get("/auth/me", headers=headers)).json()["terms_current"] is True
     async with db_session_factory() as db:
         row = (
-            await db.execute(select(TosAcceptance).where(TosAcceptance.version == 7))
+            await db.execute(select(TosAcceptance).where(TosAcceptance.version == 8))
         ).scalar_one()
         # The version, the time and the network address, as sign-up writes.
         assert row.accepted_at is not None
@@ -286,47 +289,47 @@ async def test_accepting_writes_one_row_then_nothing_and_answers_204_both_times(
 
 async def test_a_current_account_accepting_writes_nothing(client, capsys, db_session_factory):
     address = "already@example.com"
-    headers = await _sign_in_with(client, capsys, address, 7)
-    response = await client.post("/me/terms-acceptance", json={"version": 7}, headers=headers)
+    headers = await _sign_in_with(client, capsys, address, 8)
+    response = await client.post("/me/terms-acceptance", json={"version": 8}, headers=headers)
     assert response.status_code == 204
-    assert await _versions(db_session_factory, address) == [7]
+    assert await _versions(db_session_factory, address) == [8]
 
 
-async def test_any_version_but_7_is_a_422_at_version_with_nothing_written(client, capsys, db_session_factory):
+async def test_any_version_but_8_is_a_422_at_version_with_nothing_written(client, capsys, db_session_factory):
     address = "strict@example.com"
-    headers = await _sign_in_with(client, capsys, address, 6)
-    for body in ({"version": 6}, {"version": 8}, {"version": 1}, {"version": "7"}, {"version": 7.0}, {"version": True}, {}):
+    headers = await _sign_in_with(client, capsys, address, 7)
+    for body in ({"version": 7}, {"version": 9}, {"version": 1}, {"version": "8"}, {"version": 8.0}, {"version": True}, {}):
         response = await client.post("/me/terms-acceptance", json=body, headers=headers)
         assert response.status_code == 422, (body, response.text)
         assert [tuple(err["loc"]) for err in response.json()["detail"]] == [("body", "version")], body
-    extra = await client.post("/me/terms-acceptance", json={"version": 7, "other": 1}, headers=headers)
+    extra = await client.post("/me/terms-acceptance", json={"version": 8, "other": 1}, headers=headers)
     assert extra.status_code == 422
-    assert await _versions(db_session_factory, address) == [6]
+    assert await _versions(db_session_factory, address) == [7]
 
 
 # --- opening a sign-in link --------------------------------------------------------------
 
 
-async def test_verify_writes_the_acceptance_for_an_existing_account_whose_link_carried_7(client, capsys, db_session_factory):
+async def test_verify_writes_the_acceptance_for_an_existing_account_whose_link_carried_8(client, capsys, db_session_factory):
     address = "returning@example.com"
-    await _sign_in_with(client, capsys, address, 6)
-    assert await _versions(db_session_factory, address) == [6]
-    headers = await _sign_in_with(client, capsys, address, 7)
-    assert await _versions(db_session_factory, address) == [6, 7]
+    await _sign_in_with(client, capsys, address, 7)
+    assert await _versions(db_session_factory, address) == [7]
+    headers = await _sign_in_with(client, capsys, address, 8)
+    assert await _versions(db_session_factory, address) == [7, 8]
     assert (await client.get("/auth/me", headers=headers)).json()["terms_current"] is True
     assert (await client.get("/groups", headers=headers)).status_code == 200
 
 
-async def test_verify_writes_nothing_for_an_existing_account_whose_link_carried_6(client, capsys, db_session_factory):
+async def test_verify_writes_nothing_for_an_existing_account_whose_link_carried_7(client, capsys, db_session_factory):
     address = "stale-again@example.com"
-    await _sign_in_with(client, capsys, address, 6)
-    headers = await _sign_in_with(client, capsys, address, 6)
-    assert await _versions(db_session_factory, address) == [6]
+    await _sign_in_with(client, capsys, address, 7)
+    headers = await _sign_in_with(client, capsys, address, 7)
+    assert await _versions(db_session_factory, address) == [7]
     assert (await client.get("/auth/me", headers=headers)).json()["terms_current"] is False
     # And a current account opening a link from the old bundle stays current,
     # with no second row.
     current = "current-old-link@example.com"
-    await _sign_in_with(client, capsys, current, 7)
-    headers = await _sign_in_with(client, capsys, current, 6)
-    assert await _versions(db_session_factory, current) == [7]
+    await _sign_in_with(client, capsys, current, 8)
+    headers = await _sign_in_with(client, capsys, current, 7)
+    assert await _versions(db_session_factory, current) == [8]
     assert (await client.get("/auth/me", headers=headers)).json()["terms_current"] is True

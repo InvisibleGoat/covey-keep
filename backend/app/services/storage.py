@@ -16,13 +16,19 @@ never interchangeable (media pipeline record §3, §8, §11):
   credential rather than a rule every handler must remember. The verifier
   script proves that against live R2; until CK-33 nothing ever had.
 
-The WORKER credential (`R2_WORKER_*`, Object Read & Write on BOTH buckets)
+The WORKER credential (`R2_WORKER_*`, Object Read & Write on its buckets)
 is the third type, `WorkerClient` (CK-35): it reads quarantine, and since
 CK-36 writes published (`put_published_object` — the one write into the
 bucket readers are served from) and deletes originals — and since CK-54
 DELETES PUBLISHED OBJECTS (`delete_published_object`), which until then no
 credential in this product had ever been asked to do, because nothing had
-ever destroyed a photograph's bytes. It is built only from
+ever destroyed a photograph's bytes. Since CK-114 it reaches a THIRD bucket,
+the BACKUP: a copy of every photo's print-size (archival) layer, kept only to
+put photos back after a failure on CoveyKeep's side, written before the
+photo goes `ready` and deleted in the routine that destroys it. No other
+credential reaches that bucket and no other process names it — the API's
+two tokens are scoped to their one bucket each, and `Settings` has no field
+for its name. It is built only from
 `WorkerSettings`, which the web service never constructs, and the worker
 never constructs the other two: the config split in config.py is what makes
 "neither service holds the other's keys" (§11.1) structural rather than a
@@ -73,7 +79,8 @@ endpoint and the confirm step, CK-34), services/ingest.py (the worker's
 claim service, CK-35; the publish transaction, CK-36), api/covers.py and
 services/cover_ingest.py (an uploaded cover's intent, confirm, URL and
 ladder, CK-83b — `cover_quarantine_key` and `cover_published_key`, the
-`covers/` keyspace), and the verifier script. botocore is
+`covers/` keyspace), scripts/restore_from_backup.py (the backup's restore,
+from a worker's Shell, CK-114), and the verifier script. botocore is
 synchronous — presigning is pure computation (no network) and safe to call
 from async code; the object operations below block on the network, and an
 async caller runs them via asyncio.to_thread. Client construction loads the
@@ -173,6 +180,25 @@ def published_key(media_id: UUID, layer: MediaLayer) -> str:
     return f"{PUBLISHED_PREFIX}{media_id}/{layer.value}"
 
 
+def backup_key(media_id: UUID) -> str:
+    """The BACKUP object key for one photograph (CK-114) — the published
+    archival key, `media/<id>/archival`, in the other bucket. The one home,
+    beside quarantine_key and published_key: the worker writes it before
+    `ready`, the backup pass copies the published archival object to it, the
+    destruction deletes it, and the restore script reads it back — and
+    because it is the archival key itself, a restore copies a key to itself.
+    A pure function of the row id, so a retry overwrites its own copy."""
+    return published_key(media_id, MediaLayer.ARCHIVAL)
+
+
+# Every backup write is INFREQUENT ACCESS, as the published archival layer
+# is (media-layers record §4): a backup is read only to restore. Spelled as
+# R2 spells it on the wire — the archival layer's own string, which
+# processing.py names; this module never imports processing (Pillow), so the
+# one spelling is pinned equal by test rather than imported.
+BACKUP_STORAGE_CLASS = "STANDARD_IA"
+
+
 # THE UPLOADED COVER'S KEYSPACE (CK-83b): one prefix, in BOTH buckets, of its
 # own — never `uploads/` and never `media/` — so a cover picture's object is
 # visibly apart from every photograph's in a listing, and an uploaded cover's
@@ -258,22 +284,24 @@ class ServeClient:
 
 @dataclass(frozen=True, repr=False)
 class WorkerClient:
-    """The worker credential (CK-35), scoped to BOTH buckets — the one
+    """The worker credential (CK-35), scoped to its buckets — the one
     credential that may move a photograph from quarantine to published
     (`put_published_object`, CK-36), the one that may delete a quarantined
-    original, and since CK-54 the one that may DESTROY a published
-    derivative (`delete_published_object`). Knows both buckets by name
-    because its credential does; it is never accepted by either presign
-    function."""
+    original, since CK-54 the one that may DESTROY a published derivative
+    (`delete_published_object`), and since CK-114 the only one that reaches
+    the BACKUP bucket at all. Knows the three buckets by name because its
+    credential does; it is never accepted by either presign function."""
 
     raw: Any
     quarantine_bucket: str
     published_bucket: str
+    backup_bucket: str
 
     def __repr__(self) -> str:
         return (
             f"WorkerClient(quarantine_bucket={self.quarantine_bucket!r}, "
-            f"published_bucket={self.published_bucket!r})"
+            f"published_bucket={self.published_bucket!r}, "
+            f"backup_bucket={self.backup_bucket!r})"
         )
 
 
@@ -330,6 +358,7 @@ def worker_client(settings: WorkerSettings) -> WorkerClient:
         ),
         quarantine_bucket=settings.r2_bucket_quarantine,
         published_bucket=settings.r2_bucket_published,
+        backup_bucket=settings.r2_bucket_backup,
     )
 
 
@@ -588,3 +617,137 @@ def delete_published_object(worker: WorkerClient, *, key: str) -> None:
         if exc.response.get("Error", {}).get("Code") in _ABSENT_CODES:
             return
         raise
+
+
+# --- THE BACKUP BUCKET (CK-114) ---------------------------------------------------
+#
+# A copy of every photo's print-size (archival) layer, in a private bucket the
+# WORKER alone reaches: no CORS, no public access, no lifecycle rule — nothing
+# in it expires by age; a copy lives exactly as long as its photo. It exists
+# for CoveyKeep's own failures (a dashboard slip, an incident, a damaged
+# object), never a person's: the destruction routine deletes a photo's copy at
+# the same moment as its three published objects (services/ingest.py), so it
+# is never a way back to a photo someone deleted. Every function below takes
+# the WorkerClient and nothing else — the API holds no client that knows the
+# bucket, and its two credentials are scoped away from it besides. The
+# published-side reads beside them are the worker's too: the backup pass
+# copies the published archival object, and the restore script checks and
+# puts back published layers, from a worker's Shell.
+
+
+def _absent(exc: ClientError) -> bool:
+    return exc.response.get("Error", {}).get("Code") in _ABSENT_CODES
+
+
+def put_backup_object(worker: WorkerClient, *, key: str, body: bytes, content_type: str) -> None:
+    """Write one photo's backup copy into the BACKUP bucket — always at
+    BACKUP_STORAGE_CLASS (Infrequent Access), never a caller's choice: a
+    backup is read only to restore. Overwrites an existing copy under the
+    same key, which is a pure function of the photo (backup_key), so a retry
+    rewrites its own copy rather than orphaning one. Blocks on the network."""
+    worker = _require_worker(worker, "put_backup_object")
+    if not key:
+        raise ValueError("key must not be empty")
+    if not body:
+        raise ValueError("body must not be empty")
+    if not content_type:
+        raise ValueError("content_type must not be empty")
+    worker.raw.put_object(
+        Bucket=worker.backup_bucket,
+        Key=key,
+        Body=body,
+        ContentType=content_type,
+        ContentLength=len(body),
+        StorageClass=BACKUP_STORAGE_CLASS,
+    )
+
+
+def head_backup_object(worker: WorkerClient, *, key: str) -> Optional[int]:
+    """The size in bytes of one backup copy, or None when there is none.
+    Blocks on the network."""
+    worker = _require_worker(worker, "head_backup_object")
+    try:
+        response = worker.raw.head_object(Bucket=worker.backup_bucket, Key=key)
+    except ClientError as exc:
+        if _absent(exc):
+            return None
+        raise
+    return int(response["ContentLength"])
+
+
+def read_backup_object(worker: WorkerClient, *, key: str) -> bytes:
+    """The bytes of one backup copy — the restore's one source. A missing
+    copy raises the ClientError botocore raises for it. Blocks on the
+    network."""
+    worker = _require_worker(worker, "read_backup_object")
+    return worker.raw.get_object(Bucket=worker.backup_bucket, Key=key)["Body"].read()
+
+
+def delete_backup_object(worker: WorkerClient, *, key: str) -> None:
+    """Delete one backup copy — and DELETING AN ABSENT COPY IS A SUCCESS, the
+    rule delete_published_object states and for the same reason: the
+    destruction deletes BEFORE it commits `destroyed`, so a retry over a copy
+    already gone is the ordinary path, and a photo that was never backed up
+    (the pass had not reached it) is destroyed all the same. Everything else
+    raises. Blocks on the network."""
+    worker = _require_worker(worker, "delete_backup_object")
+    if not key:
+        raise ValueError("key must not be empty")
+    try:
+        worker.raw.delete_object(Bucket=worker.backup_bucket, Key=key)
+    except ClientError as exc:
+        if _absent(exc):
+            return
+        raise
+
+
+def read_published_object(worker: WorkerClient, *, key: str) -> bytes:
+    """The bytes of one published object, through the WORKER credential — the
+    backup pass's read of the print-size copy it backs up. (The API serves a
+    published object only by a presigned GET through the serve credential;
+    this is the worker reading what it wrote.) Blocks on the network."""
+    worker = _require_worker(worker, "read_published_object")
+    return worker.raw.get_object(Bucket=worker.published_bucket, Key=key)["Body"].read()
+
+
+def head_published_object(worker: WorkerClient, *, key: str) -> Optional[int]:
+    """The size in bytes of one published object, or None when it is not
+    there — the restore script's question, under the photo's lock, before it
+    puts a layer back. Blocks on the network."""
+    worker = _require_worker(worker, "head_published_object")
+    try:
+        response = worker.raw.head_object(Bucket=worker.published_bucket, Key=key)
+    except ClientError as exc:
+        if _absent(exc):
+            return None
+        raise
+    return int(response["ContentLength"])
+
+
+def _list(raw: Any, bucket: str) -> dict[str, int]:
+    """Every object under the photographs' keyspace (`media/`) in one bucket,
+    key to size, page by page. Never `covers/`: an uploaded cover is not a
+    photograph and has no backup (CK-114, THE DESIGN F)."""
+    found: dict[str, int] = {}
+    params: dict[str, Any] = {"Bucket": bucket, "Prefix": PUBLISHED_PREFIX}
+    while True:
+        page = raw.list_objects_v2(**params)
+        for item in page.get("Contents", []):
+            found[item["Key"]] = int(item["Size"])
+        if not page.get("IsTruncated"):
+            return found
+        params = {**params, "ContinuationToken": page["NextContinuationToken"]}
+
+
+def list_backup_objects(worker: WorkerClient) -> dict[str, int]:
+    """Every backup copy, key to size — the restore script's `--check`.
+    Blocks on the network, one request a thousand keys."""
+    worker = _require_worker(worker, "list_backup_objects")
+    return _list(worker.raw, worker.backup_bucket)
+
+
+def list_published_objects(worker: WorkerClient) -> dict[str, int]:
+    """Every published photograph object, key to size — the restore script's
+    `--check`. Blocks on the network, one request a thousand keys."""
+    worker = _require_worker(worker, "list_published_objects")
+    return _list(worker.raw, worker.published_bucket)

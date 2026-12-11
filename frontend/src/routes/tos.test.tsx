@@ -1,8 +1,11 @@
-// CK-112 — version 7 published: the Terms of Service at /tos, copied word for
-// word from the counsel-reviewed draft (Hub
-// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.11.0, at Hub commit
-// fdb0733), from its first `##` heading after the header block's rule to its
-// last line, and the sign-in checkbox's label (Steven, 2026-12-03). Until CK-112
+// CK-112 — version 7 published: the Terms of Service at /tos. CK-114 — version
+// 8, copied word for word from the draft (Hub
+// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.12.0, at Hub commit
+// 0586122; 0.11.0 at fdb0733 was version 7), from its first `##` heading after
+// the header block's rule to its last line, and the sign-in checkbox's label
+// (Steven, 2026-12-03). THE PINS MOVED at CK-114, each with its reason: the
+// photo backup (section 8) and the database's backups (section 10), THE WORDS
+// 7 and 8 of CK-114's kickoff, approved by Steven on 2026-12-10. Until CK-112
 // /tos carried the private test notice, versions 1 to 6, and this file pinned
 // it paragraph by paragraph; those texts live word for word in the private-alpha
 // record §3.1.
@@ -14,7 +17,7 @@
 // last line is the effective date and the version, in the draft's form; nothing
 // of the notice is left (no "private test", none of its headings, no `[[`); the
 // product's name comes from brand.ts, never a literal in the source; and
-// TOS_VERSION is 7.
+// TOS_VERSION is 8.
 //
 // THE LESSON THIS FILE CARRIES (the /tos Gotcha): from CK-26 to CK-73.3 it
 // pinned a sentence about something not built yet, and that pin kept a false
@@ -65,7 +68,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Terms of Service as it renders, block by block: the draft at fdb0733,
+// The Terms of Service as it renders, block by block: the draft at 0586122,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -148,7 +151,7 @@ const TERMS = [
   `We may change how much free space accounts get. A change applies to new photos only. If what someone keeps is over a new limit, nothing is deleted; new photos just can't be added.`,
   `${PRODUCT_NAME} has no paid plans right now. If we offer them later, it will be under a new version of these terms (section 4).`,
   `What ${PRODUCT_NAME} takes. Photos only: JPEG, PNG, WebP, and HEIC, up to 25 MB each. It doesn't take video. A photo that can't be processed is not kept; the person who added it is told why, and can remove the notice.`,
-  `How we keep a photo. We make three copies of each photo, at different sizes, and delete the file you uploaded. Location and other camera details are removed from every copy. Two copies, a small one and a screen-sized one, are what ${PRODUCT_NAME} shows. The third is a print-size copy, which ${PRODUCT_NAME} never shows on screen: it is the copy you get when you download a photo (section 9). We keep it in slower, cheaper storage from the start.`,
+  `How we keep a photo. We make three copies of each photo, at different sizes, and delete the file you uploaded. Location and other camera details are removed from every copy. Two copies, a small one and a screen-sized one, are what ${PRODUCT_NAME} shows. The third is a print-size copy, which ${PRODUCT_NAME} never shows on screen: it is the copy you get when you download a photo (section 9). We keep it in slower, cheaper storage from the start. We also keep a backup of the print-size copy, in separate storage that ${PRODUCT_NAME} never shows, only so that we can put photos back if something goes wrong on our side. When a photo is deleted, its backup is deleted with it, and ${PRODUCT_NAME} is still not a backup service for you (section 1).`,
   `9. Downloading photos, and changes to ${PRODUCT_NAME}`,
   `Downloading photos. You can download any photo you can see in its gathering, at full size, from the photo viewer. You can also choose several of a gathering's photos, or all of them, and download those. A downloaded photo has no location or other camera details, because no copy we keep has them. Once downloaded, it is outside ${PRODUCT_NAME}: deleting the photo here doesn't reach the downloaded copy. Only photos can be downloaded; messages, answers and the rest stay in ${PRODUCT_NAME}.`,
   `We may change, limit, or stop offering ${PRODUCT_NAME} or any part of it, including its free space. If we make a change that takes away something you use, or stop offering something, we will give you reasonable notice first, and a chance to download the photos you can see. If we ever shut ${PRODUCT_NAME} down entirely, we will tell you at least 90 days before it closes, and you can download the photos you can see until then.`,
@@ -162,7 +165,7 @@ const TERMS = [
   `A group you were admin of passes to its longest-serving co-admin, or has no admin if it has none. A gathering you hosted has no host from then on; its co-hosts go on running it.`,
   `Anything you kept is kept by nobody. Everything in it stays, but nobody can add new photos to it.`,
   `We keep the record of which versions of these terms you accepted, when, and from what network address, as the only evidence of what was agreed. We also keep a bare internal record that your account existed, holding no name and no address, because what you left behind points at it.`,
-  `This cannot be undone. Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation has run out, seven days after it was sent, and been cleared (our Privacy Policy says when). If you are invited again and sign up with the same address, that makes a new account with none of your history.`,
+  `This cannot be undone. Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation has run out, seven days after it was sent, and been cleared (our Privacy Policy says when). Our hosting provider's backups of the database, kept for up to 7 days, still hold it until they run out (our Privacy Policy, section 5). If you are invited again and sign up with the same address, that makes a new account with none of your history.`,
   `We tell you all of this before you confirm, because claiming to delete something we don't delete would be the real problem here.`,
   `11. Acceptable use`,
   `Don't use ${PRODUCT_NAME} to add anything you have no right to share, to harass anyone, to pretend to be someone else, to break the law, or to attack the service. Think before you add a photo of a child, or name one.`,
@@ -182,7 +185,7 @@ const TERMS = [
   `14. Contact`,
   `Questions about these terms or your account: support@coveykeep.com. Questions about your data: privacy@coveykeep.com.`,
   `4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 7`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 8`,
 ]
 
 const TERMS_STRONG = [
@@ -228,6 +231,7 @@ const TERMS_STRONG = [
   `${PRODUCT_NAME} has no paid plans right now.`,
   `What ${PRODUCT_NAME} takes.`,
   `How we keep a photo.`,
+  `We also keep a backup of the print-size copy`,
   `Downloading photos.`,
   `We may change, limit, or stop offering ${PRODUCT_NAME} or any part of it, including its free space.`,
   `at least 90 days`,
@@ -281,10 +285,12 @@ test('the two email addresses are mailto: links, and nothing else in the text is
 
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderTerms()
-  // The day of CK-112's commit (THE DESIGN A.2): the one value the draft left.
-  expect(TERMS_EFFECTIVE).toBe('December 10, 2026')
+  // The day of the commit that publishes the version, the one value the draft
+  // left. THE PIN MOVED at CK-114, with its reason: version 8 takes effect on
+  // the day of CK-114's commit (version 7 on December 10, 2026, CK-112's).
+  expect(TERMS_EFFECTIVE).toBe('December 11, 2026')
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 7`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 8`)
 })
 
 test("nothing of the notice is left: no placeholder, no 'private test', none of its headings", () => {
@@ -306,14 +312,16 @@ test('the page renders the product name from the brand module, never a literal',
   expect(text().textContent).toContain(`${PRODUCT_NAME} is not a backup service.`)
 })
 
-test('TOS_VERSION is 7 — the published terms and privacy policy; 1 to 6 were the private test notice', () => {
+test('TOS_VERSION is 8 — the published terms and privacy policy with the photo backup; 7 without it; 1 to 6 were the private test notice', () => {
   // One number means one text, forever (the private-alpha record §3, §3.1):
   // 1 is CK-26's notice, 2 CK-73.3's, 3 CK-83b's, 4 CK-100's, 5 CK-102's, 6
   // CK-104's, and 7 the Terms of Service and the Privacy Policy, published at
-  // CK-112. THE PIN MOVED at CK-112, with its reason: the terms were published.
-  // A phase that changes what the product stores or does owes the drafts a
-  // change and moves this to 8, and the terms screen asks every account again.
-  expect(TOS_VERSION).toBe(7)
+  // CK-112, and 8 the same two with the photo backup and the database's
+  // backups, CK-114. THE PIN MOVED at CK-112, with its reason: the terms were
+  // published; and at CK-114: the backup made a sentence false. A phase that
+  // changes what the product stores or does owes the drafts a change and moves
+  // this to 9, and the terms screen asks every account again.
+  expect(TOS_VERSION).toBe(8)
 })
 
 test("the sign-in checkbox's label: 18 or older, the Terms of Service and the Privacy Policy, each a link; the mechanism unchanged", async () => {
@@ -364,5 +372,5 @@ test("the sign-in checkbox's label: 18 or older, the Terms of Service and the Pr
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } })
   fireEvent.click(submit)
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0]).toEqual({ email: 'sam@example.com', tos_accepted: true, tos_version: 7 })
+  expect(sent[0]).toEqual({ email: 'sam@example.com', tos_accepted: true, tos_version: 8 })
 })

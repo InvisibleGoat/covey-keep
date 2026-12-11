@@ -877,7 +877,9 @@ async def test_the_worker_deletes_the_objects_before_it_commits_destroyed(
     assert len(observed) == 3
     assert observed == [(MediaStatus.DESTROYING, 3)] * 3
     assert store.published == {}
-    assert store.stages() == ["delete_published"] * 3  # no quarantine call at all
+    # Then the backup (CK-114), after the three and before the commit; no
+    # quarantine call at all.
+    assert store.stages() == ["delete_published"] * 3 + ["delete_backup"]
 
     row = await _row(db_session_factory, doomed)
     assert row.status is MediaStatus.DESTROYED
@@ -1189,22 +1191,22 @@ async def test_the_verifier_asserts_a_destroying_row_that_spent_an_attempt_and_i
     # the dismissals table's, and two data lines), so 458; 484 since CK-102's twenty-six — posts' kind, body and remover, their three CHECKs, the date FK, the two indexes and the single one gone, the post_kind and group_media labels, and twelve data lines on the container and the posts; 500 since CK-104's sixteen — post_reaction_kind's labels, the reactions' and the reading positions' shapes, posts' reaction stamp, and seven data lines on the two; 501 since the CK-104 fix-up's one data line, no reaction is on a message that isn't live; 502 since CK-108's one data line, no photograph being or been destroyed keeps a file name, a caption or a tag; 508 since CK-109's six — the deletion links' columns, FK, index and unique token, and two data lines, a link spent exactly when its person is deleted; 516 since CK-111's eight — the first account's invitations' columns and no foreign key, the sign-in record's group_link_id, its foreign key and its index, and three data lines on the invitations.
     await plant(1, False, None)
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (515, 1, 1), out  # 516 lines since CK-111
+    assert (passed, failed, code) == (520, 1, 1), out  # 521 lines since CK-114
     assert f"FAIL  {label}" in out and "1 destroying media row(s)" in out
 
     # Passes with the reason present — what the release now writes.
     await plant(1, False, ingest.ERROR_CREDENTIAL_REJECTED)
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (516, 0, 0), out
+    assert (passed, failed, code) == (521, 0, 0), out
     assert f"PASS  {label}" in out
 
     # Must NOT fire on a fresh mark (attempts 0, no reason: nothing is
     # wrong with it) ...
     await plant(0, False, None)
-    assert _verifier()[:3] == (516, 0, 0)
+    assert _verifier()[:3] == (521, 0, 0)
     # ... nor on a held row: the claim writes no reason, the outcome will.
     await plant(1, True, None)
-    assert _verifier()[:3] == (516, 0, 0)
+    assert _verifier()[:3] == (521, 0, 0)
 
 
 async def test_a_stalled_destruction_is_reclaimed_and_the_abandoned_attempt_counted(
@@ -1350,6 +1352,7 @@ def test_delete_published_treats_an_absent_object_as_a_success(worker):
         raw=_Absent(),
         quarantine_bucket=worker.quarantine_bucket,
         published_bucket=worker.published_bucket,
+        backup_bucket=worker.backup_bucket,
     )
     delete_published_object(absent, key="media/x/web")  # no raise
     assert calls == [{"Bucket": worker.published_bucket, "Key": "media/x/web"}]
@@ -1362,6 +1365,7 @@ def test_delete_published_treats_an_absent_object_as_a_success(worker):
         raw=_Denied(),
         quarantine_bucket=worker.quarantine_bucket,
         published_bucket=worker.published_bucket,
+        backup_bucket=worker.backup_bucket,
     )
     # Everything else still raises — absent is the ONLY swallowed case, so
     # a credential or bucket problem can never read as a destruction.

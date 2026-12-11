@@ -1,8 +1,11 @@
 // CK-112 — version 7 published: the Privacy Policy at /privacy, a page of its
-// own beside /tos (Steven, 2026-12-03), copied word for word from the
-// counsel-reviewed draft (Hub `covey-keep/legal-drafts/privacy-policy-draft.md`
-// 0.12.0, at Hub commit fdb0733), from its first `##` heading after the header
-// block's rule to its last line.
+// own beside /tos (Steven, 2026-12-03). CK-114 — version 8: copied word for
+// word from the draft (Hub `covey-keep/legal-drafts/privacy-policy-draft.md`
+// 0.13.0, at Hub commit 0586122; 0.12.0 at fdb0733 was version 7), from its
+// first `##` heading after the header block's rule to its last line. THE PINS
+// MOVED at CK-114, each with its reason: the photo backup (sections 2, 5, 5a)
+// and the database's backups (sections 5 and 6), THE WORDS 1 to 6 of CK-114's
+// kickoff, approved by Steven on 2026-12-10.
 //
 // The values under test: every heading, paragraph, list item and table cell of
 // the draft renders, in order, as these literals; its sections are <h2>s and
@@ -73,7 +76,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Privacy Policy as it renders, block by block: the draft at fdb0733,
+// The Privacy Policy as it renders, block by block: the draft at 0586122,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -115,7 +118,7 @@ const PRIVACY = [
   `For each date you are invited to: your answer (Going, Maybe, or Can't make it), whether you'd like to stay included when you can't make it, the time you expect to arrive, and the names of anyone you say you are bringing. Those names are about other people, often children, and you give them to us; we hold them as names only.`,
   `Photos`,
   `When you add a photo, we hold who added it, when, to which gathering, its file name, and any caption and tags. If the host reviews photos, we hold who published it after review and when. If it is taken down, we hold who took it down and when. If it can't be processed, we hold why.`,
-  `Section 5a says how a photo is stored. In short: we make three copies at different sizes and then delete the file you uploaded. We remove location and other camera details from every copy. Until the copies are made, which usually takes seconds, the file you uploaded is held in a separate place, with its location still in it; it is deleted once the copies exist, or once the photo is found unusable, and a storage rule deletes anything left there after 24 hours.`,
+  `Section 5a says how a photo is stored. In short: we make three copies at different sizes, and a backup of the largest one, and then delete the file you uploaded. We remove location and other camera details from every copy. Until the copies are made, which usually takes seconds, the file you uploaded is held in a separate place, with its location still in it; it is deleted once the copies exist, or once the photo is found unusable, and a storage rule deletes anything left there after 24 hours.`,
   `Review is off unless the host turns it on. A photo is published, and seen by the people in that gathering, as soon as it is processed. If the host has turned review on, it waits, seen only by the person who added it and the host, until the host publishes it or declines it. Nobody at ${PRODUCT_NAME} looks at photos.`,
   `You can search the photos you can see by their captions, tags, and file names. A search looks only at photos you can already see.`,
   `Covers`,
@@ -168,9 +171,9 @@ const PRIVACY = [
   `Groups and gatherings`,
   `Kept. Neither can be deleted, and nothing deletes one for age or for having no keeper. What is in them stays until it is taken down or deleted`,
   `Photos`,
-  `Three copies, for as long as the photo stays. The uploaded file is deleted once the copies exist`,
+  `Three copies, and a backup of the print-size one, for as long as the photo stays. The uploaded file is deleted once the copies exist`,
   `Photos taken down`,
-  `30 days in the bin of whoever took it down (your own, or the gathering's for its host and co-hosts), then every copy is deleted, with its caption, tags and file name. A bare record that a photo was added and deleted, by whom, to which gathering, and when, stays in our database, where nobody can see it through ${PRODUCT_NAME}`,
+  `30 days in the bin of whoever took it down (your own, or the gathering's for its host and co-hosts), then every copy is deleted, its backup included, with its caption, tags and file name. A bare record that a photo was added and deleted, by whom, to which gathering, and when, stays in our database, where nobody can see it through ${PRODUCT_NAME}`,
   `A photo that couldn't be processed`,
   `The file is deleted at once. Its notice, with the file name, stays until the person who added it removes it`,
   `Uploaded cover pictures`,
@@ -211,9 +214,12 @@ const PRIVACY = [
   `Kept`,
   `Our server logs`,
   `Our hosting provider keeps them for up to 30 days. After that they are no longer available to us`,
+  `Backups of our database`,
+  `Our hosting provider keeps them for up to 7 days, so that we can recover ${PRODUCT_NAME} from a fault on our side. Something deleted from the database stays in them until they run out`,
   `5a. How a photo is stored`,
   `Every photo you add is stored as three copies: a small one, a screen-sized one, and a large print-size one. The file you uploaded is deleted once those exist.`,
   `The small and screen-sized copies are what ${PRODUCT_NAME} shows. The print-size copy is never shown on screen: it is the copy you get when you download a photo, and anyone who can see a photo in its gathering can download it (Terms, section 9). We keep it from the start in slower, cheaper storage, because it is rarely read.`,
+  `We also keep a backup of the print-size copy, in separate storage that ${PRODUCT_NAME} never shows or sends anyone, only so that we can put photos back if something goes wrong on our side. When a photo is deleted, its backup is deleted with it, at the same moment as its other copies: the backup is never a way to bring back a photo someone deleted.`,
   `6. What deleting your account does`,
   `Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.`,
   `Deleting your account is anonymization, not erasure of everything you touched. The difference matters, and we would rather over-explain it.`,
@@ -225,7 +231,7 @@ const PRIVACY = [
   `A group you were admin of passes to its longest-serving co-admin, or has no admin if it has none. If you were a co-admin, you no longer are.`,
   `A gathering you hosted has no host from then on; its co-hosts go on running it. If you were a co-host, you no longer are.`,
   `Anything you kept is kept by nobody. What is in it stays, but nobody can add new photos to it.`,
-  `It can't be undone. Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation runs out and its record is cleared (section 5). If you are invited again and sign up with the same address, that makes a new account with no access to anything from before.`,
+  `It can't be undone. Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation runs out and its record is cleared (section 5). Our hosting provider's backups of the database, kept for up to 7 days (section 5), still hold it until they run out. If you are invited again and sign up with the same address, that makes a new account with no access to anything from before.`,
   `7. Companies that help us run ${PRODUCT_NAME}`,
   `We use other companies to run ${PRODUCT_NAME}. They act on our instructions, and only for these purposes:`,
   `Who`,
@@ -264,7 +270,7 @@ const PRIVACY = [
   `About advertising, since we would rather be straight with you than make a promise we might have to take back. We mean to be paid by the people who use ${PRODUCT_NAME}, not by advertisers, so that we never have to sell attention or data. That is a business bet, and if it fails, the alternative to advertising is not a purer ${PRODUCT_NAME}; it is no ${PRODUCT_NAME}. So we are not promising never. What we do promise: we will not start without telling you in advance, and any new use will apply going forward, never reaching back to what you have already added unless you agree to it separately. Selling your personal information and using your photos to train AI models are different, and those we do not intend to do at all.`,
   `12. Contact`,
   `privacy@coveykeep.com · 4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 7`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 8`,
 ]
 
 const PRIVACY_STRONG = [
@@ -312,6 +318,7 @@ const PRIVACY_STRONG = [
   `The record of each sign-in, with its browser description, is kept until you delete your account`,
   `three copies`,
   `The print-size copy is never shown on screen: it is the copy you get when you download a photo`,
+  `We also keep a backup of the print-size copy`,
   `anonymization`,
   `Deleted outright:`,
   `Erased from your record:`,
@@ -339,7 +346,8 @@ const PRIVACY_EM = [`never`]
 
 const PRIVACY_EMAILS = ['privacy@coveykeep.com', 'privacy@coveykeep.com', 'privacy@coveykeep.com']
 
-const PRIVACY_COUNTS = { h2: 14, h3: 12, ul: 9, li: 39, table: 3, th: 7, td: 66, hr: 2 }
+// td 68 since CK-114 (66 before): section 5's table gains the database's backups row.
+const PRIVACY_COUNTS = { h2: 14, h3: 12, ul: 9, li: 39, table: 3, th: 7, td: 68, hr: 2 }
 
 test('the page is the Privacy Policy: its heading, then every heading, paragraph, list item and table cell of the draft, in order, as literals', () => {
   renderPolicy()
@@ -381,7 +389,7 @@ test('the address is a mailto: link wherever it stands, and nothing else in the 
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderPolicy()
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 7`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 8`)
 })
 
 test("no placeholder and no 'private test' on the page", () => {

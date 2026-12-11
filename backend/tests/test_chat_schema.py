@@ -70,9 +70,10 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # fix-up's one more to 501; CK-108's one data line on a destroyed
 # photograph's words (tests/test_destroyed_words.py) to 502; CK-109's six on
 # the deletion links (tests/test_account_deletion_link.py) to 508; CK-111's
-# eight on the first account's invitations (tests/test_first_account.py) to 516.
+# eight on the first account's invitations (tests/test_first_account.py) to 516;
+# CK-114's five on the photo backup (tests/test_backup.py) to 521.
 assert 458 + NEW_LINES == 484
-assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8
+assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 == 521
 
 
 async def _sql(db_session_factory, sql: str, params: dict | None = None) -> None:
@@ -161,7 +162,7 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
     # being 0040, at CK-109, the head being 0041, and at CK-111, 0042.
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0042",
+        "head": "0043",
         "columns": {"kind:NO", "body:YES", "removed_by_person_id:YES"},
         "post_kind": 1,
         "label": 1,

@@ -257,7 +257,8 @@ def test_the_script_takes_nothing_on_the_command_line_and_names_no_logger():
 
 
 def test_the_verifier_counts_eight_lines_more():
-    assert VERIFIER_TOTAL == 508 + NEW_LINES == 516
+    # And CK-114's five on the photo backup (tests/test_backup.py) since: 521.
+    assert VERIFIER_TOTAL == 508 + NEW_LINES + 5 == 521
 
 
 def _assert_green() -> str:

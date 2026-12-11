@@ -1,11 +1,18 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.148.1
-**Last Updated:** 2026-12-10
+**Version:** 1.149.0
+**Last Updated:** 2026-12-11
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.149.0** (2026-12-11): Phase CK-114 — **a backup of every photo for CoveyKeep's own failures, deleted with its photo, a restore script, and version 8** — Steven's decision of 2026-12-10 (WON 1.427.0), the kickoff approved the same day: Q1 as drafted, with the Terms' two sentences (THE WORDS 7 and 8) added and approved, the drafts committed at Hub `0586122` (privacy 0.13.0, terms 0.12.0); Q2 (a), a restore drill on the dev deploy after the push (Hub `reference/backend/media-pipeline.md` 1.38.0 §5.20; `database-schema.md` 2.49.0, migration 0043 and decision 60; `reference/operations/deploy.md` 1.19.0; `api-reference.md` 1.61.0; `components.md` 1.71.0). Rule 1 moved the entries 1.146.0 and 1.145.0 to `CLAUDE-history.md` — two, because 1.148.1, a patch, moved none and left five — which takes 1.31.0 with the version-7 Deploys bullet beside them, moved VERBATIM before rule 2 rewrote it. **Backend, both blueprints and the two pages; one migration:**
+  - **new:** `alembic/versions/0043_media_backed_up_at.py` (`media.backed_up_at`, nullable, no default, nothing backfilled); `scripts/restore_from_backup.py` (a worker's Shell: `--check`, the default, changes nothing and prints counts and ids; `--apply --media <id>` / `--all-missing` asks once, then, holding each photo's row, puts the archival layer back as the backup's bytes and renders the web and thumbnail again through `processing.render_cover_layers`, moving each layer's `size_bytes` and the gathering's `total_bytes` by the difference in one transaction; a lost copy's stamp cleared for the pass); `tests/test_backup.py` (29) and `tests/test_restore_from_backup.py` (11);
+  - **changed:** `config.py` (`WorkerSettings.r2_bucket_backup`, required — the worker's seven, the rule rewritten: a bucket's name grants nothing, the token's scope reaches the bucket; `Settings` gains nothing); `storage.py` (`backup_key`, the published archival key in the other bucket; `BACKUP_STORAGE_CLASS` `STANDARD_IA`; put, head, read, delete and list in the backup bucket and the worker's published read, head and list, all through `WorkerClient` alone, which knows three buckets); `ingest.py` (the copy written after the three published objects and before `ready`, on the same ladder, `backed_up_at` in the ready settle's one statement; the copy deleted in the destruction's step 1 after the three, unconditionally, and the stamp cleared at `destroyed`; `delete_failed_backup` after a dead-letter; the backup pass, `backup_pass` and `back_up_one`); `worker.py` (the pass from an idle poll, always on, `BACKUP_BATCH` 10, `BACKUP_INTERVAL` 15 min once nothing waits, again at the next idle poll while it finds more; the startup line names the bucket); `models/media.py`; `verify_schema.py` (head 0043, 521: three shape and two data lines, one informational count); `render.yaml` and `render.production.yaml` (each worker's `R2_BUCKET_BACKUP`, `coveykeep-dev-backup` and `coveykeep-prod-backup`); `TOS_VERSION` 8 in `app/api/deps.py` and `lib/api.ts`; `lib/terms.ts` (`TERMS_EFFECTIVE` December 11, 2026, the day of this commit — the planning session moves it if the push is later; version 7's was December 10); `routes/Privacy.tsx` and `routes/Tos.tsx` (THE WORDS 1 to 6 and 7 and 8, *Version: 8*);
+  - **tests moved, each with its reason:** the worker's settings (seven required, eight fields: `test_worker.py`, `test_billing.py`); six stage lists (a backup write before `ready`, a backup delete after a dead-letter and in the destruction: five in `test_worker.py`, one in `test_destruction.py`); `WorkerClient`'s third bucket (`test_storage.py`, `test_destruction.py`); the blueprint's worker list (`test_production_blueprint.py`, 25 with the new one); the verifier's count and head in sixteen files (516 → 521, 0042 → 0043; a downgraded tally +5, the five lines failing where the column is absent); `test_subprocess_limits.py`'s list; version 8 — `test_auth.py` (8 current, 7 the stale bundle's, a new test, 9 refused), `test_terms_acceptance.py` (8 current, 7 the old bundle's and every dev account's), `routes/tos.test.tsx`, `routes/privacy.test.tsx`, `routes/terms-screen.test.tsx`, `routes/plans-offered.test.tsx`, and `routes/tos.test.tsx`'s effective date;
+  - **untouched:** every route, body and screen but the two pages' words and the version; the API's three credentials and its `Settings`; covers, quarantine and the database (not backed up, each for its reason); both locks; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1411 backend tests** (1369 before) **and 2144 frontend tests in 103 files**, as before: the version pins moved and none was added. Red first against `6d0c8ca`: every new backend test red but one guard that holds by design (the API imports no backup call). **13 of 13 mutations caught**, each a plant restored by sha256 and failing a named test: `ready` without the backup write; `backed_up_at` in a second statement; the destruction committing before the backup's delete; the backup's delete dropped; the pass writing without its guard; the restore re-encoding the archival layer; the restore leaving `total_bytes` unmoved; `R2_BUCKET_BACKUP` on either API, or off the production worker, or on `Settings`; `TOS_VERSION` left at 7 on either side. **The race (THE DESIGN E): the pass holds the row** — `SELECT … FOR UPDATE SKIP LOCKED`, the guard read under it, the copy written while held — so a mark waits for it or is seen by it, both orders staged, and no copy outlives its photo across a crash at any step. Migration: upgrade, `alembic check` clean at 0043, a round trip, the verifier 521/0 on the dev DB with the shell's placeholders. The rendered `/tos` and `/privacy` against the drafts at `0586122` by a parser of its own: no difference but the date. The cutover runbook revised (Steps 0, 2, 6 and 8; its check PASS). Not pushed. **Before the push, Steven's**: `coveykeep-dev-backup` made (no CORS, no rule), a new dev worker token scoped to the three dev buckets in `covey-keep-worker`'s Environment, the old one deleted once it is Live. **A migration, so the verifier is owed on the deploy**: head 0043, 521. **After the push every dev account meets the terms screen**; production opens on 8. Report: `D:\projects\temp\CK-114-report.md`.
 - **1.148.1** (2026-12-10): CK-113's fix-up — **the old Netlify address goes to the app, production's database takes internal connections alone, and a restore under a Blueprint** — at Steven's word of 2026-12-10, *"Fix them first"*, after the planning session's review of the report (Hub `reference/operations/deploy.md` 1.18.1). A patch, so no entry moves. **`netlify.toml`** gains one rule before the SPA fallback: `https://covey-keep.netlify.app/*` to `https://app.coveykeep.com/:splat`, 301, forced — the report's finding 1, which 1.148.0 found and left; a host-qualified `from` is Netlify's documented way to reach one domain, and its docs name no branch deploy, deploy preview or permalink, so the push to `develop` is the live check that `develop--covey-keep.netlify.app` still serves the dev app. **`render.production.yaml`**: `ipAllowList: []` on `covey-keep-db-prod`, the Blueprint spec's *Only allow internal connections*, so the verifier on production runs from its API's Web Shell alone; `render.yaml` untouched. **The Hub's restore paragraph** accounts for the Blueprint's sync: a point-in-time restore is put in service by naming the new instance in `render.production.yaml`, merged to `main`, never by a dashboard edit a sync puts back. **Tests**: new `tests/test_netlify_redirects.py` (5, `tomllib`: the rule exactly, before the fallback, the fallback unchanged, no other rule naming a host, the build settings), and one in `test_production_blueprint.py` (24); red first against `719b61e`, the four new rules failing; **two mutations**, the rule moved after the fallback and the list dropped, each caught by its named test and restored by sha256. No route, model, migration, screen, word or lock; the frontend's source untouched. Not pushed. Report: `D:\projects\temp\CK-113-report.md`, its Fix-up section.
 - **1.148.0** (2026-12-10): Phase CK-113 — **the cutover: production's own Blueprint, and the records going live makes false** — approved by Steven on 2026-12-10, the four questions as recommended: Q1 (a), a second file, `render.production.yaml`, its own Blueprint on `main`, its resources `covey-keep-api-prod`, `covey-keep-worker-prod` and `covey-keep-db-prod`; Q2 (a), the passkey domain `coveykeep.com` and the origin `https://app.coveykeep.com`; Q3, the database `basic-256mb`, with point-in-time recovery as its backup; Q4 (a), one `@example.com` throwaway after Steven's own first account (Hub `reference/operations/deploy.md` 1.18.0; `reference/architecture/overview.md` 1.9.0; `decisions/2026-08-31-private-alpha-scope.md` 1.13.0, RETIRED; `decisions/2026-08-19-transactional-email-provider.md` 1.1.0 and `decisions/2026-08-20-browser-session-storage.md` 1.3.0, AMENDED). Rule 1 moved the entry 1.144.0 to `CLAUDE-history.md`, which takes 1.30.0 with six Deploys bullets beside it, moved VERBATIM before rule 2 rewrote them. **Two blueprints, one test file and two comments; no route, model, migration, screen, word or lock:**
   - **new:** `render.production.yaml` — the API (the `preDeployCommand` its alone), the worker (none, ever) and the database (Postgres 16 written out, `basic-256mb`), every service off `main` and built and run as dev's; the origin, the two base URLs, the passkey domain and `EMAIL_MODE: provider` as plain values; `SESSION_SECRET` `generateValue: true`; production's two buckets; `BILLING_MODE: "off"` and no `STRIPE_*` key; nine `sync: false` slots, `R2_WORKER_*` on the worker alone; `tests/test_production_blueprint.py` (23: the two files read as YAML, and the API and the worker booted from the production file's values);
@@ -20,23 +27,7 @@
   - **untouched:** every word, behaviour, route and request; Settings' delete card; the Hub, whose sentences still hold.
 
   **2144 frontend tests in 103 files** (2142 before); the backend untouched at 1340. Red first against `3390554`: both new tests. **Three mutations**, the old negative margin put back, the card's rule dropped and the empty line `display: none`, each caught by its test and restored by sha256. Measured in headless Chrome against a local API, an account made with version 6, at 320, 375 and 1200 in light and dark, this tree's `App.css` beside `3390554`'s swapped into Vite's style element: the three buttons 12 and 12 apart with nothing open (22 and 12 before), the download area 48px (58), the empty line 0px tall, `position: absolute`, displayed and visible; *There are no photos for you to download.* 10px below its button and 12px above *Delete your account*; the card 10px below its button (34), its lines 12px apart before and after *Email me the link* (0), as Settings' card's are; Settings' delete card box for box identical in all six. Build and lint clean (`index-D5u-EbzL.js`, 1090.22 KiB precache). Not pushed. Report: `D:\projects\temp\CK-112-report.md`, its Fix-up section.
-- **1.146.0** (2026-12-10): Phase CK-112 — **version 7 published: the Terms of Service and the Privacy Policy, and asking again when they change** — approved by Steven on 2026-12-09: Q1 as drafted, the operator *Paper Goose Co, LLC, doing business as CoveyKeep*; Q2 (a), the screen after sign-in; Q3 as drafted, the screen's words (Hub `decisions/2026-08-31-private-alpha-scope.md` 1.12.0, §3.1 version 7 and §4 BUILT; `reference/backend/api-reference.md` 1.60.0; `reference/frontend/components.md` 1.70.0). Rule 1 moved the entry 1.142.0 to `CLAUDE-history.md`, which takes 1.28.0 with the old `/tos` Gotcha beside it. **Backend and frontend; no migration, nothing stored that was not, no environment variable:**
-  - **the pages:** `/tos` the Terms of Service and a new `/privacy` the Privacy Policy, the Hub's `legal-drafts/terms-of-service-draft.md` 0.11.0 and `privacy-policy-draft.md` 0.12.0 at `fdb0733`, from the first section to the last line, word for word, frameless and readable signed out; the effective date, December 10, 2026, in a new `lib/terms.ts`; the checkbox's approved label in a new `components/TermsLabel.tsx`, on sign-in and the screen;
-  - **the gate:** `TOS_VERSION` 7 on both sides, its backend home moved to `app/api/deps.py` (`auth.py` imports `deps.py`, so the gate reading it from `auth.py` would be a cycle); `get_auth_context` refuses a person whose newest acceptance is not 7 with 403 `terms_not_accepted` (the code-bearing shape), after the 401s and after the slide, the newest a scalar subquery in the person's own statement; `get_auth_context_before_terms` on exactly seven routes; `POST /me/terms-acceptance`, a strict integer, the person's row locked so two presses write one row; verify writing the acceptance for an existing account whose link carried a newer version; `/auth/me`'s `terms_current`;
-  - **the screen:** a new `components/TermsScreen.tsx`, drawn by `RequireAuth` in place of every signed-in page while `terms_current` is exactly false, and first by the three landings, their tokens kept, `/groups/join`'s preview waiting for the auth state; the download run lifted out of `DownloadSelection.tsx` into a new `components/useDownloadRun.ts`, its two callers each drawing their own controls and choosing focus; `lib/frame.ts::listGatherings` exported for it; the first-load time zone capture an effect that waits for the terms;
-  - **tests:** new `test_terms_acceptance.py` (13), `routes/tos.test.tsx` rewritten (8), new `routes/privacy.test.tsx` (10) and `routes/terms-screen.test.tsx` (16); moved, each with its reason: `test_auth.py`'s two version pins (7 current, 6 the stale-bundle case, 8 refused), `test_sign_up_by_group_link.py`'s body (an account made with 6 is refused the link's join), `test_billing_mode.py`'s `/auth/me` keys, `page-not-available.test.tsx`'s `/tos` heading, `plans-offered.test.tsx`'s sign-in body;
-  - **untouched:** every other word on every screen and in every email; both locks; the validator's lower bound; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
-
-  **1340 backend tests** (1326 before) **and 2142 frontend tests in 103 files** (2119 in 101 before). Red first against `13615f8`: all 13 new backend tests red; of the new frontend tests, every one red but three that held by design (no screen for `true` and for a body without the field, and no placeholder on the inert privacy page). **14 mutations, each compiling and caught by a named failing test, each restored by sha256.** Measured in headless Chrome against a local API (`D:\projects\temp\CK-112-measure\`), an account made by asking a link with version 6: the screen at 375 and 1200 with only `/auth/me` asked, no frame and focus on the `<h1>`; the decline path saving a photo and asking for the deletion link; no request outside the seven; Accept landing on `/groups`; both pages at 320, 375 and 1200 no wider than the window, tables included; the label's two links 20px tall, *Terms of Service* wrapping onto two lines at 375 (reported); the rendered text against the drafts by a parser of its own, 113 and 187 blocks, no difference but the date. Not pushed. **After the push every dev account meets the screen at its next visit.** **The deploy window**: a new bundle on the old API shows no screen and its sign-in's 7 is a 422 until Render is live; an old bundle on the new API is refused 403 until the update notice's Reload. Report: `D:\projects\temp\CK-112-report.md`.
-- **1.145.0** (2026-12-06): CK-111's fix-up — **a profile's answer keeps the rest of the person** — at Steven's word of 2026-12-06, *"Fix it first"*. Rule 1 moved the entry 1.141.0 to `CLAUDE-history.md`, which takes 1.27.0. **Frontend alone; one new module, three edits and two test files:**
-  - **the defect:** `PATCH /me/profile` answers the profile alone (`_profile_body`: `id`, `display_name`, `email`, `timezone`, `updated_at`), and two places put that answer in the person's place whole — the provider's first-sign-in time zone capture, on every new account's first load, and Settings' profile save — so under `stripe` either one dropped `plans_offered` and `account_id`, and You's Your plan row, Settings' Your plan section and `/plan` were gone until the next full load;
-  - **new:** `auth/profile.ts::mergeProfile` — the answer's fields over the person held now, everything else kept; nothing held (a sign-out while the request waited), or another person held, writes nothing — the one copy both sites use, each as a functional update, so it reads the person held when the answer lands;
-  - **changed:** `AuthContext.tsx` (the capture merges); `context.ts` (`updatePerson` takes a person, as before, or setState's functional form); `Settings.tsx` (the save merges through it). Not a merging `updatePerson`: You's Try again and an email change's outcome hand it a whole `/auth/me` person, You's while none is held, which a merge that writes nothing then would break; the functional form also keeps every hand-built test context compiling, no fixture moved;
-  - **tests:** new `routes/profile-answer.test.tsx` (2, through the real route table and the real `AuthProvider`) and `auth/profile.test.ts` (3);
-  - **untouched:** every word, route and request; the backend; the Your plan convention and the Hub, whose sentences still hold.
-
-  **2119 frontend tests in 101 files** (2114 in 99 before); the backend untouched at 1326. Red first against `c5c40ee`: both route tests, You's row and Settings' section gone once the answer landed. **Two mutations**, the old replace put back where a person is held, one at each site, each compiling and caught by its own test, each restored by sha256. Build and lint clean (`index-BeM-UbpT.js`, 1029.77 KiB precache). Found and left: the first full run failed one test, `focus-reads.test.tsx`'s group calendar not-found focus, which passed alone three times and in the second full run, 2119 of 2119 — a flake under load this change does not touch. Not pushed; the push carries `c5c40ee` and this. Report: `D:\projects\temp\CK-111-report.md`, its Fix-up section.
-- *The 65 changelog entries that stood here — versions **1.144.0 down to 1.85.0** (2026-12-05 back to 2026-10-27), Phases CK-78 to CK-111 with CK-105's fix-up and CK-110's first, second and third, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0 and 1.144.0 at 1.148.0; nothing in them was rewritten.*
+- *The 67 changelog entries that stood here — versions **1.146.0 down to 1.85.0** (2026-12-10 back to 2026-10-27), Phases CK-78 to CK-112 with CK-105's fix-up, CK-110's first, second and third and CK-111's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, and 1.145.0 and 1.146.0 at 1.149.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -580,6 +571,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + download (CK-110: the viewer's Download on both paths, the select mode and its batches, the names; no link in the markup)
                    # + the plans and the link (CK-111: four surfaces by plans_offered, /plan the catch-all's, the parked link in the sign-in body)
                    # + the terms (CK-112: both pages word for word against the drafts, the label's links, the screen by terms_current, accepting, the decline path, the landings)
+                   # + version 8 (CK-114: both pages word for word against the drafts at 0586122; TOS_VERSION 8)
 ```
 
 ### Dev database (repo root)
@@ -631,9 +623,12 @@ python scripts/invite_first_account.py   # the first account's invitation (CK-11
                                  # the address, shows it back, writes one row on a y;
                                  # refuses once a real account exists; run once, in the
                                  # production API's Web Shell, at the cutover (Deploys)
+python scripts/restore_from_backup.py   # the photo backup (CK-114), in a WORKER's Shell: --check
+                                 # (default: counts and ids, nothing changed), or --apply --media <id> /
+                                 # --all-missing (asks once; puts back lost layers from the backups)
 python -m app.worker             # the ingest worker (CK-35; processing since CK-36):
                                  # poll forever — Render's start command; reads
-                                 # WorkerSettings (six vars; the two R2_WORKER_*
+                                 # WorkerSettings (seven vars; the two R2_WORKER_*
                                  # halves from the SHELL, never .env). Since CK-36
                                  # it decodes, strips EXIF, writes three layers and
                                  # deletes the original AFTER the ready commit.
@@ -690,6 +685,8 @@ python -m app.worker --once      # drain what is claimable now, then exit
                                  # job of each ladder per pass; --once exits when
                                  # both are idle. Its lines say `cover image <id>`.
                                  # Since CK-102 each sweep pass first DELETES the chat's held messages past REMOVED_BIN, in one statement.
+                                 # Since CK-114 each `ready` waits on a BACKUP of the archival layer (R2_BUCKET_BACKUP),
+                                 # a destruction deletes it, and an idle poll's backup pass copies what still waits.
 python tests/fixtures/media/make_fixtures.py   # regenerate the GPS-bearing test
                                  # fixtures (synthetic pixels, a public landmark)
 ```
@@ -804,7 +801,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   (CK-113): the buckets `coveykeep-prod-quarantine` and `coveykeep-prod`, three
   tokens of its own typed at its Blueprint's creation, the quarantine lifecycle
   rule and both CORS policies copied from dev's with `https://app.coveykeep.com`
-  alone; the third bucket, `coveykeep`, is referenced by nothing. **After a
+  alone; the third bucket, `coveykeep`, is referenced by nothing. **Each deploy
+  has a BACKUP bucket too** (CK-114; the photo backup bullet below),
+  `coveykeep-dev-backup` and `coveykeep-prod-backup`: the worker's alone, its
+  token scoped to its three buckets; never this service's. **After a
   deploy, and after any change to a token or bucket, Steven runs
   `python scripts/verify_r2_credentials.py` from the Web Shell of the API it
   concerns** (`cd ~/project/src/backend`) — the credentials never leave Render, the
@@ -1144,17 +1144,18 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `NOT_READY` — the database unreachable or unmigrated — keeps the 5 s
   idle interval DELIBERATELY, because picking up the moment the schema
   lands is exactly the behaviour the sentence before this one describes.
-  Its environment is **six
-  variables, exactly, REQUIRED — plus, since CK-59, one optional boolean,
-  `SWEEP_ENABLED`, the bin sweep's switch, off by default; the count
-  changed and the rule did not, because a boolean grants no powers**
-  (`WorkerSettings` in `config.py`): `DATABASE_URL`
-  (`fromDatabase`), `R2_ENDPOINT_URL` (`sync: false`), the two bucket
-  names, `R2_WORKER_ACCESS_KEY_ID` / `R2_WORKER_SECRET_ACCESS_KEY`
-  (`sync: false`) — **not `SESSION_SECRET`, not `R2_UPLOAD_*`, not
-  `R2_SERVE_*`**, for which it has no field; and **`R2_WORKER_*` must never
-  be entered in `covey-keep-api`'s dashboard** (read-write on both buckets,
-  the combination the split prevents, invisible to the verifier script).
+  Its environment is **seven
+  variables, exactly, REQUIRED, plus one optional boolean, `SWEEP_ENABLED`,
+  the bin sweep's switch, off by default; neither a bucket's name nor a
+  boolean grants a power — the worker token's scope is what reaches a
+  bucket** (`WorkerSettings` in `config.py`): `DATABASE_URL`
+  (`fromDatabase`), `R2_ENDPOINT_URL` (`sync: false`), the three bucket
+  names (quarantine, published and the backup, `R2_BUCKET_BACKUP`),
+  `R2_WORKER_ACCESS_KEY_ID` / `R2_WORKER_SECRET_ACCESS_KEY` (`sync: false`)
+  — **not `SESSION_SECRET`, not `R2_UPLOAD_*`, not `R2_SERVE_*`**, for which
+  it has no field; and **`R2_WORKER_*` must never be entered in
+  `covey-keep-api`'s dashboard** (read-write on all three buckets, the
+  combination the split prevents, invisible to the verifier script).
   A service created from the blueprint with `sync: false` slots boots once
   into failure by design: set the values in the worker's own dashboard,
   then redeploy — harmless there (no request depends on it), never
@@ -3215,22 +3216,24 @@ is Steven's call, not a session's: `.env` is Steven's file.
   version. Detail: `reference/backend/api-reference.md` 1.58.0;
   `reference/backend/media-pipeline.md` 1.37.0 §5.19;
   `reference/frontend/components.md` 1.67.0, the Photographs convention.
-- Version 7, and asking again (CK-112; no migration; backend and frontend):
-  **the published Terms of Service at `/tos` and Privacy Policy at
-  `/privacy`, accepted with one checkbox, and every account whose newest
-  acceptance is older asked again after sign-in** (Steven's approval of
-  2026-12-09; Hub `decisions/2026-08-31-private-alpha-scope.md` 1.12.0,
-  §3.1 and §4 BUILT). **The pages** are the Hub drafts
-  `legal-drafts/terms-of-service-draft.md` 0.11.0 and
-  `privacy-policy-draft.md` 0.12.0 at `fdb0733`, from the first section to
-  the last line, word for word; the operator is Paper Goose Co, LLC, doing
-  business as CoveyKeep; the effective date, December 10, 2026, is
+- The published terms, and asking again (CK-112; version 8 since CK-114; no
+  migration for either): **the Terms of Service at `/tos` and the Privacy
+  Policy at `/privacy`, accepted with one checkbox, and every account whose
+  newest acceptance is older asked again after sign-in** (Steven's approvals
+  of 2026-12-09 and 2026-12-10; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  §3.1 and §4). **The pages** are the Hub drafts
+  `legal-drafts/terms-of-service-draft.md` 0.12.0 and
+  `privacy-policy-draft.md` 0.13.0 at `0586122` — version 8, version 7's text
+  with the photo backup and the database's backups — from the first section
+  to the last line, word for word; the operator is Paper Goose Co, LLC, doing
+  business as CoveyKeep; the effective date, December 11, 2026 (version 7's
+  December 10), is
   `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
   agree to the Terms of Service, and I've read the Privacy Policy.*
-  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 7** on both sides, its
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 8** on both sides, its
   backend home `app/api/deps.py`; the validator still
   `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
-  person whose newest acceptance is not 7 with 403 `terms_not_accepted`,
+  person whose newest acceptance is not 8 with 403 `terms_not_accepted`,
   after the 401s and after the slide, the newest read in the statement that
   loads the person, so no request gains a statement;
   `get_auth_context_before_terms` serves exactly seven routes — `GET
@@ -3238,7 +3241,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
   `POST /gatherings/{id}/media/downloads` — and
   `tests/test_terms_acceptance.py` enumerates every route, so another is a
-  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 7}`,
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 8}`,
   a strict integer, one row when the newest is older and nothing when
   current, 204; a sign-in whose link carried a newer version than the
   person's newest writes it too. `/auth/me` carries `terms_current`. **The
@@ -3247,14 +3250,54 @@ is Steven's call, not a session's: `.env` is Steven's file.
   or download the photos you can see (the grid's run, one copy in
   `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
   and the three invitation landings draw it first, their tokens kept; the
-  first-load time zone capture waits for it. **After the push every dev
-  account meets the screen at its next visit**: every one accepted 1 to 6.
-  **The deploy window**: a new bundle on the old API reads no
-  `terms_current` and shows no screen, and its sign-in sends 7, a 422 until
-  Render is live; an old bundle on the new API is refused 403 on nearly
-  every request until the update notice's Reload, and its sign-in sends 6,
-  recorded truly. Detail: `reference/backend/api-reference.md` 1.60.0;
-  `reference/frontend/components.md` 1.70.0, the terms convention.
+  first-load time zone capture waits for it. **After CK-114's push every dev
+  account meets the screen at its next visit**: every one accepted 1 to 7;
+  production opens on 8, so the family accepts once. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 7, and its
+  sign-in sends 8, a 422 until Render is live; an old bundle on the new API
+  is refused 403 on nearly every request until the update notice's Reload,
+  and its sign-in sends 7, recorded truly. Detail:
+  `reference/backend/api-reference.md` 1.61.0;
+  `reference/frontend/components.md` 1.71.0, the terms convention.
+- The photo backup (CK-114; migration 0043; backend, both blueprints and the
+  terms): **a copy of every photo's print-size layer in a private third
+  bucket the worker alone reaches, written before the photo is `ready` and
+  deleted with it** — for CoveyKeep's own failures, never a person's
+  (Steven, 2026-12-10; Hub `reference/backend/media-pipeline.md` §5.20,
+  `database-schema.md` decision 60). **The bucket**: `coveykeep-dev-backup`
+  and `coveykeep-prod-backup`, private, no CORS, no lifecycle rule;
+  `R2_BUCKET_BACKUP` on the worker alone, a plain value in each blueprint,
+  and each deploy's worker token scoped to its three buckets — Steven's, in
+  the dashboard, **before the push that declares it** (pushed without it, the
+  worker's writes are refused and CK-57's release holds every new photo at
+  `uploaded`, never dead-letters one). The API has no field, name or key for
+  it (pinned in `config.py`'s tests and both blueprints'). **The key** is
+  `storage.backup_key(id)`, the published archival key in the other bucket;
+  every backup write Infrequent Access. **Written before `ready`**:
+  `ingest.handle_claimed` puts the archival rendition's bytes after the three
+  published writes, on the same ladder, and the ready statement itself stamps
+  `media.backed_up_at`, never a second statement. **The backup pass**
+  (`ingest.backup_pass`, run by `app/worker.py` from an idle poll, always on,
+  `BACKUP_BATCH` 10 a pass, again at the next idle poll while it finds more,
+  else after `BACKUP_INTERVAL`, 15 minutes) copies every `ready` photo still
+  unstamped — the ones ready before 0043, and a lost copy the restore script
+  re-opened — **under the row's lock**, so a mark waits for it or is seen by
+  it, and no copy outlives its photo across a crash at any step; one INFO
+  line a pass, counts alone; `--once` drains it. **Deleted with its photo**:
+  `ingest.handle_destroying` deletes the copy after the three published
+  objects, unconditionally, before `destroyed` is committed, and the settle
+  clears the stamp — Delete permanently and the bin sweep alike; after a
+  dead-letter commits, any copy an earlier attempt left goes too. **Not
+  backed up**: covers (an uploaded one can be uploaded again; a chosen one is
+  a backed-up photo), the database (Render's point-in-time recovery),
+  quarantine (nothing past a day). **The restore**:
+  `python scripts/restore_from_backup.py` in a WORKER's Shell — `--check`,
+  the default, changes nothing and prints counts and ids (orphans must be 0);
+  `--apply --media <id>` or `--all-missing` asks once, then, holding each
+  photo's row, puts back the archival layer as the backup's bytes and renders
+  the other two again, moving the record by the difference. **A migration, so
+  the verifier is owed on the deploy**: head 0043, 521. The terms say it in
+  version 8 (the bullet above).
 - Browser session (CK-6, lifetime CK-9): `/auth/verify` 302s to
   `${APP_BASE_URL}/auth/callback#token=<jwt>` — the JWT rides the URL
   **fragment**, never the query string; the frontend stores it in
@@ -3282,7 +3325,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   file's; never change it as a side effect of another change. **The
   rollback is that line set back to `console`**, which prints every
   message, real addresses and links included, to the log and makes the
-  Privacy Policy false (version 7 says every email goes through Resend) —
+  Privacy Policy false (version 8 says every email goes through Resend) —
   a rollback that outlasts an incident owes the terms a new version. Console stays the code default,
   so a local run and the suite print.
 - **Verifying a deployed migration (CK-13.1):** a green deploy proves `alembic
@@ -3313,9 +3356,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `https://api.coveykeep.com`, built by Steven from the cutover runbook: its own
   Blueprint, database, buckets, tokens and email key; `BILLING_MODE` `"off"` and
   no Stripe key; the bare domain and `www` redirected to the app by a temporary
-  302 at Cloudflare until the landing page comes; backups by Render's
-  point-in-time recovery, and none for R2 (Hub `reference/operations/deploy.md`,
-  *Backups and restore*). **A merge to `main` is a production release**, made on
+  302 at Cloudflare until the landing page comes; the database's backups by
+  Render's point-in-time recovery, and since CK-114 the app's own backup of
+  every photo's print-size copy in `coveykeep-prod-backup` (the photo backup
+  bullet above; Hub `reference/operations/deploy.md`, *Backups and restore*). **A merge to `main` is a production release**, made on
   Steven's word after the dev deploy's checks.
 
 ## Gotchas & lessons learned
@@ -3340,7 +3384,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
 - ⚠️ **A navigation in React Router 7 is a transition; an auth or session change made in the same handler is urgent and renders first, so a guarded route can redirect before the navigation lands — never clear a session in the same tick as navigating away from a guarded route.** `useNavigate()` ends in `MemoryRouter`'s / `BrowserRouter`'s location update, which both wrap in `React.startTransition` (unless `useTransitions === false`), so the new location is low-priority work; `clearToken()` notifies `lib/session.ts`'s listeners and `AuthProvider`'s subscriber calls `setStatus('signedOut')`, an urgent update. React renders the urgent update alone first — the route still the old one — so `RequireAuth` on that route sees signed-out, renders `<Navigate to="/" replace />`, and that navigation supersedes the pending one. From CK-8 to CK-76.1 `Settings.tsx::handleDelete` did exactly this — `navigate('/account-deleted')` then `clearToken()`, with a comment promising one batched render — and a person deleting their account landed on the sign-in form at `/` with no explanation (CK-76's observation 1, six samples; CK-75's checks had seen it and could not tell why). The lockfile has carried `react-router` 7.18.2 and React 19.2.8 since CK-6, so the batching was never real: nothing drove the deletion through the real route table with `RequireAuth` until `routes/account-deleted.test.tsx`, whose red run read `/`, the sign-in form and `signedOut`. Three rules. **(1)** A handler on a guarded route that must end the session navigates and does nothing else; the destination — an unguarded route — ends the session once it has rendered, on a one-shot signal carried in the navigation's state (`ACCOUNT_DELETED_SIGNAL`, `lib/accountDeleted.ts`), and spends the signal by replacing the entry's state, so a reload, Back or a later visit finds none; a direct visit to the destination never signs anyone out. **(2)** A signal in navigation state rides the history entry, which outlives the session it ends: it carries no id, no email and no token, ever (pinned as the exact object and by a source scan). **(3)** A test of a flow that crosses a guard renders the REAL route table with the REAL `AuthProvider` over the real session store — a component rendered alone under a fake context value cannot see the ordering, which is how `routes/settings.test.tsx`'s three stayed green beside the defect — and `useTransitions={false}` on the router is not the fix: it would make every navigation urgent to win one race. The same holds for `authFetch`'s 401 rule: a 401 arriving while a guarded route is on screen clears the token urgently and bounces, so the window between a deletion's 204 and the clear must hold no request (the test's server answers 401 to everything after the deletion, and the log holds nothing after `POST /me/delete`). (CK-76.1.)
 - ⚠️ **A catch-all route that navigates destroys the address it caught — a fragment-carried token included — so it renders and never redirects; and a backend that mints a URL into a route not yet built says only that the route doesn't exist yet, never where the link lands.** From CK-6 to CK-75.1 `App.tsx`'s last route was `<Route path="*" element={<Navigate to="/" replace />} />`: any address the running bundle had no route for was replaced with `/` — path, query and fragment — and `/` sent a signed-in person on to `/home`. Two faces of one line: a route the deploy did not have yet (CK-75's `/groups/invitations/accept#token=…`, which check `(jo)` watched lose its token on a CURRENT bundle, 2026-10-23) and a route a stale bundle did not have yet (`/plan` typed into an open tab at CK-74's checks showed Welcome until the update notice was taken). Since CK-75.1 the catch-all renders `routes/PageNotAvailable.tsx`, which never navigates, never reads the address, asks the one service-worker owner (`components/AppUpdateProvider.tsx`) for an update once on mount, and offers Reload when a newer version has taken control — the reload loads the same address, fragment intact, and the newer bundle routes it. Three rules. **(1)** The catch-all renders; nothing in it may navigate — no `Navigate`, no `navigate()`, no `window.location` assignment — and nothing in it may read, store, log or show the address (pinned by a source scan with comments stripped; the one `window.location` use is `.reload`). **(2)** A router docstring, a kickoff or a record that mints a URL into a route the frontend has not built says only that the route does not exist yet — never *lands on the not-found screen*, never *the `/plan` precedent*: CK-75's kickoff put that claim in two docstrings and three Hub documents, and the app had no such screen. **(3)** The service worker has ONE owner: `useRegisterSW` is called in `AppUpdateProvider.tsx` and nowhere else (pinned by a glob over every source file), `injectRegister` stays `null`, and a new reader of the update state goes through `useAppUpdate()`. Under tests the plugin's virtual module is aliased to an inert stub (`src/test-support/pwaRegister.ts`) in `vitest.config.ts`, because Vite's import analysis refuses an unresolvable import before any `vi.mock()` can intercept it — mock the id, never import the stub. (CK-75.1.)
 - ⚠️ **Checkout's Link is not a payment method the `allowed_payment_method_types` filter governs — and a Stripe parameter's documentation says what a session ACCEPTS, not what Checkout SHOWS.** CK-74.1 sent `allowed_payment_method_types: ["card"]` to turn Stripe Link off, on the strength of the SDK's own words: the key is *a filter on the dynamically computed set of eligible payment methods*, `link` is among its literals, so leaving `link` out would leave Link out. Check `(jh)` on the deploy (2026-10-22) measured otherwise: the filter worked as a filter — Cash App Pay, Klarna and Amazon Pay were gone — and Link stayed whole: the pre-ticked *Save my information with Link for faster checkout* box, the phone-number field beneath it, *By paying, you agree to Link's Terms and Privacy.* and the Link button in the wallet row. Link is a WALLET with a setting of its own — `wallet_options: {"link": {"display": "never"}}` (`SessionCreateParamsWalletOptionsLink.display`, *Specifies whether Checkout should display Link as a payment option*, `auto` or `never`) — which `checkout_url` sends since CK-74.2 beside the filter, the filter now standing as Steven's decision of 2026-10-22 in its own right. Three rules. **(1)** A Checkout change is not done until someone has LOOKED at the sandbox's Checkout page on a fresh throwaway: a probe against the installed SDK proves a parameter exists and what it accepts, never what the hosted page renders. `(jk)` was that look for this one, and it passed on 2026-10-22 — Link gone from Checkout, and *Bank* with it — so the fallback it held ready, the Dashboard's Link switch, was never needed. **(2)** Do not read a payment-method list's literals as the set of things Checkout can show: wallets ride other methods or carry settings of their own — Apple Pay and Google Pay ride `card` and appear in neither list, and Link appears in the `allowed_` list and is governed by `wallet_options` anyway. **(3)** A record that says a surface is off because the code sends a parameter is a claim about the code until a check confirms it on the deploy. CK-74.1's banner, §13 item 7 and DATA-HANDLING said Link was off from the day they were written while the deploy offered it to anyone who pressed Upgrade; CK-74.2 says so beside each of them under new banners rather than rewriting them, and the 1.76.0 entry (in `CLAUDE-history.md` since 1.88.0) stands as written. (CK-74.2.)
-- ⚠️ **`/tos` and `/privacy` are the published terms, version 7 since CK-112, and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/api/deps.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112.)
+- ⚠️ **`/tos` and `/privacy` are the published terms, version 8 since CK-114 (7 at CK-112), and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/api/deps.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`; CK-114's: `D:\projects\temp\CK-114-work\compare-terms.py`, over the pages rendered by a throwaway test). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112; version 8, CK-114.)
 - ⚠️ **The API process configures ONLY the `covey-keep` logger namespace, never the root, and keeps `propagate` True — and until CK-73.1 it configured nothing, so every INFO line the API ever wrote was dropped.** The worker calls `logging.basicConfig(level=INFO, stream=sys.stdout)` in its own entry point (`app/worker.py::main`), which configures the ROOT; the web service has no entry point of its own — uvicorn imports `app.main` — and nothing in it ever configured logging, so Python's root sat at WARNING with no handler, every INFO record from `covey-keep.billing` (and from any other app logger) was dropped before it reached a stream, and WARNING/ERROR lines surfaced only through Python's last-resort handler on stderr. CK-73's check (iq) looked for the webhook's INFO line in Render's log and found uvicorn's access lines alone — the first time anyone had looked for an API INFO line at all. Since CK-73.1 `app/logging_setup.py::configure_logging`, called once at `app.main`'s import, sets the **`covey-keep` namespace** to INFO with ONE marked handler to stdout in the worker's format, idempotent (a reimport or uvicorn's reloader finds the mark and adds nothing). Two rules bind whoever touches it: **(1) never the root** — a root `basicConfig(level=INFO)` makes every library's INFO line visible too, and the `stripe` and `botocore` INFO lines carry request URLs, which is why storage.py and services/billing.py pin those loggers and why only our own namespace is turned on; **(2) never `propagate = False`** — the suite's `caplog` captures at the root, and CK-73's never-log pins ("no URL, no email, no payload in any log record, with the root at DEBUG") read `caplog.records`, so a namespace that stopped propagating would make every one of them pass VACUOUSLY over an empty list; in production the root has no handler (uvicorn configures only `uvicorn.*`, with `disable_existing_loggers: False`), so nothing is written twice. Two consequences: the worker must never import `logging_setup` (a namespace handler beside its root handler would write every worker line twice — its import graph does not load `app.main`, pinned since CK-59 and re-asserted at CK-73.1), and **turning a line on is a data-handling act** — every INFO-or-above call the web import graph reaches was enumerated at CK-73.1 (nine, all on `covey-keep.billing`, ids and plan names only), and a new logger under the namespace is visible on the deploy the moment it is written. A traceback is a record too — uvicorn logs an escaped exception's — so since CK-102's fix-ups every engine under `app/` is built with `hide_parameters=True`, which keeps a statement's parameters out of a database error's, and every `RequestValidationError` is answered by `app/refusals.py`, which drops the value FastAPI's own 422 repeats (`input`) BEFORE anything encodes it and writes ASCII, so no refusal can fail while it is written (both pinned); never answer one any other way. Since CK-107 asyncpg's own words are covered too: a text a route takes refuses a NUL or half a surrogate pair at its field, and an instant with no UTC instant at its (`app/text.py`), so neither reaches the database; and an error that escapes anyway is answered by `app/database_errors.py`, a fixed 500 inside CORS and one line naming its class, SQLSTATE, constraint, method and route template, never its text, its `DETAIL` or the path (all pinned). (CK-73.1.)
 - ⚠️ **A `StripeObject` is NOT a dict in stripe-python 16 — `.get()` and `.items` raise, and subscript is the one spelling.** The SDK's objects no longer subclass `dict`: at 16.0.0 `sub.get("customer")` raises `AttributeError: 'get' is a dict method, but a Subscription is not a dict`, and `sub.items` is refused the same way — so is any field whose name is a dict method's. Read a field as `sub["items"]` / `sub["customer"]` (a missing field is a `KeyError`) or by attribute where the name is safe (`sub.status`, `sub.id`); `services/billing.py::_field` is the one helper, and it is why `sync_subscription` never spells `.get`. Found by the first probe against the installed SDK, before any test ran — and the trap for a TEST is the mirror image: a stub that hands the upsert a plain `dict` passes where the real object fails, which is why every subscription a test hands it is built with the SDK's own `construct_from`, in the pinned API version's shape. (CK-73.)
 - ⚠️ **The lock is universal and must stay so — compile it with `uv pip compile --universal`, never with `pip freeze` or a platform-specific `pip-compile` on Windows, which drops `uvloop` from the Linux deploy.** `uvicorn[standard]` requires `uvloop` only where `sys_platform != 'win32'` (and not on cygwin or PyPy — read from the installed `uvicorn-0.53.0` METADATA), and `pytest` requires `colorama` only ON Windows; a resolve performed on this machine without `--universal` would omit the first and include the second with no marker, and Render would then build without the event loop uvicorn is deployed with — a lock that passes every local check and changes the production runtime. Since CK-72 `requirements.txt` carries environment markers (`uvloop==0.23.0 ; … sys_platform != 'win32'`, `cffi` and `pycparser` excluded on PyPy) so ONE file serves the Linux deploy and the Windows dev machine, and `tests/test_requirements_lock.py` fails if `uvloop` leaves the lock or loses its marker. Two companions: `uv` keeps the versions already in a lock, so a recompile after editing `requirements.in` moves nothing else — a version move is `--upgrade-package <name>`, deliberately, and its own reviewed change — and `requirements.txt` is never edited by hand (the header says how it was made; the test checks the shape of every line). The regeneration commands are in the Commands block. (CK-72.)
@@ -3449,7 +3493,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── useFocusRequest.test.tsx # the hook: state spent once after the render that draws its target, the container rule, the same target twice, a function target and container read when spent
 │       │   └── PhotoViewer.tsx       # the photo viewer, a modal dialog: the bar (Close, Full screen, Download), the web layer, the words and acts, the strip; TagList, LazyThumbnail
 │       ├── lib/           # API types, calls, copy and helpers, one module per subject
-│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 7, never renumbered
+│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 8, never renumbered
 │       │   ├── session.ts            # the session token in localStorage
 │       │   ├── timezone.ts           # IANA zone helpers: zone names, never offsets
 │       │   ├── datetime.ts           # wall clock ↔ instant in an explicit IANA zone (the profile zone); formatDay, formatWeekdayDay, formatTime, formatDayWithYear, badgeParts; formatInstantRange, When's line with its weekday
@@ -3523,8 +3567,8 @@ covey-keep/            # the code root (this repo)
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
 │       │   ├── Settings.tsx                 # `/settings`: profile, Your plan where offered, sign-in email, passkeys, the delete card (asks for the link); focus
 │       │   ├── Plan.tsx                     # `/plan` where plans are offered, else the catch-all's screen: the plan, usage, the other plans, Checkout's wait
-│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 7 — the Hub draft at fdb0733 word for word (the Gotcha)
-│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 7 — the Hub draft at fdb0733 word for word, tables with header cells
+│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 8 — the Hub draft at 0586122 word for word (the Gotcha)
+│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 8 — the Hub draft at 0586122 word for word, tables with header cells
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
 │       │   ├── AccountDeletion.tsx          # `/account-deletion`: the link's page; the fragment read once and dropped, a preview, deletion on the press alone
 │       │   ├── AccountDeleted.tsx           # `/account-deleted`: ends the session once rendered, on the deletion's one-shot signal alone
@@ -3622,9 +3666,9 @@ covey-keep/            # the code root (this repo)
 │   │   ├── refusals.py      # the 422 for what FastAPI refuses, on every route: never the refused value, written in ASCII, logged nowhere
 │   │   ├── database_errors.py # the backstop for a database error that escapes a route: a fixed 500 inside CORS and one line, never its text or the path
 │   │   ├── text.py          # Text, SavableJson, Instant: a NUL or half a surrogate pair, or an instant with no UTC instant, refused at its field; no logger
-│   │   ├── worker.py        # the worker (python -m app.worker [--once]): claims, processes, destroys; sweeps bin and held messages when on
+│   │   ├── worker.py        # the worker (python -m app.worker [--once]): claims, processes, destroys; the backup pass; sweeps when on
 │   │   ├── brand.py         # PRODUCT_NAME and FROM_DISPLAY_NAME — the only backend home for user-visible brand strings
-│   │   ├── config.py        # Settings (the API's) and WorkerSettings (six + SWEEP_ENABLED); key shapes, email and billing modes checked at boot
+│   │   ├── config.py        # Settings (the API's) and WorkerSettings (seven + SWEEP_ENABLED); key shapes, email and billing modes checked at boot
 │   │   ├── db.py            # the async engine (hide_parameters=True, as the worker's) and session factory (expire_on_commit=False)
 │   │   ├── security.py      # token hashing, the stdlib HS256 session JWT, the group link's derived token (never stored)
 │   │   ├── api/             # the routers, registered in main.py
@@ -3659,12 +3703,12 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── group_chat.py  # a group's chat container (made under the group's row lock), the join and setting lines; models, sqlalchemy
 │   │   │   ├── group_links.py # whether a group's link is live: one test for the link routes and sign-up; never logs, never stores a token
 │   │   │   ├── groups.py      # the person-spine group writes: the deletion leg's succession, a group gathering's invitation and place rows; joining clears from_outside
-│   │   │   ├── ingest.py      # worker-only: the claim service, the publish transaction, the destruction ladder
+│   │   │   ├── ingest.py      # worker-only: the claim service, the publish transaction (the backup first), the destruction ladder, the backup pass
 │   │   │   ├── keeping.py     # resolve_keeper, keep/unkeep, the quota in photographs, the paid entitlement; never imports stripe
 │   │   │   ├── processing.py  # pure: decode, orient, strip all metadata, render three layers (archival 3200 JPEG, web 2560 and thumb 400 WebP); render_cover_layers: the same path, web and thumbnail
 │   │   │   ├── publication.py # pure: the publication gate's ladder, each answer with its rung
 │   │   │   ├── retention.py   # purge_stale, the ephemeral-data reaper (never keyed on consumed_at; PURGE_GRACE > RATE_WINDOW); REMOVED_BIN, 30 days
-│   │   │   └── storage.py     # the one home for R2: UploadClient, ServeClient, WorkerClient, presigning, key layouts (an uploaded cover's under covers/); a URL is never logged
+│   │   │   └── storage.py     # the one home for R2: three clients, presigning, key layouts (backup_key, covers/), the backup's calls; never logs a URL
 │   │   └── models/          # SQLAlchemy models, one module per cluster
 │   │       ├── __init__.py     # imports every model, so Base.metadata is whole for alembic
 │   │       ├── base.py         # Base, the naming convention, the uuid and created_at helpers, db_enum
@@ -3686,7 +3730,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
 │   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction stamps), PostReaction, ChatReadPosition (a place)
 │   │       └── next_step.py    # the next-step suggestion tables
-│   ├── alembic/             # migrations; head 0042, applied by the API's pre-deploy step alone
+│   ├── alembic/             # migrations; head 0043, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
 │   │   ├── env.py         # the async env, its engine hiding parameters; fileConfig keeps app loggers enabled; no include_object hook
 │   │   ├── script.py.mako # a new migration's template
@@ -3732,10 +3776,12 @@ covey-keep/            # the code root (this repo)
 │   │       ├── 0039_reactions_and_reading_positions.py # post_reactions and its enum, posts.reactions_updated_at, chat_read_positions (CK-104)
 │   │       ├── 0040_a_destroyed_photos_words_deleted.py # a photograph being or been destroyed: its file name, caption and tags cleared (CK-108)
 │   │       ├── 0041_account_deletion_requests.py # account_deletion_requests: a person's id, a token's hash and three times (CK-109)
-│   │       └── 0042_account_invitations_and_the_group_link_on_a_sign_in.py # account_invitations; magic_link_tokens.group_link_id (CK-111)
+│   │       ├── 0042_account_invitations_and_the_group_link_on_a_sign_in.py # account_invitations; magic_link_tokens.group_link_id (CK-111)
+│   │       └── 0043_media_backed_up_at.py # media.backed_up_at: when a photo's backup was written, nothing backfilled (CK-114)
 │   ├── scripts/             # operator scripts, run from backend/
-│   │   ├── verify_schema.py         # the read-only verifier: head 0042, 516 assertions; run after every migration on Render
+│   │   ├── verify_schema.py         # the read-only verifier: head 0043, 521 assertions; run after every migration on Render
 │   │   ├── invite_first_account.py  # the first account's invitation: one row on a y, refused once a real account exists; run once at the cutover
+│   │   ├── restore_from_backup.py   # the photo backup's check and restore, in a worker's Shell: --check changes nothing; --apply asks once
 │   │   ├── verify_email_delivery.py # sends one message, no link, to an inbox the operator types; run from the Render Web Shell after a key or DNS change
 │   │   └── verify_r2_credentials.py # proves the R2 credential split against live R2 (one generated object); run from the Render Web Shell
 │   └── tests/               # the pytest + httpx ASGI suite; needs the dev DB container up
@@ -3750,6 +3796,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_account_deletion.py      # deleting an account through its link: anonymization, retained contributions, every leg; the helper
 │       ├── test_account_deletion_link.py # the ask, its email and fragment, the preview, the confirm, the email change's void, 0041, the verifier
 │       ├── test_auth.py                  # magic-link sign-in, ToS versions, rate limits
+│       ├── test_backup.py                # the photo backup: the bucket, the key, before ready, the pass, deleted with its photo, both races
 │       ├── test_billing.py               # paid plans, offline: allowance, config shapes, checkout, portal, webhook, deletion's Stripe leg
 │       ├── test_billing_mode.py          # BILLING_MODE: the boot check, the four values by mode, the router's 404, plans_offered, deletion under off
 │       ├── test_brand.py                 # brand strings built from app/brand.py
@@ -3801,13 +3848,14 @@ covey-keep/            # the code root (this repo)
 │       ├── test_passkeys.py              # passkeys, against a software authenticator
 │       ├── test_photo_count.py           # photo_count moving with total_bytes in one statement; the round-trip fixture
 │       ├── test_processing.py            # decode, orient, strip, render, against the real fixtures
-│       ├── test_production_blueprint.py  # production's blueprint: names, main, values, boot; internal connections alone; no resource in both; dev's addresses
+│       ├── test_production_blueprint.py  # production's blueprint: names, main, values, boot; internal connections; the backup the workers' alone
 │       ├── test_profile.py               # GET and PATCH /me/profile
 │       ├── test_publication.py           # the publication ladder, pure
 │       ├── test_race_backstops.py        # race backstops that survive their own rollback (staged races; the competitor bounded, and the places route's two held behind its lock)
 │       ├── test_refusals.py              # a refusal never carries the value it refused, and one that can't be written back is a 422 that prints nothing
 │       ├── test_removal_attribution.py   # who removed it, the uploader's own bin, restore
 │       ├── test_requirements_lock.py     # the locks stay universal, hashed and in step with the .in files
+│       ├── test_restore_from_backup.py   # the restore script: --check changes nothing, --apply puts layers back, keeps the record true, asks
 │       ├── test_retention.py             # the reaper: grace beyond the rate window, the ephemeral-tables guard
 │       ├── test_review.py                # the host's queue, publish, decline and the batch
 │       ├── test_rsvps.py                 # the RSVP upsert, companions, visibility, removing an answered date

@@ -254,7 +254,12 @@ class _RecordingRaw:
 
 
 def _worker(raw=None) -> WorkerClient:
-    return WorkerClient(raw=raw or _RecordingRaw(), quarantine_bucket="test-quarantine", published_bucket="test-published")
+    return WorkerClient(
+        raw=raw or _RecordingRaw(),
+        quarantine_bucket="test-quarantine",
+        published_bucket="test-published",
+        backup_bucket="test-backup",
+    )
 
 
 def _client_error(code: str, status: int) -> ClientError:

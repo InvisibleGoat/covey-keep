@@ -5,11 +5,12 @@ photographs since CK-36.
     python -m app.worker --once     # drain what is claimable now, then exit
 
 This process holds the WORKER credential and nothing else (media pipeline
-record §8, §11.1): its configuration is `WorkerSettings` — seven values,
-six of them required and one boolean switch (CK-59, below) — and
-it never imports `app.db` or constructs the web `Settings`, so it boots with
-no SESSION_SECRET and neither web credential in its environment (pinned by
-test in a subprocess with exactly the six set). The web service, in turn,
+record §8, §11.1): its configuration is `WorkerSettings` — eight values,
+seven of them required (the backup bucket's name the seventh, CK-114) and
+one boolean switch (CK-59, below) — and it never imports `app.db` or
+constructs the web `Settings`, so it boots with no SESSION_SECRET and
+neither web credential in its environment (pinned by test in a subprocess
+with exactly the seven set). The web service, in turn,
 has no field for this credential. Neither service holds the other's keys,
 structurally.
 
@@ -60,6 +61,17 @@ else; a pass that marked nothing logs nothing. SINCE CK-102 THE SAME PASS
 DELETES THE CHAT'S HELD MESSAGES past `removed_at + REMOVED_BIN`
 (services/destruction.py::sweep_expired_messages, one statement), under the
 same switch, with its own try and its own count line.
+
+AND SINCE CK-114 IT BACKS UP EVERY PHOTO, for CoveyKeep's own failures. The
+publish step writes a copy of the print-size layer into the private backup
+bucket BEFORE the row goes `ready` (and stamps `backed_up_at` in the ready
+statement); the destroy step deletes that copy after the three published
+objects and before `destroyed` is committed; and the BACKUP PASS — always
+on, from an idle poll, a batch at a time (BACKUP_BATCH, BACKUP_INTERVAL) —
+copies every `ready` photo still waiting for one: those ready before CK-114,
+and a lost copy the restore script re-opened. After a dead-letter commits,
+any copy an earlier attempt wrote is deleted with the original. So no photo
+is ready without its backup, and no backup outlives its photo.
 
 AND SINCE CK-83b A SECOND LADDER: UPLOADED COVERS. A cover picture an
 organiser uploads for a gathering or a group is a `cover_images` row — its
@@ -248,6 +260,29 @@ MISCONFIGURED_BACKOFF = 60.0
 SWEEP_INTERVAL = 15 * 60.0  # seconds, on the monotonic clock `run` is given
 SWEEP_BATCH = 20
 
+# THE BACKUP PASS (CK-114; services/ingest.py, BACKUP PASS) — always on: it
+# copies and never deletes, so it needs no switch. Like the sweep it runs
+# only from an IDLE poll, so the queue always drains first. Its two numbers,
+# read against the sweep's:
+#
+# BACKUP_BATCH. While a pass runs, the loop polls for nothing else, so the
+# batch bounds how long a fresh upload can wait behind it. A copy is a read
+# and a write of the print-size copy (about a megabyte each way; ≈0.5–1 s on
+# R2 from Render), where a sweep mark is two statements — so half the
+# sweep's batch: ten copies, ≈5–10 s, inside record §6.3's 60 s p95 with
+# margin, as the sweep's twenty marks are at ≈11 s.
+#
+# BACKUP_INTERVAL. A pass that copied something, or stopped short of the end
+# of the queue, is followed by another at the NEXT idle poll — so a backlog
+# (the dev deploy's photos ready before this phase; production starts with
+# none) drains as fast as an idle worker allows, a batch at a time, with a
+# poll between batches. Once a pass finds nothing to copy, the next waits the
+# sweep's fifteen minutes: after the backlog, a photo waits for the pass only
+# when the restore script has re-opened a lost copy, and nobody waits on that
+# quarter-hour; when idle it costs one SELECT and one count a quarter-hour.
+BACKUP_BATCH = 10
+BACKUP_INTERVAL = 15 * 60.0  # seconds, on the monotonic clock `run` is given
+
 log = logging.getLogger("covey-keep.worker")
 
 
@@ -310,6 +345,7 @@ async def poll_once(
                 log.warning("media %s dead-lettered at reclaim: %s", row.id, row.last_error)
                 if row.status == MediaStatus.FAILED:
                     await _delete_original(client, row)
+                    await _delete_failed_backup(client, row)
                 return Poll.PROCESSED
             if row.status == MediaStatus.DESTROYING:
                 outcome = await ingest.handle_destroying(db, client, row, now)
@@ -384,6 +420,7 @@ async def poll_once(
     elif outcome is ingest.Outcome.DEAD_LETTERED:
         log.warning("media %s: dead-lettered (attempt %d): %s", row.id, row.attempts, row.last_error)
         await _delete_original(client, row)
+        await _delete_failed_backup(client, row)
     elif outcome is ingest.Outcome.RETRY_SCHEDULED:
         log.warning(
             "media %s: attempt %d failed transiently; next attempt at %s",
@@ -406,6 +443,19 @@ async def _delete_original(client: WorkerClient, row) -> None:
         log.warning(
             "media %s: quarantine original could not be deleted; the 24-hour lifecycle "
             "rule will remove it",
+            row.id,
+        )
+
+
+async def _delete_failed_backup(client: WorkerClient, row) -> None:
+    """After a dead-letter has COMMITTED (CK-114): any backup copy an earlier
+    attempt wrote goes too, so a failed row keeps none. Silent when it works
+    (an absent copy, the usual case, is a success); a failure is logged with
+    the id alone, and restore_from_backup.py --check names the copy."""
+    if not await ingest.delete_failed_backup(client, row.id):
+        log.warning(
+            "media %s: a backup copy an earlier attempt may have written could not be deleted; "
+            "restore_from_backup.py --check names it",
             row.id,
         )
 
@@ -620,6 +670,51 @@ async def _sweep_messages(session_factory: async_sessionmaker[AsyncSession]) -> 
         log.info("message sweep: %d held message(s) deleted; their 30 days have passed", deleted)
 
 
+async def _backup_pass(
+    session_factory: async_sessionmaker[AsyncSession],
+    client: WorkerClient,
+    *,
+    after=None,
+) -> ingest.BackupPass:
+    """One backup pass (CK-114), from an idle poll: at most BACKUP_BATCH
+    photos waiting for their backup, copied and stamped one by one under each
+    row's lock (services/ingest.py). Its lines carry counts alone — never an
+    id, a key or a word: one INFO line when it copied anything, a WARNING
+    when a photo's print-size copy is missing (the restore script names
+    those), and one line when the store stopped it. A pass that fails is
+    logged and returns nothing copied, and the worker keeps polling."""
+    try:
+        async with session_factory() as db:
+            result = await ingest.backup_pass(db, client, after=after, limit=BACKUP_BATCH)
+    except _NOT_READY_ERRORS as exc:
+        log.warning(
+            "backup pass failed (%s): the database is unreachable or the schema is not migrated "
+            "yet; retrying after the backup interval",
+            exc.__class__.__name__,
+        )
+        return ingest.BackupPass(0, 0, None, after, False, ingest.BackupOutcome.STORE_ERROR)
+    except Exception:  # noqa: BLE001 — the loop's rule: nothing kills the worker
+        log.exception("backup pass raised unexpectedly; the worker keeps polling")
+        return ingest.BackupPass(0, 0, None, after, False, ingest.BackupOutcome.STORE_ERROR)
+    if result.copied:
+        log.info("backup pass: %d photo(s) backed up; %d still waiting", result.copied, result.waiting)
+    if result.missing:
+        log.warning(
+            "backup pass: %d photo(s) could not be backed up: the print-size copy is missing from "
+            "the published bucket; restore_from_backup.py --check names them",
+            result.missing,
+        )
+    if result.stopped is ingest.BackupOutcome.MISCONFIGURED:
+        log.error(
+            "backup pass: the store rejected the worker credential — R2_WORKER_* is misconfigured "
+            "or not scoped to the backup bucket; trying again in about %d s",
+            BACKUP_INTERVAL,
+        )
+    elif result.stopped is ingest.BackupOutcome.STORE_ERROR:
+        log.warning("backup pass: the store did not answer; trying again in about %d s", BACKUP_INTERVAL)
+    return result
+
+
 async def run(
     session_factory: async_sessionmaker[AsyncSession],
     client: WorkerClient,
@@ -651,8 +746,18 @@ async def run(
     anything is followed by another poll, not a sleep, so the marks it
     made are drained at once — which also means `--once` with the switch
     on sweeps, drains the destructions, and exits at the next idle: the
-    operator's sweep from a shell."""
+    operator's sweep from a shell.
+
+    THE BACKUP PASS (CK-114) rides it too, ALWAYS ON (it copies and never
+    deletes): from an IDLE poll, after the sweep, at the first idle poll
+    after boot and then at the next idle poll for as long as a pass finds
+    more to do, else once per BACKUP_INTERVAL; a pass that wants more is
+    followed by another poll, not a sleep — so `--once` drains it too, and
+    exits at the first idle where the pass found nothing more."""
     last_sweep: Optional[float] = None
+    last_backup: Optional[float] = None
+    backup_now = False
+    backup_after = None
     while not stop.is_set():
         try:
             outcome = await poll_once(session_factory, client)
@@ -685,6 +790,14 @@ async def run(
             await _sweep_messages(session_factory)
             if await _sweep(session_factory) > 0:
                 continue  # the marks are claimable now: drain them before sleeping
+        if outcome is Poll.IDLE and (
+            backup_now or last_backup is None or clock() - last_backup >= BACKUP_INTERVAL
+        ):
+            last_backup = clock()
+            backup = await _backup_pass(session_factory, client, after=backup_after)
+            backup_after, backup_now = backup.after, backup.more
+            if backup.more:
+                continue  # poll once more, then the next batch: an upload waits at most one
         if once:
             return 0 if outcome is Poll.IDLE else 1
         # The pace after a poll that settled nothing (CK-62). BACKOFF — the
@@ -718,9 +831,10 @@ async def _serve(settings: WorkerSettings, *, once: bool) -> int:
             # raises KeyboardInterrupt into asyncio.run.
             pass
     log.info(
-        "ingest worker starting: quarantine=%s published=%s once=%s sweep=%s",
+        "ingest worker starting: quarantine=%s published=%s backup=%s once=%s sweep=%s",
         client.quarantine_bucket,
         client.published_bucket,
+        client.backup_bucket,
         once,
         "on" if settings.sweep_enabled else "off",
     )

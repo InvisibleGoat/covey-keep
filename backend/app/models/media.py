@@ -231,6 +231,20 @@ class Media(Base):
     # (MediaTag, below), never an array column here.
     filename: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     caption: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # When the photo's BACKUP was written (0043, CK-114): a copy of the
+    # print-size (archival) layer in the private backup bucket the worker
+    # alone reaches, kept only to put photos back after a failure on
+    # CoveyKeep's side. Set by the worker's `ready` statement itself (the copy
+    # is written before it — services/ingest.py, PUBLISH step 3), or by the
+    # backup pass for a photo ready before CK-114; cleared by the statement
+    # that makes the row `destroyed`, whose routine deleted the copy first.
+    # NULL on a `ready` row means "waiting for the pass" — the photos ready
+    # before 0043 (nothing is backfilled), and a lost copy the restore script
+    # re-opened. A time and nothing personal; it rides no body (api/media.py
+    # leaves it out of `_media_body`) — an operator's fact, like `last_error`.
+    backed_up_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = created_at_col()
 
 

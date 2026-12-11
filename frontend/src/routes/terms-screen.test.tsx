@@ -306,7 +306,8 @@ test('Accept and continue posts {"version": 7} once, says Accepting… while it 
   fireEvent.click(waiting)
   await act(async () => world.acceptHold?.release())
   expect(await screen.findByRole('heading', { level: 1, name: 'No groups yet' })).toBeTruthy()
-  expect(world.accepted).toEqual([{ version: 7 }])
+  // The current version, 8 since CK-114 (7 at CK-112): the screen accepts TOS_VERSION.
+  expect(world.accepted).toEqual([{ version: 8 }])
   expect(where()).toBe('/groups')
   expect(screen.queryByText(HEADING)).toBeNull()
   // The first-load time zone capture, held while the terms waited, runs now.

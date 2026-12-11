@@ -174,10 +174,15 @@ and each step's failure mode, deliberately:
      writes are IDEMPOTENT BY CONSTRUCTION: a retry overwrites the same
      keys and can never leave a second set behind. A write failing is
      transient (the retry rewrites all three); a rejected credential
-     releases the row.
+     releases the row. THEN, since CK-114, ONE MORE WRITE: the archival
+     rendition's bytes into the BACKUP bucket at storage.backup_key — the
+     same key, in the other bucket — on the same ladder (transient, or a
+     release on a rejected credential). It comes before step 4 so that A
+     READY PHOTO ALWAYS HAS ITS BACKUP: no path reaches `ready` without it.
   4. ONE TRANSACTION: the guarded update that moves the row to `ready`
      (claimed_at NULL, available_at NULL, last_error NULL, attempts counting
-     this one) — FIRST, so a claim lost to a
+     this one, and since CK-114 `backed_up_at` the transaction's clock — in
+     the same statement, never a second one) — FIRST, so a claim lost to a
      reclaim writes nothing at all; then any derivative rows the media id
      already has are deleted and the three fresh rows inserted, so a
      retry never trips `uq_media_derivatives_media_id_layer` (a row that
@@ -264,9 +269,19 @@ What arrives at handle_destroying is therefore an uncounted, invisible
 row owed a bucket operation.
 
   1. DELETE THE THREE PUBLISHED OBJECTS, reading their keys from the
-     derivative rows (the record of what was actually written).
-  2. ONE TRANSACTION: the guarded rung to `destroyed`, then the derivative
-     rows deleted. The caller commits.
+     derivative rows (the record of what was actually written) — and then,
+     since CK-114, THE BACKUP COPY at storage.backup_key, unconditionally
+     (a photo the backup pass never reached, or a copy whose stamp never
+     landed, is deleted all the same: absent is a success).
+  2. ONE TRANSACTION: the guarded rung to `destroyed` — `backed_up_at`
+     cleared in the same statement since CK-114 — then the derivative rows
+     deleted. The caller commits.
+
+So Delete permanently and the bin sweep, which both mark through
+`mark_for_destruction` and arrive here, delete the backup at the same moment
+as every other copy. NO PATH KEEPS A BACKUP OF A DESTROYED PHOTO: the backup
+exists for CoveyKeep's failures, never as a way back to a photo a person
+deleted (Steven, 2026-12-10; WON 1.427.0).
 
 THE ORDER IS THE INVERSE OF PUBLISH'S, AND THAT IS THE POINT. Publish
 commits the database and only then deletes the quarantine original,
@@ -296,9 +311,48 @@ about the photograph, and destruction is not a publication decision. There
 is no permanent failure class: an object that cannot be found is the
 success case.
 
+THE BACKUP PASS (CK-114; `backup_pass`, run by the worker from an idle poll,
+a batch at a time). It copies every `ready` photo whose `backed_up_at` is
+NULL — the photos that were ready before CK-114, and a lost backup whose
+stamp the restore script cleared — from the published archival object to
+the backup bucket, oldest first, and stamps it. It never deletes. Per photo:
+
+  1. READ the published print-size copy, holding nothing (a read is
+     harmless; absent means the layer itself is lost — the restore script's
+     business — and the photo is passed over, never retried in a loop).
+  2. LOCK the row — `SELECT … FOR UPDATE SKIP LOCKED`, guarded on `ready`
+     and an unstamped copy. A row that is no longer `ready` (marked for
+     destruction since the candidates were read), already stamped (another
+     worker's pass) or held by someone else is passed over, writing nothing.
+  3. WRITE the copy while the row is held.
+  4. STAMP it — the guarded UPDATE — and COMMIT, which releases the row.
+
+THE RACE WITH A MARK, AND WHY THE LOCK (the kickoff's THE DESIGN E offered
+two answers; this is the second). A mark is `UPDATE media … WHERE status =
+'ready'`, so it takes the same row lock: arriving while the pass holds the
+row, it WAITS, and then marks a photo whose copy is written and stamped — and
+the destruction deletes the copy with the photo's other three. Landing first,
+it is SEEN under the lock, and the pass writes nothing. In neither order can
+a copy outlive its photo, AND THE ANSWER HOLDS ACROSS A CRASH AT ANY STEP: a
+crash before the commit rolls the lock back with the row still `ready`, so a
+copy written in step 3 belongs to a ready photo — the next pass rewrites it,
+or the destruction deletes it. The other answer — write first, and delete
+what was written when the guard then fails — leaves a copy of a destroyed
+photo behind if the worker dies between its write and that delete. What the
+lock costs: the row is held across ONE write of the print-size copy (about a
+megabyte), so a person's act on that one photo — Delete permanently, a
+caption, a takedown — waits that long; never another photo, and never the
+pass waiting on them (SKIP LOCKED). The one way left to a stray copy is the
+pass's DATABASE connection dropping during step 3 while that photo is
+deleted and destroyed in the same instant: the server releases the lock the
+dead connection held. scripts/restore_from_backup.py --check counts any
+such copy as an orphan.
+
 Every function that writes leaves the commit to the caller (the worker
 commits after the claim and again after the outcome, so the row lock is
-held for the claim alone and never across a network call). Outcomes are
+held for the claim alone and never across a network call) — but the backup
+pass, which commits per photo itself and holds a row across its one write,
+for the reason above. Outcomes are
 written with a GUARDED update — `WHERE status = 'processing' AND claimed_at
 = <this claim's stamp>` — so a worker that stalled past RECLAIM_AFTER and
 was reclaimed by another cannot overwrite the other's result.
@@ -334,6 +388,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from enum import Enum
 from typing import Optional
@@ -351,6 +406,7 @@ from app.models import (
     Media,
     MediaDerivative,
     MediaFailureReason,
+    MediaLayer,
     MediaStatus,
     PublicationState,
 )
@@ -360,12 +416,16 @@ from app.services.keeping import PHOTOGRAPH_BYTES
 from app.services.processing import Rendition, Undecodable
 from app.services.storage import (
     WorkerClient,
+    backup_key,
+    delete_backup_object,
     delete_published_object,
     delete_quarantine_object,
     head_quarantine_object,
     published_key,
+    put_backup_object,
     put_published_object,
     quarantine_key,
+    read_published_object,
     read_quarantine_object,
 )
 
@@ -521,6 +581,22 @@ async def _delete(client: WorkerClient, key: str) -> None:
 
 async def _delete_published(client: WorkerClient, key: str) -> None:
     await asyncio.to_thread(delete_published_object, client, key=key)
+
+
+# The backup bucket's two calls and the pass's one published read (CK-114),
+# off the event loop like the rest; tests stub these names too.
+
+
+async def _put_backup(client: WorkerClient, key: str, body: bytes, content_type: str) -> None:
+    await asyncio.to_thread(put_backup_object, client, key=key, body=body, content_type=content_type)
+
+
+async def _delete_backup(client: WorkerClient, key: str) -> None:
+    await asyncio.to_thread(delete_backup_object, client, key=key)
+
+
+async def _read_published(client: WorkerClient, key: str) -> bytes:
+    return await asyncio.to_thread(read_published_object, client, key=key)
 
 
 def _claimable(now: datetime):
@@ -738,10 +814,18 @@ async def handle_claimed(
         )
     del data
 
-    # 3. The three objects, keyed deterministically — idempotent writes.
+    # 3. The three objects, keyed deterministically — idempotent writes —
+    # and then (CK-114) the BACKUP: the archival rendition's bytes, at the
+    # same key in the backup bucket, before anything is committed, so a
+    # photo is never `ready` without its backup. The same ladder for all
+    # four: a rejected credential releases the row (the worker token not yet
+    # scoped to the backup bucket is exactly that), anything else is
+    # transient and the retry rewrites all four.
+    archival = next(r for r in renditions if r.layer is MediaLayer.ARCHIVAL)
     try:
         for rendition in renditions:
             await _put(client, published_key(row.id, rendition.layer), rendition)
+        await _put_backup(client, backup_key(row.id), archival.data, archival.content_type)
     except ClientError as exc:
         code = _error_code(exc)
         if _is_credential_rejected(exc):
@@ -785,6 +869,10 @@ async def handle_claimed(
         available_at=None,
         attempts=row.attempts + 1,
         last_error=None,
+        # The backup written in step 3 (CK-114), stamped by the transaction's
+        # clock IN THIS STATEMENT — the one that makes the row `ready` — and
+        # never a second one: a ready row and its stamp cannot disagree.
+        backed_up_at=func.now(),
     )
     if not gate.requires_approval:
         # Open: `pending → live` in the SAME guarded statement as `ready` —
@@ -916,10 +1004,16 @@ async def handle_destroying(
     ).scalars().all()
 
     # 1. The bytes, first. Absent is success; one key at a time, so a
-    # partial run leaves the rest for the retry.
+    # partial run leaves the rest for the retry. Then (CK-114) the BACKUP
+    # copy, after the three and before anything is committed — the same
+    # delete-first order, for the same reason — and unconditionally: a photo
+    # the backup pass never reached, or a copy whose stamp never landed, is
+    # deleted all the same, absent being a success. A delete that fails
+    # keeps the row at `destroying`, on the same ladder as the three.
     try:
         for key in layers:
             await _delete_published(client, key)
+        await _delete_backup(client, backup_key(row.id))
     except ClientError as exc:
         code = _error_code(exc)
         if _is_credential_rejected(exc):
@@ -940,6 +1034,8 @@ async def handle_destroying(
         available_at=None,
         attempts=row.attempts + 1,
         last_error=None,
+        # The copy is gone (step 1), so the stamp goes in this statement (CK-114).
+        backed_up_at=None,
     )
     if not applied:
         return Outcome.LOST_CLAIM
@@ -992,6 +1088,166 @@ async def delete_original(client: WorkerClient, media_id: UUID) -> bool:
     except (ClientError, BotoCoreError):
         return False
     return True
+
+
+async def delete_failed_backup(client: WorkerClient, media_id: UUID) -> bool:
+    """AFTER A DEAD-LETTER HAS COMMITTED (CK-114): delete any backup copy an
+    earlier attempt on this row wrote — a write before `ready` whose `ready`
+    never came (a crash between step 3 and step 4, then three abandonments;
+    or a retry that ended in the dead-letter). A `failed` row is terminal and
+    its uploader can dismiss it, which deletes the row: a copy left behind
+    would belong to no photo, which the backup bucket must never hold.
+    Called beside `delete_original`, on the dead-letter paths alone — never
+    after `ready`. Returns False, raising nothing, when the store would not
+    do it (restore_from_backup.py --check then names the copy); an absent
+    copy, the usual case, is a success."""
+    try:
+        await _delete_backup(client, backup_key(media_id))
+    except (ClientError, BotoCoreError):
+        return False
+    return True
+
+
+# --- THE BACKUP PASS (CK-114) — see BACKUP PASS in the module docstring --------
+
+
+class BackupOutcome(str, Enum):
+    """What the pass did with one photo."""
+
+    COPIED = "copied"
+    # No longer `ready`, already stamped, or held by someone else: nothing written.
+    PASSED_OVER = "passed_over"
+    # The published print-size copy is not there: nothing to back up from.
+    LAYER_MISSING = "layer_missing"
+    # The store refused the worker's credential: the pass stops.
+    MISCONFIGURED = "misconfigured"
+    # The store did not answer: the pass stops, and tries again later.
+    STORE_ERROR = "store_error"
+
+
+@dataclass(frozen=True)
+class BackupPass:
+    """One pass's outcome. `after` is where the next pass resumes — a
+    (created_at, id) cursor, None for the start — so a photo whose
+    print-size copy is lost never holds up the ones behind it; `more` says
+    the next idle poll should run another pass rather than wait the
+    interval (something was copied, or the pass stopped short of the end)."""
+
+    copied: int
+    missing: int
+    waiting: Optional[int]
+    after: Optional[tuple[datetime, UUID]]
+    more: bool
+    stopped: Optional[BackupOutcome] = None
+
+
+def _waiting_for_backup():
+    """A `ready` photo with no stamp: the pass's one criterion, in its read,
+    its lock and its stamp alike. A binned photo is `ready` too, and is
+    backed up: it keeps its copy until it is destroyed, as it keeps its three."""
+    return and_(Media.status == MediaStatus.READY, Media.backed_up_at.is_(None))
+
+
+async def back_up_one(db: AsyncSession, client: WorkerClient, media_id: UUID, content_type: str) -> BackupOutcome:
+    """Copy one photo's print-size copy to the backup bucket and stamp it,
+    committing — the four steps of BACKUP PASS in the module docstring."""
+    # 1. The print-size copy, read holding nothing.
+    try:
+        data = await _read_published(client, published_key(media_id, MediaLayer.ARCHIVAL))
+    except ClientError as exc:
+        if _error_code(exc) in _ABSENT_CODES:
+            return BackupOutcome.LAYER_MISSING
+        if _is_credential_rejected(exc):
+            return BackupOutcome.MISCONFIGURED
+        return BackupOutcome.STORE_ERROR
+    except BotoCoreError:
+        return BackupOutcome.STORE_ERROR
+
+    # 2. The guard, read under the row's lock: a mark that landed first is
+    # seen here; one that arrives from now on waits for the commit below.
+    held = (
+        await db.execute(
+            select(Media.id)
+            .where(Media.id == media_id, _waiting_for_backup())
+            .with_for_update(skip_locked=True)
+        )
+    ).scalar_one_or_none()
+    if held is None:
+        await db.rollback()
+        return BackupOutcome.PASSED_OVER
+
+    # 3. The copy, written while the row is held.
+    try:
+        await _put_backup(client, backup_key(media_id), data, content_type)
+    except ClientError as exc:
+        await db.rollback()
+        return BackupOutcome.MISCONFIGURED if _is_credential_rejected(exc) else BackupOutcome.STORE_ERROR
+    except BotoCoreError:
+        await db.rollback()
+        return BackupOutcome.STORE_ERROR
+
+    # 4. The stamp, guarded on the same criterion, and the commit that
+    # releases the row.
+    stamped = await db.execute(
+        update(Media)
+        .where(Media.id == media_id, _waiting_for_backup())
+        .values(backed_up_at=func.now())
+        .execution_options(synchronize_session=False)
+    )
+    await db.commit()
+    return BackupOutcome.COPIED if stamped.rowcount == 1 else BackupOutcome.PASSED_OVER
+
+
+async def backup_pass(
+    db: AsyncSession, client: WorkerClient, *, after: Optional[tuple[datetime, UUID]], limit: int
+) -> BackupPass:
+    """One pass: at most `limit` photos waiting for a backup, oldest first,
+    from the cursor `after` on, each through `back_up_one`; then how many
+    still wait. The worker chooses the batch and the interval and says why
+    (app/worker.py)."""
+    query = (
+        select(Media.id, Media.created_at, MediaDerivative.content_type)
+        .join(
+            MediaDerivative,
+            and_(MediaDerivative.media_id == Media.id, MediaDerivative.layer == MediaLayer.ARCHIVAL),
+        )
+        .where(_waiting_for_backup())
+    )
+    if after is not None:
+        query = query.where(
+            or_(Media.created_at > after[0], and_(Media.created_at == after[0], Media.id > after[1]))
+        )
+    candidates = (await db.execute(query.order_by(Media.created_at, Media.id).limit(limit))).all()
+    # End the read's transaction before the first network call: nothing is
+    # held while the store is asked anything but the one row in step 2.
+    await db.rollback()
+
+    copied = missing = 0
+    stopped: Optional[BackupOutcome] = None
+    last = after
+    for media_id, created_at, content_type in candidates:
+        outcome = await back_up_one(db, client, media_id, content_type)
+        if outcome in (BackupOutcome.MISCONFIGURED, BackupOutcome.STORE_ERROR):
+            stopped = outcome
+            break
+        last = (created_at, media_id)
+        if outcome is BackupOutcome.COPIED:
+            copied += 1
+        elif outcome is BackupOutcome.LAYER_MISSING:
+            missing += 1
+    waiting = await db.scalar(select(func.count()).select_from(Media).where(_waiting_for_backup()))
+    await db.rollback()
+    if stopped is not None:
+        # Resume where this pass started, after the interval.
+        return BackupPass(copied, missing, waiting, after, False, stopped)
+    reached_end = len(candidates) < limit
+    return BackupPass(
+        copied,
+        missing,
+        waiting,
+        None if reached_end else last,
+        copied > 0 or not reached_end,
+    )
 
 
 async def _permanent_failure(

@@ -3,18 +3,19 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, SUPPORT_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Terms of Service, version 7 (CK-112): the published terms, beside the
+// The Terms of Service, version 8 (CK-114; version 7 was CK-112's): the
+// published terms, beside the
 // Privacy Policy (routes/Privacy.tsx), both accepted with the one checkbox on
 // sign-in and, for an account that accepted an older version, on the terms
 // screen after sign-in (components/TermsScreen.tsx). The text is the Hub's
-// legal-drafts/terms-of-service-draft.md 0.11.0 at commit fdb0733,
+// legal-drafts/terms-of-service-draft.md 0.12.0 at commit 0586122,
 // from its first section to its last line, WORD FOR WORD; the only thing set
 // here is the effective date (lib/terms.ts). The two addresses are mailto
 // links and nothing else is a link. decisions/2026-08-31-private-alpha-scope.md
 // §3.1 records which draft, at which commit, beside every earlier version.
 //
-// One number means one text: once any account has accepted version 7, a
-// change to a word here is version 8 — TOS_VERSION raised on both sides, the
+// One number means one text: once any account has accepted version 8, a
+// change to a word here is version 9 — TOS_VERSION raised on both sides, the
 // text recorded beside the others, every account asked again after sign-in.
 // Never a rewrite under this number (CLAUDE.md's Gotcha on the terms).
 //
@@ -124,7 +125,7 @@ export function Tos() {
           <p><strong>We may change how much free space accounts get.</strong> A change applies to new photos only. If what someone keeps is over a new limit, nothing is deleted; new photos just can't be added.</p>
           <p><strong>{PRODUCT_NAME} has no paid plans right now.</strong> If we offer them later, it will be under a new version of these terms (section 4).</p>
           <p><strong>What {PRODUCT_NAME} takes.</strong> Photos only: JPEG, PNG, WebP, and HEIC, up to 25 MB each. It doesn't take video. A photo that can't be processed is not kept; the person who added it is told why, and can remove the notice.</p>
-          <p><strong>How we keep a photo.</strong> We make three copies of each photo, at different sizes, and delete the file you uploaded. Location and other camera details are removed from every copy. Two copies, a small one and a screen-sized one, are what {PRODUCT_NAME} shows. The third is a print-size copy, which {PRODUCT_NAME} never shows on screen: it is the copy you get when you download a photo (section 9). We keep it in slower, cheaper storage from the start.</p>
+          <p><strong>How we keep a photo.</strong> We make three copies of each photo, at different sizes, and delete the file you uploaded. Location and other camera details are removed from every copy. Two copies, a small one and a screen-sized one, are what {PRODUCT_NAME} shows. The third is a print-size copy, which {PRODUCT_NAME} never shows on screen: it is the copy you get when you download a photo (section 9). We keep it in slower, cheaper storage from the start. <strong>We also keep a backup of the print-size copy</strong>, in separate storage that {PRODUCT_NAME} never shows, only so that we can put photos back if something goes wrong on our side. When a photo is deleted, its backup is deleted with it, and {PRODUCT_NAME} is still not a backup service for you (section 1).</p>
           <h2>9. Downloading photos, and changes to {PRODUCT_NAME}</h2>
           <p><strong>Downloading photos.</strong> You can download any photo you can see in its gathering, at full size, from the photo viewer. You can also choose several of a gathering's photos, or all of them, and download those. A downloaded photo has no location or other camera details, because no copy we keep has them. Once downloaded, it is outside {PRODUCT_NAME}: deleting the photo here doesn't reach the downloaded copy. Only photos can be downloaded; messages, answers and the rest stay in {PRODUCT_NAME}.</p>
           <p><strong>We may change, limit, or stop offering {PRODUCT_NAME} or any part of it, including its free space.</strong> If we make a change that takes away something you use, or stop offering something, we will give you reasonable notice first, and a chance to download the photos you can see. If we ever shut {PRODUCT_NAME} down entirely, we will tell you <strong>at least 90 days</strong> before it closes, and you can download the photos you can see until then.</p>
@@ -140,7 +141,7 @@ export function Tos() {
             <li><strong>Anything you kept is kept by nobody.</strong> Everything in it stays, but nobody can add new photos to it.</li>
             <li>We keep the record of which versions of these terms you accepted, when, and from what network address, as the only evidence of what was agreed. We also keep a bare internal record that your account existed, holding no name and no address, because what you left behind points at it.</li>
           </ul>
-          <p><strong>This cannot be undone.</strong> Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation has run out, seven days after it was sent, and been cleared (our Privacy Policy says when). If you are invited again and sign up with the same address, that makes a new account with none of your history.</p>
+          <p><strong>This cannot be undone.</strong> Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation has run out, seven days after it was sent, and been cleared (our Privacy Policy says when). Our hosting provider's backups of the database, kept for up to 7 days, still hold it until they run out (our Privacy Policy, section 5). If you are invited again and sign up with the same address, that makes a new account with none of your history.</p>
           <p>We tell you all of this before you confirm, because claiming to delete something we don't delete would be the real problem here.</p>
           <h2>11. Acceptable use</h2>
           <p>Don't use {PRODUCT_NAME} to add anything you have no right to share, to harass anyone, to pretend to be someone else, to break the law, or to attack the service. Think before you add a photo of a child, or name one.</p>
@@ -163,7 +164,7 @@ export function Tos() {
           <p>Questions about these terms or your account: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Questions about your data: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
           <p>4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 7</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 8</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

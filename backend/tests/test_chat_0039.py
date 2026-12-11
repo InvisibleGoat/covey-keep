@@ -70,7 +70,7 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # file name, a caption or a tag (tests/test_destroyed_words.py): 502; and
 # CK-109's six on the deletion links make 508, the count every verifier pin
 # in the suite reads since.
-assert VERIFIER_TOTAL == 484 + NEW_LINES + 1 + 6 + 8 == 516  # CK-111's eight since
+assert VERIFIER_TOTAL == 484 + NEW_LINES + 1 + 6 + 8 + 5 == 521  # CK-111's eight since, CK-114's five
 
 
 # --- the round trip -------------------------------------------------------------------
@@ -123,7 +123,7 @@ AT_0039 = {
     # photograph's words), which touches nothing of 0039's, and again at CK-109,
     # the head 0041 (the deletion links), and at CK-111, the head 0042 (the
     # first account's invitations); its shape is what is checked, unchanged.
-    "head": "0042",
+    "head": "0043",
     "labels": KINDS,
     "stamp": ["timestamp with time zone:YES"],
     "reactions": {"post_id:NO", "person_id:NO", "kind:NO", "created_at:NO"},

@@ -24,7 +24,9 @@ production, or a value Steven decided:
 - every setting `Settings` and `WorkerSettings` require present on its
   service, and the two classes actually BOOTING from the file's values, a
   placeholder of the right shape standing in for every slot;
-- the worker's application variables exactly its six and `SWEEP_ENABLED`;
+- the worker's application variables exactly its seven and `SWEEP_ENABLED`
+  (six until CK-114 named the backup bucket), and the backup bucket on the
+  worker alone, in both files;
 - no dev host in the production file's values, and no `coveykeep.com` address
   in the dev file's URLs, whose `ALLOWED_ORIGINS` is the `develop--` address
   alone since this phase (THE DESIGN C).
@@ -51,13 +53,15 @@ APP = "https://app.coveykeep.com"
 API = "https://api.coveykeep.com"
 RP_ID = "coveykeep.com"
 
-# The worker's six (WorkerSettings' required fields) and its one switch.
-WORKER_SIX = frozenset(
+# The worker's seven (WorkerSettings' required fields; the backup bucket's
+# name the seventh since CK-114) and its one switch.
+WORKER_SEVEN = frozenset(
     {
         "DATABASE_URL",
         "R2_ENDPOINT_URL",
         "R2_BUCKET_QUARANTINE",
         "R2_BUCKET_PUBLISHED",
+        "R2_BUCKET_BACKUP",
         "R2_WORKER_ACCESS_KEY_ID",
         "R2_WORKER_SECRET_ACCESS_KEY",
     }
@@ -241,6 +245,21 @@ def test_the_session_secret_is_generated_by_render_and_never_typed(prod):
     assert "SESSION_SECRET" not in _env(_services(prod)[PROD_WORKER])
 
 
+def test_the_backup_bucket_is_each_workers_alone_and_productions_its_own(prod, dev):
+    # CK-114, THE DESIGN A and H: each deploy's worker names its backup
+    # bucket as a plain value, and NO API names it — not its name, not a key
+    # (the API never sees the backup bucket), in either file.
+    for blueprint, worker_name, api_name, bucket in (
+        (prod, PROD_WORKER, PROD_API, "coveykeep-prod-backup"),
+        (dev, "covey-keep-worker", "covey-keep-api", "coveykeep-dev-backup"),
+    ):
+        services = _services(blueprint)
+        assert _env(services[worker_name])["R2_BUCKET_BACKUP"] == {"key": "R2_BUCKET_BACKUP", "value": bucket}
+        api = _env(services[api_name])
+        assert not [key for key in api if "BACKUP" in key], api_name
+        assert not [value for value in _strings(services[api_name]) if "backup" in value.lower()], api_name
+
+
 def test_productions_buckets_are_its_own_and_both_services_name_the_same(prod, dev):
     services = _services(prod)
     for name in (PROD_API, PROD_WORKER):
@@ -329,9 +348,9 @@ def test_every_setting_the_api_requires_is_declared(prod):
 def test_every_setting_the_worker_requires_is_declared_and_nothing_else(prod):
     worker = _env(_services(prod)[PROD_WORKER])
     required = {name.upper() for name, field in WorkerSettings.model_fields.items() if field.is_required()}
-    assert required == WORKER_SIX
-    assert set(worker) - {"PYTHON_VERSION"} == WORKER_SIX | {"SWEEP_ENABLED"}
-    for key in WORKER_SIX:
+    assert required == WORKER_SEVEN
+    assert set(worker) - {"PYTHON_VERSION"} == WORKER_SEVEN | {"SWEEP_ENABLED"}
+    for key in WORKER_SEVEN:
         assert _declared_as_something(worker[key]), key
     assert worker["SWEEP_ENABLED"] == {"key": "SWEEP_ENABLED", "value": "true"}
 
@@ -375,3 +394,4 @@ def test_the_worker_boots_from_the_production_files_values(prod, monkeypatch):
     built = _boot_environment(monkeypatch, _services(prod)[PROD_WORKER], WorkerSettings)
     assert built.sweep_enabled is True
     assert (built.r2_bucket_quarantine, built.r2_bucket_published) == ("coveykeep-prod-quarantine", "coveykeep-prod")
+    assert built.r2_bucket_backup == "coveykeep-prod-backup"

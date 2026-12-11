@@ -28,6 +28,8 @@ RUNS = {
     "test_covers.py": 1,
     "test_destruction.py": 1,
     "test_member_places.py": 1,
+    # CK-114: the restore script loaded with the worker's seven alone, in a child.
+    "test_restore_from_backup.py": 1,
     "test_worker.py": 2,
 }
 

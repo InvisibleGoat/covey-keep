@@ -146,24 +146,27 @@ GPS_PHOTO = (BACKEND_DIR / "tests" / "fixtures" / "media" / "gps-oriented.jpg").
 # Format JPEG, which Pillow names MPO (CK-70; provenance in the same script).
 MPO_PHOTO = (BACKEND_DIR / "tests" / "fixtures" / "media" / "gps-mpo.jpg").read_bytes()
 
-# The worker's six, and exactly six — on a reserved TLD, so nothing here
-# could ever reach a real endpoint. The key id is 32 hex since CK-61 (the
-# shape config.py checks at boot — `test-worker-key-id` no longer boots) and
-# still a fake; the never-logged pins below name it through this constant.
+# The worker's seven, and exactly seven, required — on a reserved TLD, so
+# nothing here could ever reach a real endpoint. The key id is 32 hex since
+# CK-61 (the shape config.py checks at boot — `test-worker-key-id` no longer
+# boots) and still a fake; the never-logged pins below name it through this
+# constant. SIX until CK-114, which added the backup bucket's NAME: a name
+# grants nothing, and the worker token's scope is what reaches the bucket.
 WORKER_KEY_ID = "7e5770b3e50000000000000000000003"
 WORKER_ENV = {
     "DATABASE_URL": TEST_DATABASE_URL,
     "R2_ENDPOINT_URL": "https://r2.invalid",
     "R2_BUCKET_QUARANTINE": "test-quarantine",
     "R2_BUCKET_PUBLISHED": "test-published",
+    "R2_BUCKET_BACKUP": "test-backup",
     "R2_WORKER_ACCESS_KEY_ID": WORKER_KEY_ID,
     "R2_WORKER_SECRET_ACCESS_KEY": "test-worker-secret-never-deployed",
 }
-SIX = frozenset(name.lower() for name in WORKER_ENV)
-# The seventh (CK-59): the bin sweep's switch, a boolean with a default —
-# NOT in WORKER_ENV, because a worker booted with exactly the six IS the
+SEVEN = frozenset(name.lower() for name in WORKER_ENV)
+# The eighth (CK-59): the bin sweep's switch, a boolean with a default —
+# NOT in WORKER_ENV, because a worker booted with exactly the seven IS the
 # dark sweep, and the boot test below proves it boots that way.
-SEVEN = SIX | {"sweep_enabled"}
+EIGHT = SEVEN | {"sweep_enabled"}
 
 
 def _now() -> datetime:
@@ -227,8 +230,12 @@ def _stub_head(monkeypatch, result=None, *, raises: Exception | None = None):
     async def fake_delete(client, key):
         fake_head.deletes.append(key)
 
+    async def fake_delete_backup(client, key):
+        fake_head.backup_deletes.append(key)
+
     fake_head.calls = []
     fake_head.deletes = []
+    fake_head.backup_deletes = []
     monkeypatch.setattr(ingest, "_head", fake_head)
     monkeypatch.setattr(ingest, "_read", never)
     monkeypatch.setattr(ingest, "_put", never)
@@ -237,6 +244,12 @@ def _stub_head(monkeypatch, result=None, *, raises: Exception | None = None):
     # destruction ladder is the only caller, and these stubs cover every
     # claim, retry and dead-letter path in this file.
     monkeypatch.setattr(ingest, "_delete_published", never)
+    # CK-114: no path these stubs cover writes a backup or reads a published
+    # object; a dead-letter's after-commit cleanup deletes any backup an
+    # earlier attempt left (absent is success), and is recorded.
+    monkeypatch.setattr(ingest, "_put_backup", never, raising=False)
+    monkeypatch.setattr(ingest, "_read_published", never, raising=False)
+    monkeypatch.setattr(ingest, "_delete_backup", fake_delete_backup, raising=False)
     return fake_head
 
 
@@ -256,15 +269,48 @@ class FakeStore:
         # observation hook — it is what the delete-BEFORE-commit ordering
         # pin watches the database through.
         self.on_delete_published = None
+        # CK-114: the BACKUP bucket — every photo's print-size copy, written
+        # by the worker alone — with an observation hook on each of its two
+        # calls (the ordering pins watch the database through them), and the
+        # published reads the backup pass makes. `raising=False` because
+        # this file's stubs are armed against the code before CK-114 too
+        # (the red run).
+        self.backup: dict[str, tuple[bytes, str]] = {}
+        self.on_put_backup = None
+        self.on_delete_backup = None
         monkeypatch.setattr(ingest, "_head", self._head)
         monkeypatch.setattr(ingest, "_read", self._read)
         monkeypatch.setattr(ingest, "_put", self._put)
         monkeypatch.setattr(ingest, "_delete", self._delete)
         monkeypatch.setattr(ingest, "_delete_published", self._delete_published)
+        monkeypatch.setattr(ingest, "_put_backup", self._put_backup, raising=False)
+        monkeypatch.setattr(ingest, "_delete_backup", self._delete_backup, raising=False)
+        monkeypatch.setattr(ingest, "_read_published", self._read_published, raising=False)
 
     def _maybe_raise(self, stage: str) -> None:
         if stage in self.raise_on:
             raise self.raise_on[stage]
+
+    async def _put_backup(self, client, key, body, content_type):
+        self.calls.append(("put_backup", key))
+        self._maybe_raise("put_backup")
+        self.backup[key] = (body, content_type)
+        if self.on_put_backup is not None:
+            await self.on_put_backup(key)
+
+    async def _delete_backup(self, client, key):
+        self.calls.append(("delete_backup", key))
+        if self.on_delete_backup is not None:
+            await self.on_delete_backup(key)
+        self._maybe_raise("delete_backup")
+        self.backup.pop(key, None)
+
+    async def _read_published(self, client, key):
+        self.calls.append(("read_published", key))
+        self._maybe_raise("read_published")
+        if key not in self.published:
+            raise _botocore_error(404, operation="GetObject", body=_xml_error("NoSuchKey"))
+        return self.published[key][0]
 
     async def _head(self, client, key):
         self.calls.append(("head", key))
@@ -359,13 +405,13 @@ async def _uploaded_row(db_session_factory, **overrides) -> Media:
 def test_worker_settings_expose_no_web_credential_and_settings_no_worker_credential(monkeypatch):
     # Structural, on the field lists: the worker cannot reach R2_UPLOAD_* or
     # R2_SERVE_* even by mistake, and the web service cannot reach
-    # R2_WORKER_* — neither class has the field. SEVEN fields since CK-59:
-    # the six required, and `sweep_enabled` — the bin sweep's switch, a
-    # boolean that grants no powers and defaults OFF, so the sweep ships
-    # dark. The amendment is to the COUNT alone; the credential rule in the
-    # loop below is untouched and still holds over every field, the seventh
-    # included.
-    assert set(WorkerSettings.model_fields) == SEVEN
+    # R2_WORKER_* — neither class has the field. EIGHT fields since CK-114:
+    # the seven required (the backup bucket's name the seventh, CK-114), and
+    # `sweep_enabled` — the bin sweep's switch, a boolean that grants no
+    # powers and defaults OFF, so the sweep ships dark. Each amendment is to
+    # the COUNT alone; the credential rule in the loop below is untouched
+    # and still holds over every field.
+    assert set(WorkerSettings.model_fields) == EIGHT
     assert WorkerSettings.model_fields["sweep_enabled"].default is False
     for name in WorkerSettings.model_fields:
         assert "upload" not in name and "serve" not in name and "session" not in name, name
@@ -444,7 +490,7 @@ def test_worker_settings_are_required_with_no_default(monkeypatch):
     with pytest.raises(ValidationError) as excinfo:
         WorkerSettings(_env_file=None)
     missing = {tuple(err["loc"])[0] for err in excinfo.value.errors() if err["type"] == "missing"}
-    assert missing == SIX
+    assert missing == SEVEN
 
 
 def test_a_missing_field_error_never_echoes_the_values_that_were_present(monkeypatch):
@@ -477,12 +523,13 @@ def test_a_missing_field_error_never_echoes_the_values_that_were_present(monkeyp
     assert "api_base_url" in rendered
 
 
-def test_worker_boots_with_only_its_six_variables():
+def test_worker_boots_with_only_its_seven_variables():
     """The kickoff's hard gate, run for real: a fresh interpreter with exactly
-    the six worker variables — no SESSION_SECRET, no R2_UPLOAD_*, no
-    R2_SERVE_* — imports the worker without constructing the web Settings
-    or the web engine, and `--once` boots, polls the (empty) test database,
-    and exits 0. If the worker ever needs a web value, this fails."""
+    the seven worker variables (six until CK-114 named the backup bucket) —
+    no SESSION_SECRET, no R2_UPLOAD_*, no R2_SERVE_* — imports the worker
+    without constructing the web Settings or the web engine, and `--once`
+    boots, polls the (empty) test database, and exits 0. If the worker ever
+    needs a web value, this fails."""
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "TEMP", "TMP") if k in os.environ}
     env["PYTHONIOENCODING"] = "utf-8"
     env.update(WORKER_ENV)
@@ -526,7 +573,7 @@ def test_the_web_settings_are_still_required_at_the_web_services_boot():
     # surface absent still fails at import naming the missing fields.
     env = {k: os.environ[k] for k in ("PATH", "SYSTEMROOT", "TEMP", "TMP") if k in os.environ}
     env["PYTHONIOENCODING"] = "utf-8"
-    env.update(WORKER_ENV)  # the worker's six are not enough for the web service
+    env.update(WORKER_ENV)  # the worker's seven are not enough for the web service
     probe = subprocess.run(
         [
             sys.executable,
@@ -802,6 +849,9 @@ async def test_a_missing_object_dead_letters_on_the_first_attempt(db_session_fac
     # The dead-letter's object deletion (record §6.2, "at that moment"):
     # issued after the commit; against an absent object it is a success.
     assert head.deletes == [quarantine_key(row.id)]
+    # And any backup an earlier attempt may have left goes the same way,
+    # after the same commit (CK-114): a failed row keeps no backup.
+    assert head.backup_deletes == [storage.backup_key(row.id)]
 
 
 # --- the publish transaction (CK-36) ---------------------------------------------
@@ -840,7 +890,9 @@ async def test_a_present_photograph_is_processed_and_published_in_one_transactio
     keys = {layer: published_key(row.id, layer) for layer in MediaLayer}
     assert set(store.published) == set(keys.values())
     assert store.quarantine == {}
-    assert store.stages() == ["head", "read", "put", "put", "put", "delete"]
+    # CK-114: the backup of the archival layer is the fourth write, before
+    # `ready`, and the original goes only after the commit, as before.
+    assert store.stages() == ["head", "read", "put", "put", "put", "put_backup", "delete"]
     assert store.published[keys[MediaLayer.ARCHIVAL]][1:] == ("image/jpeg", STORAGE_CLASS_INFREQUENT_ACCESS)
     assert store.published[keys[MediaLayer.WEB]][1:] == ("image/webp", STORAGE_CLASS_STANDARD)
     assert store.published[keys[MediaLayer.THUMBNAIL]][1:] == ("image/webp", STORAGE_CLASS_STANDARD)
@@ -906,7 +958,9 @@ async def test_a_jpeg_carrying_a_second_image_is_published_from_its_primary_fram
     keys = {layer: published_key(row.id, layer) for layer in MediaLayer}
     assert set(store.published) == set(keys.values())
     assert store.quarantine == {}
-    assert store.stages() == ["head", "read", "put", "put", "put", "delete"]
+    # CK-114: the backup of the archival layer is the fourth write, before
+    # `ready`, and the original goes only after the commit, as before.
+    assert store.stages() == ["head", "read", "put", "put", "put", "put_backup", "delete"]
     for data, _, _ in store.published.values():
         image = Image.open(io.BytesIO(data))
         assert image.format in ("JPEG", "WEBP")  # the layer's format, never MPO
@@ -1129,7 +1183,8 @@ async def test_an_undecodable_upload_dead_letters_on_the_first_attempt_and_its_o
     assert derivatives == [] and gathering.total_bytes == 0
     assert store.published == {}
     assert store.quarantine == {}  # deleted after the dead-letter committed
-    assert store.stages() == ["head", "read", "delete"]
+    # CK-114: after the dead-letter committed, any backup goes too.
+    assert store.stages() == ["head", "read", "delete", "delete_backup"]
     assert await poll_once(db_session_factory, worker, t0 + timedelta(hours=1)) is Poll.IDLE
 
 
@@ -1248,7 +1303,7 @@ async def test_a_row_dead_lettered_at_reclaim_has_its_original_deleted(db_sessio
     assert await poll_once(db_session_factory, worker, t0) is Poll.PROCESSED
     r, _, _ = await _ready_state(db_session_factory, media_id)
     assert (r.status, r.attempts, r.last_error) == (MediaStatus.FAILED, MAX_ATTEMPTS, ERROR_ABANDONED)
-    assert store.stages() == ["delete"] and store.quarantine == {}
+    assert store.stages() == ["delete", "delete_backup"] and store.quarantine == {}
 
 
 async def test_a_transient_error_climbs_the_ladder_and_dead_letters_on_the_third(

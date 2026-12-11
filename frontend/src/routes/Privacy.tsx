@@ -3,10 +3,10 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Privacy Policy, version 7 (CK-112): published beside the Terms of
-// Service (routes/Tos.tsx) and accepted with them, by one checkbox. The text
-// is the Hub's legal-drafts/privacy-policy-draft.md 0.12.0 at
-// commit fdb0733, from its first section to its last line, WORD FOR WORD;
+// The Privacy Policy, version 8 (CK-114; version 7 was CK-112's): published
+// beside the Terms of Service (routes/Tos.tsx) and accepted with them, by one
+// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.13.0
+// at commit 0586122, from its first section to its last line, WORD FOR WORD;
 // the only thing set here is the effective date (lib/terms.ts). The tables'
 // first rows are header cells; the addresses are mailto links and nothing
 // else is a link. decisions/2026-08-31-private-alpha-scope.md §3.1 records
@@ -14,8 +14,8 @@ import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 //
 // THIS PAGE DESCRIBES WHAT THE PRODUCT STORES. A phase that stores a new kind
 // of data about a person, or changes what deleting an account does, owes it
-// a new version — and once any account has accepted 7, a changed word is
-// version 8, never a rewrite under this number (CLAUDE.md's Gotcha).
+// a new version — and once any account has accepted 8, a changed word is
+// version 9, never a rewrite under this number (CLAUDE.md's Gotcha).
 //
 // Frameless, outside RequireAuth: readable signed out, and from the terms
 // screen.
@@ -84,7 +84,7 @@ export function Privacy() {
           <p>For each date you are invited to: your answer (Going, Maybe, or Can't make it), whether you'd like to stay included when you can't make it, the time you expect to arrive, and <strong>the names of anyone you say you are bringing</strong>. Those names are about other people, often children, and you give them to us; we hold them as names only.</p>
           <h3>Photos</h3>
           <p>When you add a photo, we hold who added it, when, to which gathering, its file name, and any caption and tags. If the host reviews photos, we hold who published it after review and when. If it is taken down, we hold who took it down and when. If it can't be processed, we hold why.</p>
-          <p>Section 5a says how a photo is stored. In short: we make <strong>three copies</strong> at different sizes and then delete the file you uploaded. <strong>We remove location and other camera details from every copy.</strong> Until the copies are made, which usually takes seconds, the file you uploaded is held in a separate place, with its location still in it; it is deleted once the copies exist, or once the photo is found unusable, and a storage rule deletes anything left there after 24 hours.</p>
+          <p>Section 5a says how a photo is stored. In short: we make <strong>three copies</strong> at different sizes, and a backup of the largest one, and then delete the file you uploaded. <strong>We remove location and other camera details from every copy.</strong> Until the copies are made, which usually takes seconds, the file you uploaded is held in a separate place, with its location still in it; it is deleted once the copies exist, or once the photo is found unusable, and a storage rule deletes anything left there after 24 hours.</p>
           <p><strong>Review is off unless the host turns it on.</strong> A photo is published, and seen by the people in that gathering, as soon as it is processed. If the host has turned review on, it waits, seen only by the person who added it and the host, until the host publishes it or declines it. Nobody at {PRODUCT_NAME} looks at photos.</p>
           <p>You can search the photos you can see by their captions, tags, and file names. A search looks only at photos you can already see.</p>
           <h3>Covers</h3>
@@ -156,11 +156,11 @@ export function Privacy() {
               </tr>
               <tr>
                 <td>Photos</td>
-                <td>Three copies, for as long as the photo stays. The uploaded file is deleted once the copies exist</td>
+                <td>Three copies, and a backup of the print-size one, for as long as the photo stays. The uploaded file is deleted once the copies exist</td>
               </tr>
               <tr>
                 <td>Photos taken down</td>
-                <td>30 days in the bin of whoever took it down (your own, or the gathering's for its host and co-hosts), then every copy is deleted, with its caption, tags and file name. <strong>A bare record that a photo was added and deleted, by whom, to which gathering, and when, stays in our database, where nobody can see it through {PRODUCT_NAME}</strong></td>
+                <td>30 days in the bin of whoever took it down (your own, or the gathering's for its host and co-hosts), then every copy is deleted, its backup included, with its caption, tags and file name. <strong>A bare record that a photo was added and deleted, by whom, to which gathering, and when, stays in our database, where nobody can see it through {PRODUCT_NAME}</strong></td>
               </tr>
               <tr>
                 <td>A photo that couldn't be processed</td>
@@ -242,11 +242,16 @@ export function Privacy() {
                 <td>Our server logs</td>
                 <td>Our hosting provider keeps them for up to 30 days. After that they are no longer available to us</td>
               </tr>
+              <tr>
+                <td>Backups of our database</td>
+                <td>Our hosting provider keeps them for up to 7 days, so that we can recover {PRODUCT_NAME} from a fault on our side. Something deleted from the database stays in them until they run out</td>
+              </tr>
             </tbody>
           </table>
           <h2>5a. How a photo is stored</h2>
           <p>Every photo you add is stored as <strong>three copies</strong>: a small one, a screen-sized one, and a large print-size one. The file you uploaded is deleted once those exist.</p>
           <p>The small and screen-sized copies are what {PRODUCT_NAME} shows. <strong>The print-size copy is never shown on screen: it is the copy you get when you download a photo</strong>, and anyone who can see a photo in its gathering can download it (Terms, section 9). We keep it from the start in slower, cheaper storage, because it is rarely read.</p>
+          <p><strong>We also keep a backup of the print-size copy</strong>, in separate storage that {PRODUCT_NAME} never shows or sends anyone, only so that we can put photos back if something goes wrong on our side. When a photo is deleted, its backup is deleted with it, at the same moment as its other copies: the backup is never a way to bring back a photo someone deleted.</p>
           <h2>6. What deleting your account does</h2>
           <p>Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.</p>
           <p>Deleting your account is <strong>anonymization</strong>, not erasure of everything you touched. The difference matters, and we would rather over-explain it.</p>
@@ -260,7 +265,7 @@ export function Privacy() {
             <li>A gathering you hosted has no host from then on; its co-hosts go on running it. If you were a co-host, you no longer are.</li>
             <li>Anything you kept is kept by nobody. What is in it stays, but nobody can add new photos to it.</li>
           </ul>
-          <p><strong>It can't be undone.</strong> Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation runs out and its record is cleared (section 5). If you are invited again and sign up with the same address, that makes a new account with no access to anything from before.</p>
+          <p><strong>It can't be undone.</strong> Our database keeps no copy of your email address and no hash of it, except in an invitation someone sent to your address, which keeps it until the invitation runs out and its record is cleared (section 5). Our hosting provider's backups of the database, kept for up to 7 days (section 5), still hold it until they run out. If you are invited again and sign up with the same address, that makes a new account with no access to anything from before.</p>
           <h2>7. Companies that help us run {PRODUCT_NAME}</h2>
           <p>We use other companies to run {PRODUCT_NAME}. They act on our instructions, and only for these purposes:</p>
           <table>
@@ -318,7 +323,7 @@ export function Privacy() {
           <h2>12. Contact</h2>
           <p><a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> · 4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 7</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 8</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

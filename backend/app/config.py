@@ -2,9 +2,10 @@
 
 `Settings` is the WEB service's: what uvicorn, every router, alembic's
 env.py and the two scripts read. `WorkerSettings` is the INGEST WORKER's:
-DATABASE_URL, the R2 endpoint, the two bucket names, and the worker
-credential — six values, and exactly six, plus since CK-59 one optional
-boolean, the bin sweep's switch (media pipeline record §8, §11.1).
+DATABASE_URL, the R2 endpoint, the three bucket names (the backup bucket's
+the third since CK-114), and the worker credential — seven values, and
+exactly seven, plus since CK-59 one optional boolean, the bin sweep's switch
+(media pipeline record §8, §11.1).
 Neither class has a field for the other's credential. That is the structural
 half of "neither service holds the other's powers": the worker cannot reach
 R2_UPLOAD_* or R2_SERVE_* even if they sit in its environment, because
@@ -419,37 +420,42 @@ class Settings(BaseSettings):
 
 
 class WorkerSettings(BaseSettings):
-    """The ingest worker's environment (CK-35) — six values, and exactly six,
-    required; plus ONE optional boolean since CK-59 (`sweep_enabled`, below),
-    an amendment made deliberately and for a stated reason.
+    """The ingest worker's environment (CK-35) — SEVEN values, and exactly
+    seven, required, since CK-114 (six until then); plus ONE optional boolean
+    since CK-59 (`sweep_enabled`, below).
 
     Required with no default, the web Settings' own rule: nothing gates the
     worker, so an empty value can only mean misconfigured, and it should fail
     at boot in front of whoever deployed rather than at the first claim.
     Render populates DATABASE_URL from the database and holds the rest in the
-    worker service's own dashboard (render.yaml declares the slots; the
-    SESSION_SECRET ordering applies — a `sync: false` slot is never populated
-    after the fact, so a new service's first boot is expected to fail until
-    the values are set, which breaks nothing: no request depends on a
-    background worker).
+    worker service's own dashboard or the blueprint (render.yaml declares the
+    slots; the SESSION_SECRET ordering applies — a `sync: false` slot is
+    never populated after the fact, so a new service's first boot is
+    expected to fail until the values are set, which breaks nothing: no
+    request depends on a background worker).
 
     NO field here may ever name the upload or serve credential, and Settings
     must never grow a worker field. A test asserts both lists, so the worker
     cannot reach the web credentials even by mistake — the same spirit as the
     IAM guarantee the credential-split verifier proves against the buckets.
 
-    THE SEVENTH (CK-59): `sweep_enabled`, a boolean defaulting to OFF, so the
+    THE SEVENTH (CK-114): `r2_bucket_backup`, the name of the private bucket
+    that holds a backup of every photo's print-size copy, for CoveyKeep's own
+    failures. Required, as the other two bucket names are. It amends the
+    COUNT and not the rule above: A BUCKET'S NAME GRANTS NOTHING — the worker
+    token's scope is what reaches the bucket (each deploy's worker token is
+    made again, scoped to its three buckets), and the API has neither the
+    name nor a token that reaches it: `Settings` gains no field (pinned).
+
+    THE OPTIONAL BOOLEAN (CK-59): `sweep_enabled`, defaulting to OFF, so the
     bin sweep — the first path in the product that destroys photographs
     without a person asking — ships dark and is turned on as a deliberate
-    act in the worker service's dashboard, with no code deploy. This amends
-    the COUNT and not the credential rule above: that rule exists so this
-    process can never name the upload or serve credential ("adding one here
-    would give one process the powers the split keeps apart"), and a
-    boolean grants no powers. What it buys is an off-switch reachable from
-    the dashboard. The test that pins the field list now pins seven, still
+    act in the worker service's dashboard, with no code deploy. A boolean
+    grants no powers either; what it buys is an off-switch reachable from
+    the dashboard. The test that pins the field list pins eight, still
     asserts that no field names a credential or the session secret, and
-    asserts the default is False; the six-variable boot test is unchanged,
-    because a worker booted with exactly the six IS the dark sweep.
+    asserts the default is False; the boot test sets exactly the seven,
+    because a worker booted with exactly the seven IS the dark sweep.
     """
 
     model_config = SettingsConfigDict(
@@ -465,8 +471,14 @@ class WorkerSettings(BaseSettings):
     r2_endpoint_url: str
     r2_bucket_quarantine: str
     r2_bucket_published: str
-    # Object Read & Write on BOTH buckets (record §11.1): reads quarantine,
-    # writes published, deletes originals. Held by this process and no other.
+    # The backup bucket (CK-114): a copy of every photo's print-size layer,
+    # written before `ready` and deleted with the photo. Its NAME only — the
+    # token below is what reaches it, and no other process names it.
+    r2_bucket_backup: str
+    # Object Read & Write on the THREE buckets (record §11.1; the backup the
+    # third since CK-114): reads quarantine, writes published and the backup,
+    # deletes originals, published objects and backups. Held by this process
+    # and no other.
     # The id is shape-checked at boot since CK-61 (32 hex; the validator
     # below); the secret is not, deliberately.
     r2_worker_access_key_id: str

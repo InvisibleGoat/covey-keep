@@ -56,11 +56,11 @@ MAX_REQUESTS_PER_EMAIL = 5
 # cap is evadable and must never be treated as the load-bearing limit.
 # MAX_REQUESTS_PER_EMAIL above is what actually protects an account.
 MAX_REQUESTS_PER_IP = 20
-# TOS_VERSION — the terms the sign-in form presents today, 7 since CK-112, the
-# published Terms of Service and Privacy Policy — lives in app/api/deps.py,
-# whose gate reads it, and is imported above. Verify records it for a new
-# account, and for an existing one whose link carried a newer version than its
-# newest acceptance (CK-112).
+# TOS_VERSION — the terms the sign-in form presents today, 8 since CK-114 (7
+# since CK-112), the published Terms of Service and Privacy Policy — lives in
+# app/api/deps.py, whose gate reads it, and is imported above. Verify records
+# it for a new account, and for an existing one whose link carried a newer
+# version than its newest acceptance (CK-112).
 
 # The one and only /auth/request-link success body. Byte-identical whether or
 # not the email is known, and it must NEVER gain a send-status field — failure

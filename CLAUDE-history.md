@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.30.0
-**Last Updated:** 2026-12-10
+**Version:** 1.31.0
+**Last Updated:** 2026-12-11
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.31.0** (2026-12-11): Three sections appended at the code-root `CLAUDE.md` 1.149.0 (Phase CK-114): under its rule 1 — the changelog keeps its newest four entries — the entries 1.145.0 (2026-12-06, CK-111's fix-up) and 1.146.0 (2026-12-10, Phase CK-112), as they stood in v1.148.1, two because 1.148.1, a patch, moved none and left five; and the Deploys bullet on version 7, as it stood in v1.148.1, before 1.149.0 rewrote it to say version 8 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version line, the paragraph saying what the Deploys bullet held and the three section headings are new.
 - **1.30.0** (2026-12-10): Two sections appended at the code-root `CLAUDE.md` 1.148.0 (Phase CK-113): under its rule 1 — the changelog keeps its newest four entries — the entry 1.144.0 (2026-12-05, Phase CK-111), as it stood in v1.147.0; and six Deploys bullets, as they stood in v1.147.0 — the Netlify bullet, the Render, CORS and auth env bullets, the WebAuthn bullet and the line saying there was no backend prod service yet — before 1.148.0 rewrote them to say the current state under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version line, the paragraph saying what the Deploys section holds and the two section headings are new.
 - **1.29.0** (2026-12-10): One section appended at the code-root `CLAUDE.md` 1.147.0 (CK-112's fix-up), under its rule 1 — the changelog keeps its newest four entries: the entry 1.143.0 (2026-12-05, CK-110's third fix-up), as it stood in v1.146.0. Verbatim; above it only this entry, the version and date lines and the section heading are new.
 - **1.28.0** (2026-12-10): Two sections appended at the code-root `CLAUDE.md` 1.146.0 (Phase CK-112): under its rule 1 — the changelog keeps its newest four entries — the entry 1.142.0 (2026-12-05, CK-110's second fix-up), as it stood in v1.145.0; and the Gotcha on `/tos`, as it stood in v1.145.0, before 1.146.0 rewrote it to say the current state (the published terms and asking again), the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Gotcha's section holds and the two section headings are new.
@@ -1328,3 +1329,70 @@ The bullets that stood in `CLAUDE.md`'s Deploys section until 1.148.0 (2026-12-1
   promoted) until that domain is final, and the prod-cutover phase must warn
   that existing passkeys need re-enrolment.
 - No backend prod service yet — dev-first; prod cutover is its own later phase.
+
+## Changelog entry 1.145.0, as it stood in `CLAUDE.md` v1.148.1
+
+- **1.145.0** (2026-12-06): CK-111's fix-up — **a profile's answer keeps the rest of the person** — at Steven's word of 2026-12-06, *"Fix it first"*. Rule 1 moved the entry 1.141.0 to `CLAUDE-history.md`, which takes 1.27.0. **Frontend alone; one new module, three edits and two test files:**
+  - **the defect:** `PATCH /me/profile` answers the profile alone (`_profile_body`: `id`, `display_name`, `email`, `timezone`, `updated_at`), and two places put that answer in the person's place whole — the provider's first-sign-in time zone capture, on every new account's first load, and Settings' profile save — so under `stripe` either one dropped `plans_offered` and `account_id`, and You's Your plan row, Settings' Your plan section and `/plan` were gone until the next full load;
+  - **new:** `auth/profile.ts::mergeProfile` — the answer's fields over the person held now, everything else kept; nothing held (a sign-out while the request waited), or another person held, writes nothing — the one copy both sites use, each as a functional update, so it reads the person held when the answer lands;
+  - **changed:** `AuthContext.tsx` (the capture merges); `context.ts` (`updatePerson` takes a person, as before, or setState's functional form); `Settings.tsx` (the save merges through it). Not a merging `updatePerson`: You's Try again and an email change's outcome hand it a whole `/auth/me` person, You's while none is held, which a merge that writes nothing then would break; the functional form also keeps every hand-built test context compiling, no fixture moved;
+  - **tests:** new `routes/profile-answer.test.tsx` (2, through the real route table and the real `AuthProvider`) and `auth/profile.test.ts` (3);
+  - **untouched:** every word, route and request; the backend; the Your plan convention and the Hub, whose sentences still hold.
+
+  **2119 frontend tests in 101 files** (2114 in 99 before); the backend untouched at 1326. Red first against `c5c40ee`: both route tests, You's row and Settings' section gone once the answer landed. **Two mutations**, the old replace put back where a person is held, one at each site, each compiling and caught by its own test, each restored by sha256. Build and lint clean (`index-BeM-UbpT.js`, 1029.77 KiB precache). Found and left: the first full run failed one test, `focus-reads.test.tsx`'s group calendar not-found focus, which passed alone three times and in the second full run, 2119 of 2119 — a flake under load this change does not touch. Not pushed; the push carries `c5c40ee` and this. Report: `D:\projects\temp\CK-111-report.md`, its Fix-up section.
+
+## Changelog entry 1.146.0, as it stood in `CLAUDE.md` v1.148.1
+
+- **1.146.0** (2026-12-10): Phase CK-112 — **version 7 published: the Terms of Service and the Privacy Policy, and asking again when they change** — approved by Steven on 2026-12-09: Q1 as drafted, the operator *Paper Goose Co, LLC, doing business as CoveyKeep*; Q2 (a), the screen after sign-in; Q3 as drafted, the screen's words (Hub `decisions/2026-08-31-private-alpha-scope.md` 1.12.0, §3.1 version 7 and §4 BUILT; `reference/backend/api-reference.md` 1.60.0; `reference/frontend/components.md` 1.70.0). Rule 1 moved the entry 1.142.0 to `CLAUDE-history.md`, which takes 1.28.0 with the old `/tos` Gotcha beside it. **Backend and frontend; no migration, nothing stored that was not, no environment variable:**
+  - **the pages:** `/tos` the Terms of Service and a new `/privacy` the Privacy Policy, the Hub's `legal-drafts/terms-of-service-draft.md` 0.11.0 and `privacy-policy-draft.md` 0.12.0 at `fdb0733`, from the first section to the last line, word for word, frameless and readable signed out; the effective date, December 10, 2026, in a new `lib/terms.ts`; the checkbox's approved label in a new `components/TermsLabel.tsx`, on sign-in and the screen;
+  - **the gate:** `TOS_VERSION` 7 on both sides, its backend home moved to `app/api/deps.py` (`auth.py` imports `deps.py`, so the gate reading it from `auth.py` would be a cycle); `get_auth_context` refuses a person whose newest acceptance is not 7 with 403 `terms_not_accepted` (the code-bearing shape), after the 401s and after the slide, the newest a scalar subquery in the person's own statement; `get_auth_context_before_terms` on exactly seven routes; `POST /me/terms-acceptance`, a strict integer, the person's row locked so two presses write one row; verify writing the acceptance for an existing account whose link carried a newer version; `/auth/me`'s `terms_current`;
+  - **the screen:** a new `components/TermsScreen.tsx`, drawn by `RequireAuth` in place of every signed-in page while `terms_current` is exactly false, and first by the three landings, their tokens kept, `/groups/join`'s preview waiting for the auth state; the download run lifted out of `DownloadSelection.tsx` into a new `components/useDownloadRun.ts`, its two callers each drawing their own controls and choosing focus; `lib/frame.ts::listGatherings` exported for it; the first-load time zone capture an effect that waits for the terms;
+  - **tests:** new `test_terms_acceptance.py` (13), `routes/tos.test.tsx` rewritten (8), new `routes/privacy.test.tsx` (10) and `routes/terms-screen.test.tsx` (16); moved, each with its reason: `test_auth.py`'s two version pins (7 current, 6 the stale-bundle case, 8 refused), `test_sign_up_by_group_link.py`'s body (an account made with 6 is refused the link's join), `test_billing_mode.py`'s `/auth/me` keys, `page-not-available.test.tsx`'s `/tos` heading, `plans-offered.test.tsx`'s sign-in body;
+  - **untouched:** every other word on every screen and in every email; both locks; the validator's lower bound; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1340 backend tests** (1326 before) **and 2142 frontend tests in 103 files** (2119 in 101 before). Red first against `13615f8`: all 13 new backend tests red; of the new frontend tests, every one red but three that held by design (no screen for `true` and for a body without the field, and no placeholder on the inert privacy page). **14 mutations, each compiling and caught by a named failing test, each restored by sha256.** Measured in headless Chrome against a local API (`D:\projects\temp\CK-112-measure\`), an account made by asking a link with version 6: the screen at 375 and 1200 with only `/auth/me` asked, no frame and focus on the `<h1>`; the decline path saving a photo and asking for the deletion link; no request outside the seven; Accept landing on `/groups`; both pages at 320, 375 and 1200 no wider than the window, tables included; the label's two links 20px tall, *Terms of Service* wrapping onto two lines at 375 (reported); the rendered text against the drafts by a parser of its own, 113 and 187 blocks, no difference but the date. Not pushed. **After the push every dev account meets the screen at its next visit.** **The deploy window**: a new bundle on the old API shows no screen and its sign-in's 7 is a 422 until Render is live; an old bundle on the new API is refused 403 until the update notice's Reload. Report: `D:\projects\temp\CK-112-report.md`.
+
+## The Deploys bullet on version 7, as it stood in `CLAUDE.md` v1.148.1
+
+The bullet that stood in `CLAUDE.md`'s Deploys section until 1.149.0 (2026-12-10), verbatim, when CK-114 published version 8 and the bullet was rewritten to say the current state.
+
+- Version 7, and asking again (CK-112; no migration; backend and frontend):
+  **the published Terms of Service at `/tos` and Privacy Policy at
+  `/privacy`, accepted with one checkbox, and every account whose newest
+  acceptance is older asked again after sign-in** (Steven's approval of
+  2026-12-09; Hub `decisions/2026-08-31-private-alpha-scope.md` 1.12.0,
+  §3.1 and §4 BUILT). **The pages** are the Hub drafts
+  `legal-drafts/terms-of-service-draft.md` 0.11.0 and
+  `privacy-policy-draft.md` 0.12.0 at `fdb0733`, from the first section to
+  the last line, word for word; the operator is Paper Goose Co, LLC, doing
+  business as CoveyKeep; the effective date, December 10, 2026, is
+  `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
+  agree to the Terms of Service, and I've read the Privacy Policy.*
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 7** on both sides, its
+  backend home `app/api/deps.py`; the validator still
+  `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
+  person whose newest acceptance is not 7 with 403 `terms_not_accepted`,
+  after the 401s and after the slide, the newest read in the statement that
+  loads the person, so no request gains a statement;
+  `get_auth_context_before_terms` serves exactly seven routes — `GET
+  /auth/me`, `POST /auth/logout`, `POST /me/terms-acceptance`, `POST
+  /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
+  `POST /gatherings/{id}/media/downloads` — and
+  `tests/test_terms_acceptance.py` enumerates every route, so another is a
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 7}`,
+  a strict integer, one row when the newest is older and nothing when
+  current, 204; a sign-in whose link carried a newer version than the
+  person's newest writes it too. `/auth/me` carries `terms_current`. **The
+  screen** (`components/TermsScreen.tsx`): `RequireAuth` draws it in place
+  of every signed-in page while `terms_current` is exactly false — accept,
+  or download the photos you can see (the grid's run, one copy in
+  `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
+  and the three invitation landings draw it first, their tokens kept; the
+  first-load time zone capture waits for it. **After the push every dev
+  account meets the screen at its next visit**: every one accepted 1 to 6.
+  **The deploy window**: a new bundle on the old API reads no
+  `terms_current` and shows no screen, and its sign-in sends 7, a 422 until
+  Render is live; an old bundle on the new API is refused 403 on nearly
+  every request until the update notice's Reload, and its sign-in sends 6,
+  recorded truly. Detail: `reference/backend/api-reference.md` 1.60.0;
+  `reference/frontend/components.md` 1.70.0, the terms convention.

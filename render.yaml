@@ -163,16 +163,17 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.1
-      # SIX application variables, and exactly six, REQUIRED (WorkerSettings
-      # in config.py): the database, the endpoint, the two bucket names, and
-      # the WORKER credential (Object Read & Write on both buckets, record
-      # §11.1). Not SESSION_SECRET, not R2_UPLOAD_*, not R2_SERVE_* — the
-      # worker has no field for any of them and boots without them; adding
-      # one here would give one process the powers the split keeps apart.
-      # Plus ONE optional boolean since CK-59 — SWEEP_ENABLED, the last
-      # entry below — which amends the count and not its reason: the rule
-      # keeps a credential out of this process, and a boolean grants no
-      # powers.
+      # SEVEN application variables, and exactly seven, REQUIRED
+      # (WorkerSettings in config.py): the database, the endpoint, the THREE
+      # bucket names (the backup bucket's the third, CK-114), and the WORKER
+      # credential (Object Read & Write on its three buckets, record §11.1).
+      # Not SESSION_SECRET, not R2_UPLOAD_*, not R2_SERVE_* — the worker has
+      # no field for any of them and boots without them; adding one here
+      # would give one process the powers the split keeps apart. Plus ONE
+      # optional boolean since CK-59 — SWEEP_ENABLED, the last entry below.
+      # Each amends the count and not its reason: the rule keeps a credential
+      # out of this process, and neither a bucket's name nor a boolean grants
+      # any power — the worker token's scope is what reaches a bucket.
       # The two `sync: false` credential halves and the endpoint URL follow
       # the SESSION_SECRET / R2_ENDPOINT_URL rules above: the blueprint
       # declares the slots and creates no values. For a NEW service Render
@@ -191,11 +192,22 @@ services:
         value: coveykeep-dev-quarantine
       - key: R2_BUCKET_PUBLISHED
         value: coveykeep-dev
+      # The BACKUP bucket (CK-114): a copy of every photo's print-size layer,
+      # for CoveyKeep's own failures, deleted with the photo. Private: no
+      # CORS, no public access, no lifecycle rule (nothing in it expires by
+      # age). The worker alone names it — never covey-keep-api, which has no
+      # field for it — and the worker token must be scoped to it with the
+      # other two, Object Read & Write, BEFORE the push that adds this line:
+      # a token that cannot reach it holds every new photo at `uploaded`
+      # (the rejected-credential release, CK-57), never dead-letters one.
+      - key: R2_BUCKET_BACKUP
+        value: coveykeep-dev-backup
       - key: R2_WORKER_ACCESS_KEY_ID
         sync: false
       - key: R2_WORKER_SECRET_ACCESS_KEY
         sync: false
-      # THE SEVENTH (CK-59): the bin sweep's switch — the first path in the
+      # THE SWITCH (CK-59; the seventh variable until CK-114 named the
+      # backup bucket): the bin sweep's switch — the first path in the
       # product that destroys photographs without a person asking. It
       # shipped OFF here AND in the code's default, dark, to be turned on
       # as a deliberate act in THIS service's dashboard (SWEEP_ENABLED=true,
