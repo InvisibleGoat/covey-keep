@@ -12,11 +12,11 @@
 import type { AuthStatus, Person } from '../auth/context'
 import { PRODUCT_NAME } from '../brand'
 
-// The day version 8 took effect: the day of CK-114's commit, which the
-// planning session moves at review if the push is later (version 7 took
+// The day version 8 took effect: the day of CK-114's push, a day after its
+// commit, so the planning session moved it from December 11 (version 7 took
 // effect on December 10, 2026, the day of CK-112's). Shown on both pages'
 // last line, in the drafts' form.
-export const TERMS_EFFECTIVE = 'December 11, 2026'
+export const TERMS_EFFECTIVE = 'December 12, 2026'
 
 export const APP_ADDRESS = 'app.coveykeep.com'
 export const SUPPORT_EMAIL = 'support@coveykeep.com'
