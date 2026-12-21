@@ -81,8 +81,20 @@ try:
     from app.config import settings
     from app.services import storage
 except Exception as exc:  # pragma: no cover - operator-facing guidance
+    # The fields a settings refusal names, and never its text or input
+    # (CK-113.1; restore_from_backup.py's courtesy): a malformed endpoint
+    # then reads as `ValidationError: r2_endpoint_url`, where until CK-113.1
+    # the script went on to botocore, which printed the whole endpoint.
+    _fields = ""
+    if hasattr(exc, "errors"):
+        try:
+            _fields = ", ".join(".".join(str(part) for part in err["loc"]) for err in exc.errors())
+        except Exception:  # noqa: BLE001 - the field names are a courtesy
+            _fields = ""
     raise SystemExit(
-        f"Could not load app.config ({exc.__class__.__name__}). The env surface in "
+        f"Could not load app.config ({exc.__class__.__name__}"
+        + (f": {_fields}" if _fields else "")
+        + "). The env surface in "
         "backend/.env.example - the seven R2_* values included - must be present in "
         "the process environment or backend/.env."
     )

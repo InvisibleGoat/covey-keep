@@ -119,6 +119,95 @@ def _r2_access_key_id_shape(value: str) -> str:
     )
 
 
+# The R2 endpoint (CK-113.1): exactly `https://`, a host name, and one `/` or
+# none. The host name is botocore's own: labels of 1 to 63 ASCII letters,
+# digits and hyphens, joined by single dots, none starting or ending with a
+# hyphen, the whole 255 at most (botocore.utils.is_valid_endpoint_url, read on
+# 1.43.89). A pattern of its own, so this module imports no botocore. NEVER
+# LOOSER THAN BOTOCORE'S: every value it admits, storage._client builds
+# (pinned over a measured corpus and a generated set in tests/test_r2_endpoint.py,
+# which also holds the Shell check that copies this pattern). Stricter where a
+# value is wrong for R2 and implausible in a real one: a leading space, http,
+# a port, a path, a trailing dot, an upper-case scheme. Explicit ASCII
+# classes, never \d, which matches any digit in Unicode; and fullmatch, never
+# match or $, which would let a trailing line break through.
+_R2_ENDPOINT_SCHEME = "https://"
+_R2_ENDPOINT_URL = re.compile(
+    r"https://"
+    r"(?=[A-Za-z0-9.-]{1,255}/?\Z)"
+    r"(?:(?!-)[A-Za-z0-9-]{1,63}(?<!-)\.)*"
+    r"(?!-)[A-Za-z0-9-]{1,63}(?<!-)"
+    r"/?"
+)
+_R2_ENDPOINT_RULE = (
+    "an R2 endpoint is https:// and a host name alone "
+    "(letters, digits, dots and hyphens), with one / after it or none"
+)
+
+
+def _r2_endpoint_url_fault(value: str) -> str:
+    """What is wrong with an endpoint the rule refuses, in words that carry
+    its length and, where one is, the position and code point of the first
+    character outside the rule, and never any of its characters. Three
+    forms: it does not start with https:// (no character named, since the
+    first one that differs may be the account id's); a character outside
+    the rule (never part of the account id, which is hexadecimal, nor of
+    R2's host name, so safe to name by its code point, which is what tells
+    a person the fault is a character nobody can see); or every character
+    allowed and the host name's form not."""
+    length = f"this value has {len(value)} characters"
+    if not value.startswith(_R2_ENDPOINT_SCHEME):
+        return f"{_R2_ENDPOINT_RULE}; {length}, and it does not start with https://"
+    last = len(value) - 1
+    for index, char in enumerate(value):
+        if index < len(_R2_ENDPOINT_SCHEME):
+            continue
+        if char in "-." or (char.isascii() and char.isalnum()):
+            continue
+        if char == "/" and index == last:
+            continue
+        return (
+            f"{_R2_ENDPOINT_RULE}; {length}, and character {index + 1} "
+            f"(U+{ord(char):04X}) is not one of them"
+        )
+    return (
+        f"{_R2_ENDPOINT_RULE}; {length}, all of them allowed, but its host name "
+        "is not one: each part between dots is 1 to 63 characters and starts and "
+        "ends with a letter or digit, and the whole is 255 at most"
+    )
+
+
+def _r2_endpoint_url_shape(value: str) -> str:
+    """The endpoint as the rule above admits it, kept exactly as given, or a
+    ValueError that names the fault and never the value. CK-113.1; one
+    function for both classes' validators, as _r2_access_key_id_shape is.
+
+    WHY AT BOOT. At production's build (2026-12-17) the API's endpoint ended
+    in a character nobody could see. Nothing checked it, so the API booted;
+    `verify_r2_credentials.py` then stopped on botocore's `Invalid endpoint:`,
+    and the value was typed again by hand. Without this check the API boots
+    and fails every request that reaches storage (an upload intent, a
+    confirm, a photo's URL, a download, a cover) as a 500, because
+    storage.py builds a client per call; the worker builds its client at
+    start and crash-loops; and both scripts that read the settings stop on
+    the same ValueError. This module's rule is that such a value fails in
+    front of whoever deployed, at boot, rather than at a person's first
+    upload.
+
+    NO STRIPPING, CK-61's rule: a stray character is the mistyped value, and
+    saying so is the point. A value that passes reaches the client byte for
+    byte.
+
+    NEVER THE VALUE IN THE MESSAGE. botocore's own refusal prints the whole
+    endpoint, and with it the Cloudflare account id, which no file in either
+    repo records, into whatever log it lands in. hide_input_in_errors keeps
+    the input dict out of the rendered error; this keeps the characters out
+    of the message beside it (_r2_endpoint_url_fault)."""
+    if _R2_ENDPOINT_URL.fullmatch(value) is not None:
+        return value
+    raise ValueError(_r2_endpoint_url_fault(value))
+
+
 # The Stripe key shapes (CK-73; paid-tiers record §10, §13). The API's key is
 # a RESTRICTED key — Checkout Sessions, Customers, Subscriptions and portal
 # sessions write, Prices and Products read, and nothing else — minted in
@@ -292,6 +381,8 @@ class Settings(BaseSettings):
     # tokens; never mint a third); placeholders boot fine for everything else.
     # The worker credential (both buckets) is NOT here and must never be:
     # it belongs to the worker service's own environment (CK-35).
+    # The endpoint is shape-checked at boot since CK-113.1 (https:// and a
+    # host name; the validator below), the fault named, never the value.
     r2_endpoint_url: str
     r2_bucket_quarantine: str
     r2_bucket_published: str
@@ -367,6 +458,13 @@ class Settings(BaseSettings):
                 raise ValueError("EMAIL_FROM is required when EMAIL_MODE is provider")
             return value
         return _email_from_shape(value)
+
+    @field_validator("r2_endpoint_url")
+    @classmethod
+    def _r2_endpoint_url_is_https_and_a_host(cls, value: str) -> str:
+        # CK-113.1: checked at boot, the fault named and never the value.
+        # See _r2_endpoint_url_shape for why here and why nothing is stripped.
+        return _r2_endpoint_url_shape(value)
 
     @field_validator("r2_upload_access_key_id", "r2_serve_access_key_id")
     @classmethod
@@ -468,6 +566,7 @@ class WorkerSettings(BaseSettings):
     )
 
     database_url: str
+    # Shape-checked at boot since CK-113.1, as the web Settings' is.
     r2_endpoint_url: str
     r2_bucket_quarantine: str
     r2_bucket_published: str
@@ -495,6 +594,13 @@ class WorkerSettings(BaseSettings):
     def _force_asyncpg_scheme(cls, value: str) -> str:
         # The one normalisation, reused rather than copied.
         return Settings._force_asyncpg_scheme(value)
+
+    @field_validator("r2_endpoint_url")
+    @classmethod
+    def _r2_endpoint_url_is_https_and_a_host(cls, value: str) -> str:
+        # The same check as the web Settings' (CK-113.1), the same one
+        # function: a crash loop at start is what the worker did without it.
+        return _r2_endpoint_url_shape(value)
 
     @field_validator("r2_worker_access_key_id")
     @classmethod
