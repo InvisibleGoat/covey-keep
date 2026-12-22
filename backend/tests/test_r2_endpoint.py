@@ -113,7 +113,7 @@ CORPUS = [
 ]
 IDS = [name for name, *_ in CORPUS]
 
-# The line Steven pastes into a Render Shell, as he pastes it. Standard
+# The line Steven pastes into a Render Shell, exactly as pasted. Standard
 # library alone; the pattern COPIED from app/config.py's _R2_ENDPOINT_URL, and
 # the fault found the way _r2_endpoint_url_fault finds it. Never the value.
 SHELL_CHECK = (
