@@ -3,10 +3,10 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Privacy Policy, version 8 (CK-114; version 7 was CK-112's): published
+// The Privacy Policy, version 9 (CK-115; version 8 was CK-114's): published
 // beside the Terms of Service (routes/Tos.tsx) and accepted with them, by one
-// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.13.0
-// at commit 0586122, from its first section to its last line, WORD FOR WORD;
+// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.14.0
+// at commit 3998a01, from its first section to its last line, WORD FOR WORD;
 // the only thing set here is the effective date (lib/terms.ts). The tables'
 // first rows are header cells; the addresses are mailto links and nothing
 // else is a link. decisions/2026-08-31-private-alpha-scope.md §3.1 records
@@ -14,8 +14,8 @@ import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 //
 // THIS PAGE DESCRIBES WHAT THE PRODUCT STORES. A phase that stores a new kind
 // of data about a person, or changes what deleting an account does, owes it
-// a new version — and once any account has accepted 8, a changed word is
-// version 9, never a rewrite under this number (CLAUDE.md's Gotcha).
+// a new version — and once any account has accepted 9, a changed word is
+// version 10, never a rewrite under this number (CLAUDE.md's Gotcha).
 //
 // Frameless, outside RequireAuth: readable signed out, and from the terms
 // screen.
@@ -61,7 +61,7 @@ export function Privacy() {
           <p>{PRODUCT_NAME} is open by invitation. When someone asks for a sign-in link, we check whether the address they typed already has an account, holds a live emailed invitation to a group or a gathering, or came through a group's link a member shared. (The very first account, which is ours, comes by an invitation we write for its address ourselves.) If it does none of these, we email that address a short note saying {PRODUCT_NAME} is open by invitation, and no account is made. We keep the record of the request either way (below), so that we can limit how often links are asked for.</p>
           <h3>Signing in, and keeping you signed in</h3>
           <ul>
-            <li>When anyone asks for a sign-in link, we record the address they typed, <strong>the network (IP) address they asked from</strong>, and the time. If the address came through a group's link, we also record which link, never the code in it. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. Section 5 says how long the record lasts.</li>
+            <li>When anyone asks for a sign-in link, we record the address they typed, <strong>the network (IP) address they asked from</strong>, and the time. If the address came through a group's link, we also record which link, never the code in it. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. The email also carries a 6-digit code. We store it only as a hash made with a secret key our server holds, and we count wrong tries at it. For a day, in our server's memory alone, we also count the wrong codes tried for an address. Both counts are there to stop guessing. Section 5 says how long the record lasts.</li>
             <li>When you make your account, we record which version of the Terms you accepted, when, and <strong>the IP address you accepted from</strong>.</li>
             <li>Each sign-in is a record holding when it began, when it ends, when it was last used, and <strong>your browser's description of itself</strong> (which browser and operating system). This is what lets us end your other sign-ins when your email address changes.</li>
             <li>If you add a <strong>passkey</strong>, we store its public key, its identifier, a name for it, which ways it can connect, whether it syncs between your devices, a counter used to spot a copied key, and when it was made and last used.</li>
@@ -113,10 +113,11 @@ export function Privacy() {
             <li>your sign-in, so you stay signed in (section 10 says how it reaches your browser);</li>
             <li>your choices of light or dark, menu layout, and how your gatherings are shown;</li>
             <li>the page you were trying to open when you were asked to sign in, so you land back on it if you sign in within 30 minutes;</li>
+            <li>while you're signing in, a reference to the email we just sent, for 15 minutes, so the page can still take your code if it reloads;</li>
             <li>an invitation link you opened before signing in, until it has been used or found not to work;</li>
             <li>the app's own files, so it opens quickly.</li>
           </ul>
-          <p>Only your sign-in and an invitation link are ever sent anywhere, and only to {PRODUCT_NAME}. Nothing of a chat is kept on the device.</p>
+          <p>Only your sign-in, that reference and an invitation link are ever sent anywhere, and only to {PRODUCT_NAME}. Nothing of a chat is kept on the device.</p>
           <h3>What we do not collect</h3>
           <p>We do not use advertising trackers, analytics, or anything that follows you across other sites. We do not work out your location from your IP address. We hold no medical information about anyone and never ask for any.</p>
           <p>Your account holds one email address. Changing it replaces the old one, and we keep no history of the addresses you have used, beyond the short-lived records in section 5.</p>
@@ -211,8 +212,12 @@ export function Privacy() {
                 <td>The link works for 7 days, once. The record, with the address typed, is cleared an hour after it runs out, on the next invitation anyone sends</td>
               </tr>
               <tr>
-                <td>Sign-in links and email-change links</td>
-                <td>The links work for 15 minutes and one hour, once. The record of the request, with the address and, for a sign-in link, the IP address and the group's link it came through, if any, is cleared an hour after the link runs out, on the next request</td>
+                <td>Sign-in codes and links, and email-change links</td>
+                <td>A sign-in code and its link work for 15 minutes, and an email-change link for one hour, once. The record of the request, with the address and, for a sign-in, the IP address, the number of wrong codes tried and the group's link it came through, if any, is cleared an hour after it runs out, on the next request</td>
+              </tr>
+              <tr>
+                <td>Wrong codes tried for an address</td>
+                <td>A day, in our server's memory alone</td>
               </tr>
               <tr>
                 <td>The first account's invitation</td>
@@ -255,7 +260,7 @@ export function Privacy() {
           <h2>6. What deleting your account does</h2>
           <p>Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.</p>
           <p>Deleting your account is <strong>anonymization</strong>, not erasure of everything you touched. The difference matters, and we would rather over-explain it.</p>
-          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; and any request to join a group still waiting.</p>
+          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; and any request to join a group still waiting.</p>
           <p><strong>Erased from your record:</strong> your email address and your timezone. Your name becomes "a former member."</p>
           <p><strong>Kept, under "a former member":</strong> every photo, message and answer you added (with the names of anyone you said you were bringing), any cover you uploaded, and your group memberships, which no longer show in any member list. We keep them because deleting them would let one person hollow out every group and gathering they were ever in, which is worse for everyone else and can't be undone. Also kept: the record of which versions of the Terms you accepted, when, and from what IP address; and a bare internal record that your account existed, holding no name and no address, which what you left behind points at.</p>
           <p><strong>Copies already downloaded</strong> are outside {PRODUCT_NAME}. Anyone who could see your photos may have downloaded them, and deleting your account doesn't reach those copies.</p>
@@ -294,7 +299,7 @@ export function Privacy() {
               </tr>
               <tr>
                 <td>Resend</td>
-                <td>Sending our emails: sign-in links, invitations, the invite-only note, messages about a change of email address, and links to delete your account</td>
+                <td>Sending our emails: sign-in codes and links, invitations, the invite-only note, messages about a change of email address, and links to delete your account</td>
                 <td>Each recipient's address and the message</td>
               </tr>
             </tbody>
@@ -314,7 +319,7 @@ export function Privacy() {
           </ul>
           <p>Depending on where you live, the law may give you more rights over your information, such as to ask what we hold about you, to get a copy of it, or to have it corrected or deleted. To use any of them, write to <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>. We answer within 30 days, and we never treat you differently for asking.</p>
           <h2>10. Security, and our logs</h2>
-          <p>Sign-in links, email-change links and links to delete your account are stored only as one-way hashes; the working link exists only in the email we send. Passkey private keys never exist on our systems at all. After you open a sign-in link, your sign-in is handed to your browser in the part of a web address that browsers never send to servers, which keeps it out of our logs and out of the referrer header.</p>
+          <p>Sign-in links, email-change links and links to delete your account are stored only as one-way hashes; the working link exists only in the email we send. A sign-in code, too, exists only in that email. When you type it, your browser sends it inside the request and never in a web address, so it never reaches our logs. Passkey private keys never exist on our systems at all. After you open a sign-in link, your sign-in is handed to your browser in the part of a web address that browsers never send to servers, which keeps it out of our logs and out of the referrer header.</p>
           <p><strong>What our server logs keep.</strong> Our server writes a line for each request: the web address asked for, with any search words in it, and the IP address it came from. Opening a sign-in link or an email-change link writes that link into the log, with its code, which by then has been used or refused. A link to delete your account doesn't: its code is in the part of the address browsers never send, and the page it opens hands the code to our server inside the request rather than in the address, so it never reaches the log. Beyond that, we write nothing you type into the logs: no message, caption, name, or address. When something goes wrong with our database, the log names the kind of error, never the values involved. A link to a stored photo is never logged. When we send an email, the log records that it was sent, with a short code worked out from the address in place of the address itself.</p>
           <p>No service can promise it will never be breached, and we do not. If we learn that someone has got into your personal information without permission, we will email you without undue delay, saying what happened, what it affects and what we are doing about it, and we will tell any authority the law requires us to.</p>
           <h2>11. Changes to this policy</h2>
@@ -323,7 +328,7 @@ export function Privacy() {
           <h2>12. Contact</h2>
           <p><a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> · 4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 8</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 9</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

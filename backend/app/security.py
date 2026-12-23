@@ -14,6 +14,13 @@ wrong MAC are the same `invalid`. Rotating the session secret kills every
 link, as it kills every session — accepted. A different context string
 than the JWT's signing input, so a link token can never verify as a session
 and a session can never verify as a link.
+
+A SIGN-IN CODE IS STORED ONLY AS A KEYED HASH (CK-115): six digits are a
+million values, so a plain hash of one is reversed in a second by anyone
+holding the table. An HMAC under the session secret, with a context string of
+its own, over the record's id and the code — so a leaked database gives no
+code, and the same code on two records is two different hashes. Rotating the
+session secret ends every code still waiting; its link still works.
 """
 
 import base64
@@ -28,11 +35,21 @@ from datetime import datetime, timezone
 # is a fixed prefix plus sixteen raw id bytes), and versioned so a later
 # shape can be told apart from this one.
 GROUP_LINK_CONTEXT = b"covey-keep group link v1\x00"
+# The HMAC context for a sign-in code's stored hash, distinct from both.
+SIGN_IN_CODE_CONTEXT = b"covey-keep sign-in code v1\x00"
 
 
 def hash_token(raw: str) -> str:
     """SHA-256 hex digest — the only form of a magic-link token ever stored."""
     return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def sign_in_code_hash(request_id: uuid.UUID, code: str, secret: str) -> str:
+    """The only form of a sign-in code ever stored: an HMAC-SHA256 hex digest
+    under `secret` over the context string, the record's id and the code.
+    Compare two with `hmac.compare_digest`. The code itself is NEVER LOGGED."""
+    message = SIGN_IN_CODE_CONTEXT + request_id.bytes + code.encode()
+    return hmac.new(secret.encode(), message, hashlib.sha256).hexdigest()
 
 
 def _b64url(data: bytes) -> str:

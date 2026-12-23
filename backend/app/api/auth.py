@@ -1,6 +1,9 @@
+import hmac
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Optional
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import RedirectResponse
@@ -39,8 +42,8 @@ from app.models import (
     Session,
     TosAcceptance,
 )
-from app.security import encode_session_jwt, hash_token
-from app.services import account_deletion, billing
+from app.security import encode_session_jwt, hash_token, sign_in_code_hash
+from app.services import account_deletion, billing, code_limit
 from app.services.email import is_reserved_address, send_email
 from app.services.group_links import VALID, link_status, resolve_link_token
 from app.services.retention import purge_stale
@@ -56,16 +59,26 @@ MAX_REQUESTS_PER_EMAIL = 5
 # cap is evadable and must never be treated as the load-bearing limit.
 # MAX_REQUESTS_PER_EMAIL above is what actually protects an account.
 MAX_REQUESTS_PER_IP = 20
-# TOS_VERSION — the terms the sign-in form presents today, 8 since CK-114 (7
-# since CK-112), the published Terms of Service and Privacy Policy — lives in
+# Tries at one sign-in code (CK-115; Q1 (a)): five, a right one included. Past
+# them the code is dead and the link in the same email still works. The day's
+# limit for an address, across its emails, is services/code_limit.py's.
+MAX_CODE_ATTEMPTS = 5
+# TOS_VERSION — the terms the sign-in form presents today, 9 since CK-115 (8
+# since CK-114), the published Terms of Service and Privacy Policy — lives in
 # app/api/deps.py, whose gate reads it, and is imported above. Verify records
 # it for a new account, and for an existing one whose link carried a newer
 # version than its newest acceptance (CK-112).
 
-# The one and only /auth/request-link success body. Byte-identical whether or
-# not the email is known, and it must NEVER gain a send-status field — failure
-# would then uniquely mean "this address exists", an enumeration oracle.
-# Pinned by test (transactional-email standard v1.0.0).
+# The /auth/request-link success body, with ONE key added to it (CK-115):
+# `request_id`, the id of the record this request made. It is the one thing
+# that may vary, because it varies for everyone — every 202 carries a fresh
+# one, whether or not the email is known, invited or refused — so it says
+# nothing about the address; it ties the emailed code to the browser that
+# asked, since knowing an address is then not enough to try codes against
+# someone else's email. Everything else is identical for every address, and
+# it must NEVER gain a send-status field — failure would then uniquely mean
+# "this address exists", an enumeration oracle. Pinned by test
+# (transactional-email standard v1.0.0).
 REQUEST_LINK_RESPONSE = {
     "detail": "If that address can receive email, a sign-in link is on its way."
 }
@@ -74,6 +87,24 @@ REQUEST_LINK_RESPONSE = {
 # indistinguishable — one uniform error redirect into the frontend callback.
 # Since CK-100 so is a token for a new address whose invitation has gone.
 _ERROR_FRAGMENT = "error=invalid_link"
+
+# The sign-in email (CK-115; the words Steven approved on 2026-12-22): one
+# subject and one body for everyone who may sign in. The code is on the first
+# line, where a phone's notification shows it, six digits with no space so a
+# phone can offer to fill it in — and never in the subject.
+def _sign_in_email(code: str, link: str) -> dict[str, str]:
+    return {
+        "subject": f"Your {PRODUCT_NAME} sign-in code",
+        "body": (
+            f"Your {PRODUCT_NAME} sign-in code is {code}\n\n"
+            "Type it on the page where you asked to sign in. Or open this link:\n\n"
+            f"{link}\n\n"
+            "The code and the link work for 15 minutes, and only one of them works, once. "
+            f"Don't give the code to anyone. {PRODUCT_NAME} will never ask you for it. "
+            "If you didn't ask to sign in, you can ignore this email."
+        ),
+    }
+
 
 # The note an address with neither an account nor a live invitation is sent in
 # place of a link (CK-100, THE WORDS, approved by Steven 2026-11-19). It carries
@@ -298,11 +329,17 @@ async def request_link(
     # The row is written for EVERY request, a refused one included, so the
     # rate limits above count refused requests exactly as they count links:
     # a refused address cannot be asked about faster than a known one. A
-    # refused request's token is never sent, and verify would refuse it.
+    # refused request's token and code are never sent, and both would be
+    # refused. The code (CK-115) is six digits, its zeros kept; the row's id is
+    # made here because the code's stored hash is keyed over it.
     raw_token = secrets.token_urlsafe(32)
+    code = f"{secrets.randbelow(10**6):06d}"
+    request_id = uuid4()
     db.add(
         MagicLinkToken(
+            id=request_id,
             email=body.email,
+            code_hash=sign_in_code_hash(request_id, code, settings.session_secret),
             token_hash=hash_token(raw_token),
             expires_at=now + TOKEN_TTL,
             requested_ip=requester_ip,
@@ -315,68 +352,56 @@ async def request_link(
 
     if may_sign_in:
         link = f"{settings.api_base_url}/auth/verify?token={raw_token}"
-        await send_email(
-            to=body.email,
-            subject=f"Your {PRODUCT_NAME} sign-in link",
-            body=(
-                f"Sign in to {PRODUCT_NAME}:\n\n"
-                f"{link}\n\n"
-                "This link expires in 15 minutes and can be used once. "
-                "If you didn't request it, you can ignore this email."
-            ),
-        )
+        await send_email(to=body.email, **_sign_in_email(code, link))
     else:
         await send_email(to=body.email, subject=INVITE_ONLY_SUBJECT, body=INVITE_ONLY_BODY)
     # The SAME answer in every case — an account, an invitation, a live
     # group link, neither — and for a reserved address: the response says
     # nothing about which email went out (the no-enumeration rule above).
-    return REQUEST_LINK_RESPONSE
+    # Its one varying key is the record's own id, there for everyone.
+    return {**REQUEST_LINK_RESPONSE, "request_id": str(request_id)}
 
 
-@router.get("/verify")
-async def verify(
-    request: Request, db: AsyncSession = Depends(get_db), token: Text = ""
-) -> RedirectResponse:
-    now = datetime.now(timezone.utc)
-    supplied_hash = hash_token(token)
-    row = (
-        await db.execute(select(MagicLinkToken).where(MagicLinkToken.token_hash == supplied_hash))
-    ).scalar_one_or_none()
-    if (
-        row is None
-        or not secrets.compare_digest(supplied_hash, row.token_hash)
-        or row.consumed_at is not None
-        or row.expires_at <= now
-    ):
-        return _callback_redirect(_ERROR_FRAGMENT)
-
-    # Plain values from the token row, read once: the address and the ToS
-    # version the sign-in form sent. Nothing below rolls back, and nothing
-    # below reads the row object again.
-    email, tos_version, group_link_id = row.email, row.tos_version, row.group_link_id
-
+async def _redeem(
+    db: AsyncSession,
+    request: Request,
+    now: datetime,
+    *,
+    record_id: UUID,
+    email: str,
+    tos_version: Optional[int],
+    group_link_id: Optional[UUID],
+) -> Optional[str]:
+    """What happens once a sign-in request's link, or its code, has been
+    matched (CK-115; `verify`'s own path until then): the record spent, newer
+    terms recorded, a new account made for an address that may still have one,
+    and the session. The ONE copy, called by both routes, so the link and the
+    code cannot drift. The session's JWT, committed — or None, with nothing
+    committed: the caller answers its own refusal, and the consume goes with
+    the session's close. Takes plain values, never the row."""
     # CONSUME FIRST, BY A GUARDED UPDATE (CK-77.2) — before the person is
-    # looked up or written. `row.consumed_at = now` on the row read above let
+    # looked up or written. `row.consumed_at = now` on a row already read let
     # ONE LINK OPENED TWICE AT ONCE be redeemed twice: both openings read it
     # unconsumed, both assigned, both minted a session — a double click on
     # the email's link, whose text says it can be used once. The guard makes
     # the second opening's UPDATE wait on the first's row lock and then
     # re-evaluate: the stamp is set, the rowcount is 0, and the answer is the
-    # uniform error, as for any used link. A link signs in once. (A return
-    # below without a commit — the pre-CK-6 refusal, and since CK-100 a new
+    # uniform error, as for any used link. A link signs in once — and since
+    # CK-115 so does its code, which is the same record: used at once, the
+    # two give one session. (A return below without a commit — the pre-CK-6 refusal, and since CK-100 a new
     # address whose invitation has gone — rolls this stamp back with the
     # session, leaving the row exactly as it was.)
     consumed = await db.execute(
         update(MagicLinkToken)
         .where(
-            MagicLinkToken.id == row.id,
+            MagicLinkToken.id == record_id,
             MagicLinkToken.consumed_at.is_(None),
             MagicLinkToken.expires_at > now,
         )
         .values(consumed_at=now)
     )
     if consumed.rowcount != 1:
-        return _callback_redirect(_ERROR_FRAGMENT)
+        return None
 
     # The person and their newest accepted version, in one statement (CK-112).
     found = (
@@ -386,7 +411,7 @@ async def verify(
     if person is None and tos_version is None:
         # Pre-CK-6 token: no consent was collected when it was minted, so no
         # account may be created from it. (Existing people are unaffected.)
-        return _callback_redirect(_ERROR_FRAGMENT)
+        return None
 
     if person is not None and tos_version is not None and (newest is None or tos_version > newest):
         # A RETURNING SIGN-IN UNDER NEWER TERMS (CK-112): the box was ticked
@@ -415,7 +440,7 @@ async def verify(
         # revoked, has expired, or was accepted since — or, since CK-111, the
         # group link it arrived through has been turned off or has run out —
         # so no account is made. The uniform error, and nothing written.
-        return _callback_redirect(_ERROR_FRAGMENT)
+        return None
 
     if person is None:
         # New account: local-part placeholder display name; the ToS acceptance
@@ -476,11 +501,145 @@ async def verify(
                 # the two statements above — vanishingly rare): nothing to
                 # sign in as. The uniform error; the session's close rolls the
                 # consume and the account back, so the link is untouched.
-                return _callback_redirect(_ERROR_FRAGMENT)
+                return None
 
     jwt = await mint_session(db, person, request, now)
     await db.commit()
-    return _callback_redirect(f"token={jwt}")
+    return jwt
+
+
+@router.get("/verify")
+async def verify(
+    request: Request, db: AsyncSession = Depends(get_db), token: Text = ""
+) -> RedirectResponse:
+    now = datetime.now(timezone.utc)
+    supplied_hash = hash_token(token)
+    row = (
+        await db.execute(select(MagicLinkToken).where(MagicLinkToken.token_hash == supplied_hash))
+    ).scalar_one_or_none()
+    if (
+        row is None
+        or not secrets.compare_digest(supplied_hash, row.token_hash)
+        or row.consumed_at is not None
+        or row.expires_at <= now
+    ):
+        return _callback_redirect(_ERROR_FRAGMENT)
+
+    jwt = await _redeem(
+        db,
+        request,
+        now,
+        record_id=row.id,
+        email=row.email,
+        tos_version=row.tos_version,
+        group_link_id=row.group_link_id,
+    )
+    return _callback_redirect(f"token={jwt}" if jwt is not None else _ERROR_FRAGMENT)
+
+
+# The three refusals of a code (CK-115). None says whether the address has an
+# account: a record that was never made, has run out, was replaced or used,
+# and one whose address may no longer join all read `code_expired`.
+CODE_REFUSALS = {
+    "wrong_code": "That code isn't the one we sent.",
+    "code_locked": "That code has been tried too many times.",
+    "code_expired": "That code has expired or was already used.",
+}
+
+
+def _code_refused(code: str) -> HTTPException:
+    return HTTPException(409, detail={"code": code, "message": CODE_REFUSALS[code]})
+
+
+class VerifyCodeBody(BaseModel):
+    # The 202's `request_id`, held by the browser that asked.
+    request_id: UUID
+    code: Text
+
+    @field_validator("code")
+    @classmethod
+    def _six_digits(cls, value: str) -> str:
+        """Spaces and hyphens dropped, as a person may type or paste them;
+        what is left is six ASCII digits, or a 422 that counts as no try."""
+        code = re.sub(r"[\s-]", "", value)
+        if not re.fullmatch(r"[0-9]{6}", code):
+            raise ValueError("The code is 6 digits.")
+        return code
+
+
+@router.post("/verify-code")
+async def verify_code(
+    body: VerifyCodeBody, request: Request, db: AsyncSession = Depends(get_db)
+) -> dict:
+    """Sign in with the 6-digit code from the email (CK-115; the ergonomics
+    record §1). UNAUTHENTICATED, as the link is: the code, tried against the
+    request the same browser made, is the authorization. In the body and never
+    in an address, so it reaches no access line; this router has no logger."""
+    now = datetime.now(timezone.utc)
+    # THE TRY IS TAKEN FIRST, AND COMMITTED, BEFORE ANYTHING IS COMPARED. The
+    # guarded UPDATE makes requests at once take turns on the row, each
+    # re-reading the count, so no number of them gets a sixth try; and because
+    # it is committed on its own, nothing that is refused below — a wrong code,
+    # the day's limit, an address that may no longer join — gives one back.
+    taken = (
+        await db.execute(
+            update(MagicLinkToken)
+            .where(
+                MagicLinkToken.id == body.request_id,
+                MagicLinkToken.consumed_at.is_(None),
+                MagicLinkToken.expires_at > now,
+                MagicLinkToken.code_hash.is_not(None),
+                MagicLinkToken.code_attempts < MAX_CODE_ATTEMPTS,
+            )
+            .values(code_attempts=MagicLinkToken.code_attempts + 1)
+            .returning(
+                MagicLinkToken.email,
+                MagicLinkToken.code_hash,
+                MagicLinkToken.tos_version,
+                MagicLinkToken.group_link_id,
+            )
+            .execution_options(synchronize_session=False)
+        )
+    ).one_or_none()
+    await db.commit()
+    if taken is None:
+        # No try left, or nothing to try: a record still waiting with its five
+        # used is locked; anything else — unknown, run out, replaced, used, or
+        # made before codes — reads as expired.
+        locked = await db.scalar(
+            select(
+                exists().where(
+                    MagicLinkToken.id == body.request_id,
+                    MagicLinkToken.consumed_at.is_(None),
+                    MagicLinkToken.expires_at > now,
+                    MagicLinkToken.code_attempts >= MAX_CODE_ATTEMPTS,
+                )
+            )
+        )
+        raise _code_refused("code_locked" if locked else "code_expired")
+
+    supplied = sign_in_code_hash(body.request_id, body.code, settings.session_secret)
+    right = hmac.compare_digest(supplied, taken.code_hash)
+    # THE DAY'S LIMIT (services/code_limit.py): checked and recorded in one
+    # step, after the try above has bounded how many requests can be here.
+    if not code_limit.store.take(taken.email, right=right):
+        raise _code_refused("code_locked")
+    if not right:
+        raise _code_refused("wrong_code")
+
+    jwt = await _redeem(
+        db,
+        request,
+        now,
+        record_id=body.request_id,
+        email=taken.email,
+        tos_version=taken.tos_version,
+        group_link_id=taken.group_link_id,
+    )
+    if jwt is None:
+        raise _code_refused("code_expired")
+    # The passkey route's shape: no redirect to carry it, so it is the body.
+    return {"token": jwt}
 
 
 def _email_change_redirect(status: str) -> RedirectResponse:

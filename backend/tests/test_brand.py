@@ -23,14 +23,16 @@ async def test_magic_link_subject_built_from_brand_not_a_literal(
     response = await _request_link(client, "brand-pin@example.com")
     assert response.status_code == 202
     out = capsys.readouterr().out
-    assert "Your BrandSentinel sign-in link" in out
-    assert "Sign in to BrandSentinel:" in out
+    # The words moved at CK-115 (the code on the first line); the rule is as it was.
+    assert "Your BrandSentinel sign-in code" in out
+    assert "Your BrandSentinel sign-in code is " in out
+    assert "BrandSentinel will never ask you for it." in out
 
 
 async def test_magic_link_subject_carries_the_real_product_name(client, capsys):
     response = await _request_link(client, "brand-live@example.com")
     assert response.status_code == 202
-    assert f"Your {brand.PRODUCT_NAME} sign-in link" in capsys.readouterr().out
+    assert f"Your {brand.PRODUCT_NAME} sign-in code" in capsys.readouterr().out
 
 
 def test_provider_from_header_built_from_brand_display_name(monkeypatch):

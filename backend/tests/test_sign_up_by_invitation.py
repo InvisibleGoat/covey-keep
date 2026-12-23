@@ -39,6 +39,7 @@ from tests.test_auth import (
     TOKEN_REDIRECT_RE,
     _request_link,
     _verify,
+    without_request_id,
 )
 from tests.test_email_change import CHANGE_LINK_RE, _capture_change_link
 from tests.test_gatherings import _create as _create_gathering
@@ -137,15 +138,17 @@ async def test_the_three_cases_answer_byte_for_byte_alike(client, capsys):
 
     answers = (account, invited, neither, reserved)
     assert {a.status_code for a in answers} == {202}
-    assert account.content == invited.content == neither.content == reserved.content
+    # Byte for byte but for each record's own id, there for everyone (CK-115).
+    assert len({without_request_id(a) for a in answers}) == 1
     assert (
         _same_headers(account)
         == _same_headers(invited)
         == _same_headers(neither)
         == _same_headers(reserved)
     )
-    # And it carries no send-status field — one key, the fixed sentence.
-    assert set(neither.json()) == {"detail"}
+    # And it carries no send-status field — the fixed sentence, and since
+    # CK-115 the record's id, whoever asked.
+    assert all(set(a.json()) == {"detail", "request_id"} for a in answers)
 
 
 async def test_a_link_only_for_an_account_or_an_invitation(client, capsys):

@@ -10,8 +10,10 @@ from app.models.base import Base, created_at_col, uuid_pk
 
 
 class MagicLinkToken(Base):
-    """One minted sign-in link. Only the SHA-256 hash is stored — the raw token
-    exists solely in the emailed (or console-logged) link."""
+    """One sign-in request, answered by a link or by a 6-digit code, whichever
+    is used first (CK-115), and once. Only the link token's SHA-256 hash and a
+    keyed hash of the code are stored — both exist solely in the email (or the
+    console's print of it)."""
 
     __tablename__ = "magic_link_tokens"
 
@@ -36,6 +38,15 @@ class MagicLinkToken(Base):
     group_link_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("group_links.id", ondelete="SET NULL"), nullable=True, index=True
     )
+    # THE CODE (CK-115; migration 0044): security.py::sign_in_code_hash, keyed
+    # by the session secret over this row's id and the code — never the code,
+    # and never a plain hash of six digits. NULL on a row made before 0044,
+    # which has no code and answers as one that has run out.
+    code_hash: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    # The tries taken at the code, a right one's included: taken by a guarded
+    # UPDATE and committed BEFORE the comparison, five at most
+    # (api/auth.py::MAX_CODE_ATTEMPTS). The link never reads it (Q1 (a)).
+    code_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
     created_at: Mapped[datetime] = created_at_col()
 
 

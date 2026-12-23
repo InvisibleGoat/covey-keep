@@ -1822,10 +1822,11 @@ async def test_0030_round_trip_adds_cancel_at_and_the_downgrade_is_genuine(
         assert await db.scalar(text("SELECT count(*) FROM subscriptions")) == 1
         assert (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one() == "0029"
     passed, failed, code, out = _verifier()
-    # 177 since CK-114: its five lines fail where media.backed_up_at is absent.
-    assert (passed, failed, code) == (262, 177, 1), out
+    # 184 since CK-115: its seven lines fail where the sign-in code's columns
+    # are absent (177 since CK-114's five).
+    assert (passed, failed, code) == (262, 184, 1), out
     for line in (
-        "alembic_version is at 0043",  # the head moves with every migration; 0043 since CK-114
+        "alembic_version is at 0044",  # the head moves with every migration; 0044 since CK-115
         "index ix_gatherings_owning_group_id exists on gatherings.owning_group_id",  # 0033's, gone below it
         "subscriptions.cancel_at is nullable",
         "subscriptions.cancel_at is timestamp with time zone",
@@ -1840,7 +1841,7 @@ async def test_0030_round_trip_adds_cancel_at_and_the_downgrade_is_genuine(
     rows = await _subscription_rows(db_session_factory)
     assert len(rows) == 1 and rows[0].cancel_at is None  # lost with the column, not resurrected
     assert rows[0].cancel_at_period_end is False and rows[0].status == "active"
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
     await _migrate("downgrade", "0029", capsys)
     await _migrate("upgrade", "head", capsys)
@@ -1890,7 +1891,7 @@ async def test_the_verifier_asserts_the_billing_shape_and_its_three_invariants(
     await _plant_subscription(db_session_factory, account.id, subscription_id="sub_verified")
 
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (521, 0, 0), out
+    assert (passed, failed, code) == (528, 0, 0), out
     for line in (
         "table billing_customers exists",
         "table subscriptions exists",
@@ -1936,10 +1937,10 @@ async def test_the_verifier_asserts_the_billing_shape_and_its_three_invariants(
         "(SELECT 1 FROM billing_customers c WHERE c.account_id = s.account_id)",
     )
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (520, 1, 1), out  # 521 lines since CK-114
+    assert (passed, failed, code) == (527, 1, 1), out  # 528 lines since CK-115
     assert f"FAIL  {orphan}" in out and "1 subscription row(s) with no customer row" in out
     await _plant_customer(db_session_factory, account.id, "cus_verified")
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
     # (2) Billing rows on an anonymized account: both lines, and only those.
     await run(
@@ -1948,14 +1949,14 @@ async def test_the_verifier_asserts_the_billing_shape_and_its_three_invariants(
         "SELECT count(*) FROM people WHERE id = :p AND anonymized_at IS NOT NULL",
     )
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (519, 2, 1), out  # 521 lines since CK-114
+    assert (passed, failed, code) == (526, 2, 1), out  # 528 lines since CK-115
     assert f"FAIL  {on_deleted_c}" in out and f"FAIL  {on_deleted_s}" in out
     await run(
         "UPDATE people SET anonymized_at = NULL WHERE id = :p",
         {"p": person_id},
         "SELECT count(*) FROM people WHERE id = :p AND anonymized_at IS NULL",
     )
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
     # (3) Two paid subscriptions on one account — impossible while the
     # partial unique stands (the plant is refused), so the index is dropped
@@ -1980,7 +1981,7 @@ async def test_the_verifier_asserts_the_billing_shape_and_its_three_invariants(
         "SELECT count(*) FROM subscriptions WHERE account_id = :a AND provider_subscription_id = 'sub_second_paid'",
     )
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (518, 3, 1), out  # 521 lines since CK-114
+    assert (passed, failed, code) == (525, 3, 1), out  # 528 lines since CK-115
     assert f"FAIL  {double}" in out and f"FAIL  {shape_exists}" in out and f"FAIL  {shape_def}" in out
     async with db_session_factory() as db:
         await db.execute(text("DELETE FROM subscriptions WHERE provider_subscription_id = 'sub_second_paid'"))
@@ -1991,7 +1992,7 @@ async def test_the_verifier_asserts_the_billing_shape_and_its_three_invariants(
             )
         )
         await db.commit()
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
 
 # --- the scheduled change: a downgrade waiting for renewal (CK-73.2; migration 0031) --
@@ -2488,7 +2489,7 @@ SCHEDULED_SHAPE = {
 # the two nullable lines ("column missing"), the four `.first()` lines, the
 # CHECK, and the pair invariant's guard.
 LINES_0031 = (
-    "alembic_version is at 0043",  # the head moves with every migration; 0043 since CK-114
+    "alembic_version is at 0044",  # the head moves with every migration; 0044 since CK-115
     "subscriptions.scheduled_plan is nullable",
     "subscriptions.scheduled_plan_at is nullable",
     "subscriptions.scheduled_plan is of type billing_plan",
@@ -2556,8 +2557,9 @@ async def test_0031_round_trip_adds_the_two_columns_and_the_check_and_the_downgr
         assert await db.scalar(text("SELECT count(*) FROM subscriptions")) == 1
         assert (await db.execute(text("SELECT version_num FROM alembic_version"))).scalar_one() == "0030"
     passed, failed, code, out = _verifier()
-    # 174 since CK-114: its five lines fail where media.backed_up_at is absent.
-    assert (passed, failed, code) == (265, 174, 1), out
+    # 181 since CK-115: its seven lines fail where the sign-in code's columns
+    # are absent (174 since CK-114's five).
+    assert (passed, failed, code) == (265, 181, 1), out
     for line in LINES_0031:
         assert f"FAIL  {line}" in out, line
 
@@ -2567,7 +2569,7 @@ async def test_0031_round_trip_adds_the_two_columns_and_the_check_and_the_downgr
     rows = await _subscription_rows(db_session_factory)
     assert len(rows) == 1 and rows[0].scheduled_plan is None and rows[0].scheduled_plan_at is None
     assert rows[0].plan == BillingPlan.PHOTOS_300K and rows[0].status == "active"
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
     # The CHECK, on a real row, by name — half a change is refused both ways.
     for sql in (
@@ -2622,7 +2624,7 @@ async def test_the_verifier_asserts_the_scheduled_change_shape_and_its_pair_inva
         scheduled_plan_at=_instant(NEXT_START),
     )
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (521, 0, 0), out
+    assert (passed, failed, code) == (528, 0, 0), out
     for line in (
         *LINES_0031[1:8],
         pair,
@@ -2643,7 +2645,7 @@ async def test_the_verifier_asserts_the_scheduled_change_shape_and_its_pair_inva
         )
         assert planted == 1, "the plant did not land"
     passed, failed, code, out = _verifier()
-    assert (passed, failed, code) == (519, 2, 1), out  # 521 lines since CK-114
+    assert (passed, failed, code) == (526, 2, 1), out  # 528 lines since CK-115
     assert f"FAIL  {shape}" in out and f"FAIL  {pair}" in out
     assert "1 subscription row(s) with half a scheduled change" in out
 
@@ -2656,7 +2658,7 @@ async def test_the_verifier_asserts_the_scheduled_change_shape_and_its_pair_inva
             )
         )
         await db.commit()
-    assert _verifier()[:3] == (521, 0, 0)
+    assert _verifier()[:3] == (528, 0, 0)
 
 
 # --- CK-74: your plan — the caller's own usage and the plans on GET /billing ---------

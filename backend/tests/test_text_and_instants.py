@@ -51,6 +51,9 @@ BODY_FIELDS = [
     ("display name", "PATCH", "/me/profile", lambda x: {"display_name": x}, ["body", "display_name"], True),
     ("time zone", "PATCH", "/me/profile", lambda x: {"timezone": x}, ["body", "timezone"], True),
     ("new address", "POST", "/me/email-change", lambda x: {"new_email": x + "@example.com"}, ["body", "new_email"], True),
+    # CK-115: the sign-in code, refused at its field before it is any try.
+    ("sign-in code", "POST", "/auth/verify-code",
+     lambda x: {"request_id": "11111111-1111-4111-8111-111111111111", "code": x}, ["body", "code"], False),
     # CK-109: the typed confirmation went with `POST /me/delete`; the link's
     # token rides two bodies in its place.
     ("deletion link preview's token", "POST", "/auth/account-deletion/preview",

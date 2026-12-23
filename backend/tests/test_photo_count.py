@@ -176,8 +176,9 @@ BOTH_INDEXES = {"ix_gatherings_keeper_account_id", "ix_groups_keeper_account_id"
 # neither; 0041, CK-109, creates `account_deletion_requests`, and touches
 # neither; 0042, CK-111, creates `account_invitations` and adds
 # `magic_link_tokens.group_link_id`, and touches neither; 0043, CK-114, adds
-# `media.backed_up_at`, and touches neither.)
-HEAD = "0043"
+# `media.backed_up_at`, and touches neither; 0044, CK-115, adds
+# `magic_link_tokens.code_hash` and `code_attempts`, and touches neither.)
+HEAD = "0044"
 
 
 async def test_0024_round_trip_backfills_the_count_and_the_downgrade_is_genuine(

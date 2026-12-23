@@ -182,7 +182,7 @@ function headingText() {
 }
 
 function signInFormShowing() {
-  return screen.queryByRole('button', { name: /email me a sign-in link/i }) !== null
+  return screen.queryByRole('button', { name: /email me a sign-in code/i }) !== null
 }
 
 function expectConfirmationCopy() {

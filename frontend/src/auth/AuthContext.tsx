@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { authFetch } from '../lib/api'
+import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { clearReturnPath } from '../lib/returnPath'
 import { clearToken, getToken, setToken, subscribe } from '../lib/session'
 import { detectTimeZone } from '../lib/timezone'
@@ -108,6 +109,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signIn = useCallback(
     (token: string) => {
+      // Whichever way in this was, the email that was waited for is done with
+      // (CK-115): a later visit to the sign-in page draws its form.
+      clearPendingSignIn()
       setToken(token)
       setStatus('loading')
       void loadPerson()

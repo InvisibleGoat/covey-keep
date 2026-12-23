@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0043"
+EXPECTED_REVISION = "0044"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3755,6 +3755,39 @@ async def verify(conn, ck: Checks) -> None:
             "media table or its backed_up_at column missing",
         )
         ck.check(False, "no photo was backed up before it was made", "media table or its backed_up_at column missing")
+
+    # --- The sign-in code (CK-115, 0044) -------------------------------------
+    # A 6-digit code beside every sign-in link, on the link's own record
+    # (database-schema decision 61): a keyed hash of it, never the code, and
+    # the tries taken at it. A record made before 0044 has neither.
+    print("\n-- magic_link_tokens: the sign-in code (CK-115, 0044) --")
+    assert_columns(ck, columns, "magic_link_tokens", nullable=("code_hash",), not_null=("code_attempts",))
+    hash_column = await column_type_and_default(conn, "magic_link_tokens", "code_hash")
+    ck.check(
+        hash_column == ("text", None),
+        "magic_link_tokens.code_hash is text with no server default",
+        f"found {hash_column!r}",
+    )
+    tries_column = await column_type_and_default(conn, "magic_link_tokens", "code_attempts")
+    ck.check(
+        tries_column == ("integer", "0"),
+        "magic_link_tokens.code_attempts is an integer with server default 0",
+        f"found {tries_column!r}",
+    )
+    hashed = "every sign-in code is stored as a 64-character hash, never as a code"
+    tried = "no sign-in record holds fewer than 0 or more than 5 tries at its code"
+    codeless = "no tries are counted on a sign-in record that has no code"
+    if {"code_hash", "code_attempts"} <= set(columns.get("magic_link_tokens", {})):
+        for label, wrong in (
+            (hashed, "code_hash IS NOT NULL AND code_hash !~ '^[0-9a-f]{64}$'"),
+            (tried, "code_attempts NOT BETWEEN 0 AND 5"),
+            (codeless, "code_hash IS NULL AND code_attempts <> 0"),
+        ):
+            count = await scalar(conn, f"SELECT count(*) FROM magic_link_tokens WHERE {wrong}")
+            ck.check(count == 0, label, f"{count} row(s)")
+    else:
+        for label in (hashed, tried, codeless):
+            ck.check(False, label, "magic_link_tokens table or its code columns missing")
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

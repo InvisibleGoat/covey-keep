@@ -2,8 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { BrandMark, Quail, SignInPrints } from '../components/AuthArt'
-import { readInvitationToken } from '../lib/invitations'
-import { takeReturnPath } from '../lib/returnPath'
+import { takeSignInLanding } from '../lib/signInLanding'
 
 export function AuthCallback() {
   const { signIn } = useAuth()
@@ -22,17 +21,11 @@ export function AuthCallback() {
     // bar, browser history, or a copy-pasted bug report.
     history.replaceState(null, '', window.location.pathname)
     if (token) {
+      // Where the person was going: the one rule every way in shares
+      // (lib/signInLanding.ts), taken before the session starts.
+      const landing = takeSignInLanding()
       signIn(token)
-      // Where the person was going, in this order (CK-79):
-      //   1. the sign-in return — a page `RequireAuth` turned them away from,
-      //      or a landing screen that sent them to sign in — when one is
-      //      parked, valid and fresh (lib/returnPath.ts; taking it clears it);
-      //   2. else the CK-25 acceptance screen when an invitation token is
-      //      parked — the branch from before CK-79, kept as the fallback;
-      //   3. else Groups — Home is retired (CK-82), and sign-in lands on
-      //      Groups.
-      const back = takeReturnPath()
-      navigate(back ?? (readInvitationToken() ? '/invitations/accept' : '/groups'), { replace: true })
+      navigate(landing, { replace: true })
     } else {
       setFailed(true)
     }

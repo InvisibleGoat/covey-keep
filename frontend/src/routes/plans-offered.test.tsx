@@ -317,7 +317,7 @@ async function ask(address: string) {
   )
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: address } })
   fireEvent.click(screen.getByRole('checkbox'))
-  fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
   await screen.findByRole('heading', { name: 'Check your email' })
   await screen.findByText('API: ok')
 }
@@ -332,7 +332,7 @@ test('the sign-in body carries the parked group link token', async () => {
   expect(bodies[0]).toEqual({
     email: 'nan@kinmail.net',
     tos_accepted: true,
-    tos_version: 8, // the current bundle's version: 8 since CK-114, 7 since CK-112, 6 until then
+    tos_version: 9, // the current bundle's version: 9 since CK-115, 8 since CK-114, 7 since CK-112, 6 until then
     group_link_token: PARKED,
   })
   // Nothing on screen names it.

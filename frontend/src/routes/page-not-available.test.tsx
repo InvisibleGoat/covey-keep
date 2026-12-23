@@ -125,7 +125,7 @@ function expectNoHomeOrSignIn() {
   expect(screen.queryByRole('navigation')).toBeNull()
   expect(screen.queryByRole('heading', { name: /your groups|no groups yet/i })).toBeNull()
   expect(screen.queryByRole('textbox')).toBeNull()
-  expect(screen.queryByRole('button', { name: /email me a sign-in link/i })).toBeNull()
+  expect(screen.queryByRole('button', { name: /email me a sign-in code/i })).toBeNull()
   expect(screen.queryByText(/^API:/)).toBeNull()
 }
 

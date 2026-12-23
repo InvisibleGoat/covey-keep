@@ -33,15 +33,16 @@ SESSION_REFRESH_THRESHOLD = timedelta(hours=24)
 # paragraphs; 5 = version 4 with CK-102's paragraph on the chat; 6 = version 5
 # with CK-104's sentences on reactions, how far a person has read and typing;
 # 7 = the published Terms of Service and Privacy Policy (CK-112); 8 = version
-# 7 with the photo backup and the database's backups (CK-114). The sign-in
-# validator keeps accepting every version from 1 up to this one: a browser
+# 7 with the photo backup and the database's backups (CK-114); 9 = version 8
+# with the 6-digit sign-in code (CK-115). The sign-in validator keeps
+# accepting every version from 1 up to this one: a browser
 # still on an old bundle showed its user that version's text, and the number
 # it sends is then the TRUE record of what they agreed to. Never renumber an
 # existing version, and never narrow the lower bound
 # (decisions/2026-08-31-private-alpha-scope.md §3, §3.1). It lives here, not
 # in api/auth.py, because the gate below reads it and auth.py imports this
 # module; auth.py imports it from here.
-TOS_VERSION = 8
+TOS_VERSION = 9
 
 # The refusal of a person whose newest acceptance is older than TOS_VERSION:
 # a 403 in the code-bearing shape (`{"detail": {"code", "message"}}`), the

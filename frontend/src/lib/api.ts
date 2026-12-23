@@ -9,12 +9,13 @@ export const API_URL = (import.meta.env.VITE_API_URL ?? 'http://localhost:8000')
 // paragraph on the chat; 6 = version 5 with CK-104's sentences on reactions,
 // how far a person has read and typing; 7 = the published Terms of Service
 // and Privacy Policy (CK-112), /tos and /privacy; 8 = version 7 with the
-// photo backup and the database's backups (CK-114). Bump only when the text
+// photo backup and the database's backups (CK-114); 9 = version 8 with the
+// 6-digit sign-in code (CK-115). Bump only when the text
 // behind either page changes — a changed text is a NEW number, never a
 // rewrite under the old one, an existing version is never renumbered, and
 // the server then asks every account again after sign-in
 // (decisions/2026-08-31-private-alpha-scope.md §3, §3.1).
-export const TOS_VERSION = 8
+export const TOS_VERSION = 9
 
 export function apiFetch(path: string, init?: RequestInit): Promise<Response> {
   return fetch(`${API_URL}${path}`, init)

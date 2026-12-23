@@ -5,6 +5,11 @@
 // added. The card is the same whatever the address: the request's answer is
 // byte-identical (the API's no-enumeration rule), so the page cannot know and
 // never says which was sent. The product's name comes from brand.ts.
+//
+// THE PINS MOVED at CK-115, each with its reason: the answer carries the id of
+// its own record, whoever asked, and the card's second line names the 6-digit
+// code beside the link (Steven, 2026-12-22). The code's own behaviour, and the
+// card for an answer with no id, are routes/sign-in-code.test.tsx's.
 import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, expect, test, vi } from 'vitest'
@@ -21,10 +26,14 @@ const signedOut: AuthState = {
   updatePerson: () => {},
 }
 
-const ANSWER = { detail: 'If that address can receive email, a sign-in link is on its way.' }
+const ANSWER = {
+  detail: 'If that address can receive email, a sign-in link is on its way.',
+  request_id: '11111111-1111-4111-8111-111111111111',
+}
 
 afterEach(() => {
   cleanup()
+  localStorage.clear()
   vi.unstubAllGlobals()
 })
 
@@ -53,7 +62,7 @@ async function sendFor(address: string) {
   )
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: address } })
   fireEvent.click(screen.getByRole('checkbox'))
-  fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
   return screen.findByRole('heading', { name: 'Check your email' })
 }
 
@@ -69,7 +78,7 @@ test("the card's three lines, as literals", async () => {
   const heading = await sendFor('pat@example.com')
   expect(cardLines(heading)).toEqual([
     `If that address can receive email, a message from ${PRODUCT_NAME} is on its way.`,
-    'The link works once and expires in 15 minutes.',
+    'Type the 6-digit code from the email, or open its link. They work for 15 minutes.',
     'Not there in a few minutes? Check your spam folder.',
   ])
   await screen.findByText('API: ok')
@@ -82,10 +91,11 @@ test('the old first line is gone: the card no longer promises a sign-in link to 
   await screen.findByText('API: ok')
 })
 
-test('the card is the same for any address — the page reads nothing from the answer', async () => {
+test('the card is the same for any address — the page reads nothing from the answer but its record’s id', async () => {
   const requests = stubApi()
   const first = cardLines(await sendFor('aunt.may@kinmail.net'))
   cleanup()
+  localStorage.clear()
   const second = cardLines(await sendFor('pat@example.com'))
   expect(first).toEqual(second)
   const sent = requests.filter((r) => r.url.endsWith('/auth/request-link'))

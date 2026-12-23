@@ -25,7 +25,7 @@ from sqlalchemy import func, select, text, update
 
 from app.api import auth as auth_api
 from app.models import GroupJoinRequest, GroupLink, MagicLinkToken, Membership, Person, TosAcceptance
-from tests.test_auth import ERROR_REDIRECT, LINK_RE, TOKEN_REDIRECT_RE, _verify
+from tests.test_auth import ERROR_REDIRECT, LINK_RE, TOKEN_REDIRECT_RE, _verify, without_request_id
 from tests.test_gatherings import _signed_in_headers
 from tests.test_group_links import _join, _make, _revoke, _token_of
 from tests.test_groups import _create as _create_group
@@ -159,7 +159,8 @@ async def test_the_202_is_byte_identical_across_every_new_case(client, capsys, d
     account, _ = await _ask(client, capsys, ADMIN, token)
     answers = (live, forged, absent, null, reserved, account)
     assert {a.status_code for a in answers} == {202}
-    assert len({a.content for a in answers}) == 1
+    # But for each record's own id, there for everyone (CK-115).
+    assert len({without_request_id(a) for a in answers}) == 1
     assert all(_same_headers(a) == _same_headers(live) for a in answers)
 
 

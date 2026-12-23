@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.32.0
-**Last Updated:** 2026-12-20
+**Version:** 1.33.0
+**Last Updated:** 2026-12-23
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.33.0** (2026-12-23): Two sections appended at the code-root `CLAUDE.md` 1.151.0 (Phase CK-115): under its rule 1 — the changelog keeps its newest four entries — the entry 1.148.1 (2026-12-10, CK-113's fix-up), as it stood in v1.150.0; and the Deploys bullet on version 8, as it stood in v1.150.0, before 1.151.0 rewrote it to say version 9 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Deploys bullet held and the two section headings are new.
 - **1.32.0** (2026-12-20): Two sections appended at the code-root `CLAUDE.md` 1.150.0 (Phase CK-113.1), under its rule 1 — the changelog keeps its newest four entries: the entries 1.147.0 (2026-12-10, CK-112's fix-up) and 1.148.0 (2026-12-10, Phase CK-113), as they stood in v1.149.1, two because 1.149.1, a patch, moved none and left five. Verbatim; above them only this entry, the version and date lines and the two section headings are new.
 - **1.31.0** (2026-12-11): Three sections appended at the code-root `CLAUDE.md` 1.149.0 (Phase CK-114): under its rule 1 — the changelog keeps its newest four entries — the entries 1.145.0 (2026-12-06, CK-111's fix-up) and 1.146.0 (2026-12-10, Phase CK-112), as they stood in v1.148.1, two because 1.148.1, a patch, moved none and left five; and the Deploys bullet on version 7, as it stood in v1.148.1, before 1.149.0 rewrote it to say version 8 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version line, the paragraph saying what the Deploys bullet held and the three section headings are new.
 - **1.30.0** (2026-12-10): Two sections appended at the code-root `CLAUDE.md` 1.148.0 (Phase CK-113): under its rule 1 — the changelog keeps its newest four entries — the entry 1.144.0 (2026-12-05, Phase CK-111), as it stood in v1.147.0; and six Deploys bullets, as they stood in v1.147.0 — the Netlify bullet, the Render, CORS and auth env bullets, the WebAuthn bullet and the line saying there was no backend prod service yet — before 1.148.0 rewrote them to say the current state under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version line, the paragraph saying what the Deploys section holds and the two section headings are new.
@@ -1416,3 +1417,55 @@ The bullet that stood in `CLAUDE.md`'s Deploys section until 1.149.0 (2026-12-10
   - **untouched:** every route, model, migration, screen, word and email; both locks; `netlify.toml`; the four operator scripts, whose text names `covey-keep-api` (on production they run in `covey-keep-api-prod`).
 
   **1363 backend tests** (1340 before); the frontend untouched at 2144 in 103 files. Red first against `6944dac`: 22 of the 23 new tests errored on the missing file and the twenty-third failed on the dev file's old origin. **Seven mutations**, each caught by a named failing test and restored by sha256: a pre-deploy step on the worker; `R2_WORKER_ACCESS_KEY_ID` on the API; `BILLING_MODE: stripe`; a trailing slash on the origin; the dev database on the production API; `develop` on the worker; the passkey domain `covey-keep.netlify.app`. The runbook checked by a script of its own against the file: the nine slots and their rows, every plain value, the worker's list, the R2 CORS origin, and no secret-shaped string. STEP 1's vendor facts, each with its page, are in the report. Build and lint clean, the bundle unchanged (`index-D5u-EbzL.js`, 1090.22 KiB precache): the frontend change is a comment. Not pushed. **The push changes only the dev deploy's `ALLOWED_ORIGINS`**, after which `covey-keep.netlify.app`, still `main`'s old bundle, can no longer reach the dev API, and nobody uses it. **Production is Steven's to build**, from `D:\projects\temp\CK-113-cutover-runbook.md`, and the merge to `main` is a production release. Found and left: Netlify does not redirect `covey-keep.netlify.app` to a site's primary domain, so after the merge that address serves production's bundle with an API that refuses its origin. Report: `D:\projects\temp\CK-113-report.md`.
+
+## Changelog entry 1.148.1, as it stood in `CLAUDE.md` v1.150.0
+
+- **1.148.1** (2026-12-10): CK-113's fix-up — **the old Netlify address goes to the app, production's database takes internal connections alone, and a restore under a Blueprint** — at Steven's word of 2026-12-10, *"Fix them first"*, after the planning session's review of the report (Hub `reference/operations/deploy.md` 1.18.1). A patch, so no entry moves. **`netlify.toml`** gains one rule before the SPA fallback: `https://covey-keep.netlify.app/*` to `https://app.coveykeep.com/:splat`, 301, forced — the report's finding 1, which 1.148.0 found and left; a host-qualified `from` is Netlify's documented way to reach one domain, and its docs name no branch deploy, deploy preview or permalink, so the push to `develop` is the live check that `develop--covey-keep.netlify.app` still serves the dev app. **`render.production.yaml`**: `ipAllowList: []` on `covey-keep-db-prod`, the Blueprint spec's *Only allow internal connections*, so the verifier on production runs from its API's Web Shell alone; `render.yaml` untouched. **The Hub's restore paragraph** accounts for the Blueprint's sync: a point-in-time restore is put in service by naming the new instance in `render.production.yaml`, merged to `main`, never by a dashboard edit a sync puts back. **Tests**: new `tests/test_netlify_redirects.py` (5, `tomllib`: the rule exactly, before the fallback, the fallback unchanged, no other rule naming a host, the build settings), and one in `test_production_blueprint.py` (24); red first against `719b61e`, the four new rules failing; **two mutations**, the rule moved after the fallback and the list dropped, each caught by its named test and restored by sha256. No route, model, migration, screen, word or lock; the frontend's source untouched. Not pushed. Report: `D:\projects\temp\CK-113-report.md`, its Fix-up section.
+
+## The Deploys bullet on version 8, as it stood in `CLAUDE.md` v1.150.0
+
+The bullet that stood in `CLAUDE.md`'s Deploys section until 1.151.0 (2026-12-23), verbatim, when CK-115 published version 9 and the bullet was rewritten to say the current state.
+
+- The published terms, and asking again (CK-112; version 8 since CK-114; no
+  migration for either): **the Terms of Service at `/tos` and the Privacy
+  Policy at `/privacy`, accepted with one checkbox, and every account whose
+  newest acceptance is older asked again after sign-in** (Steven's approvals
+  of 2026-12-09 and 2026-12-10; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  §3.1 and §4). **The pages** are the Hub drafts
+  `legal-drafts/terms-of-service-draft.md` 0.12.0 and
+  `privacy-policy-draft.md` 0.13.0 at `0586122` — version 8, version 7's text
+  with the photo backup and the database's backups — from the first section
+  to the last line, word for word; the operator is Paper Goose Co, LLC, doing
+  business as CoveyKeep; the effective date, December 12, 2026 (version 7's
+  December 10), is
+  `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
+  agree to the Terms of Service, and I've read the Privacy Policy.*
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 8** on both sides, its
+  backend home `app/api/deps.py`; the validator still
+  `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
+  person whose newest acceptance is not 8 with 403 `terms_not_accepted`,
+  after the 401s and after the slide, the newest read in the statement that
+  loads the person, so no request gains a statement;
+  `get_auth_context_before_terms` serves exactly seven routes — `GET
+  /auth/me`, `POST /auth/logout`, `POST /me/terms-acceptance`, `POST
+  /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
+  `POST /gatherings/{id}/media/downloads` — and
+  `tests/test_terms_acceptance.py` enumerates every route, so another is a
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 8}`,
+  a strict integer, one row when the newest is older and nothing when
+  current, 204; a sign-in whose link carried a newer version than the
+  person's newest writes it too. `/auth/me` carries `terms_current`. **The
+  screen** (`components/TermsScreen.tsx`): `RequireAuth` draws it in place
+  of every signed-in page while `terms_current` is exactly false — accept,
+  or download the photos you can see (the grid's run, one copy in
+  `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
+  and the three invitation landings draw it first, their tokens kept; the
+  first-load time zone capture waits for it. **After CK-114's push every dev
+  account meets the screen at its next visit**: every one accepted 1 to 7;
+  production opens on 8, so the family accepts once. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 7, and its
+  sign-in sends 8, a 422 until Render is live; an old bundle on the new API
+  is refused 403 on nearly every request until the update notice's Reload,
+  and its sign-in sends 7, recorded truly. Detail:
+  `reference/backend/api-reference.md` 1.61.0;
+  `reference/frontend/components.md` 1.71.0, the terms convention.

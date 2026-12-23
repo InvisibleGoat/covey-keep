@@ -3,19 +3,19 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, SUPPORT_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Terms of Service, version 8 (CK-114; version 7 was CK-112's): the
+// The Terms of Service, version 9 (CK-115; version 8 was CK-114's): the
 // published terms, beside the
 // Privacy Policy (routes/Privacy.tsx), both accepted with the one checkbox on
 // sign-in and, for an account that accepted an older version, on the terms
 // screen after sign-in (components/TermsScreen.tsx). The text is the Hub's
-// legal-drafts/terms-of-service-draft.md 0.12.0 at commit 0586122,
+// legal-drafts/terms-of-service-draft.md 0.13.0 at commit 3998a01,
 // from its first section to its last line, WORD FOR WORD; the only thing set
 // here is the effective date (lib/terms.ts). The two addresses are mailto
 // links and nothing else is a link. decisions/2026-08-31-private-alpha-scope.md
 // §3.1 records which draft, at which commit, beside every earlier version.
 //
-// One number means one text: once any account has accepted version 8, a
-// change to a word here is version 9 — TOS_VERSION raised on both sides, the
+// One number means one text: once any account has accepted version 9, a
+// change to a word here is version 10 — TOS_VERSION raised on both sides, the
 // text recorded beside the others, every account asked again after sign-in.
 // Never a rewrite under this number (CLAUDE.md's Gotcha on the terms).
 //
@@ -43,7 +43,7 @@ export function Tos() {
           <p>If you ask to sign in with any other address, we email it a short note saying {PRODUCT_NAME} is open by invitation, and no account is made.</p>
           <p><strong>Children don't have accounts.</strong> A child can still appear in {PRODUCT_NAME}: in a photo someone adds, or by name when someone answers an invitation and says who they are bringing. Our Privacy Policy says what happens to that information.</p>
           <h2>3. Your account and how you sign in</h2>
-          <p>Your email address is how you sign in. You sign in by opening a link we email to you. A link works once, and only for 15 minutes.</p>
+          <p>Your email address is how you sign in. We email you a 6-digit code and a link, and you sign in with either one. They work for 15 minutes, and only one of them works, once.</p>
           <p>You can change your email address only by proving you control the new one. We email a link to the new address, which works for one hour, and we tell your old address that a change was asked for. When the change goes through, every other sign-in you have ends.</p>
           <p>You may also add a <strong>passkey</strong>. A passkey is a security option, not an easier one: it uses a key kept on your own device. We store its public half and an identifier for it. We never receive or store your fingerprint, your face, or any other biometric. Those never leave your device.</p>
           <p>A sign-in lasts 90 days and is extended as you keep using it, up to one year from when that sign-in began. After that, you sign in again. Signing out ends it.</p>
@@ -135,7 +135,7 @@ export function Tos() {
           <p><strong>Deleting your account removes who you are. It does not remove what you added to groups and gatherings.</strong></p>
           <ul>
             <li>Your email address is erased. Your name is replaced with "a former member." Your timezone is erased.</li>
-            <li><strong>Deleted outright:</strong> every sign-in on every device, every sign-in link for your address, any pending change of your email address, any other link to delete your account, every passkey you hold, your reactions, and how far you had read in each chat.</li>
+            <li><strong>Deleted outright:</strong> every sign-in on every device, every sign-in code and link for your address, any pending change of your email address, any other link to delete your account, every passkey you hold, your reactions, and how far you had read in each chat.</li>
             <li><strong>What you added stays where it is</strong>, under "a former member": your photos, your messages, your answers (with the names of anyone you said you were bringing), and any cover you uploaded. You no longer appear in any group's member list. If you'd rather some of it went, delete your photos and messages first, and change your answers. Copies other people have already downloaded are outside {PRODUCT_NAME}, and deleting your account doesn't reach them.</li>
             <li><strong>A group you were admin of</strong> passes to its longest-serving co-admin, or has no admin if it has none. <strong>A gathering you hosted</strong> has no host from then on; its co-hosts go on running it.</li>
             <li><strong>Anything you kept is kept by nobody.</strong> Everything in it stays, but nobody can add new photos to it.</li>
@@ -164,7 +164,7 @@ export function Tos() {
           <p>Questions about these terms or your account: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Questions about your data: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
           <p>4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 8</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 9</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

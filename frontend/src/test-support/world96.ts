@@ -213,7 +213,7 @@ export function stubWorld96() {
           json(200, { id: 'person-ada', display_name: 'Ada Test', email: 'ada@example.com', timezone: 'America/Chicago', account_id: 'acct-ada', plans_offered: true }),
         )
       }
-      if (p === '/auth/request-link' && method === 'POST') return reply('requestLink', () => json(202, {}))
+      if (p === '/auth/request-link' && method === 'POST') return reply('requestLink', () => json(202, { request_id: '11111111-1111-4111-8111-111111111111' }))
       if (p === '/auth/passkey/begin' && method === 'POST') return reply('passkeyBegin', () => json(500, {}))
       if (p === '/group-links/preview' && method === 'POST') return reply('preview', () => json(200, w.preview))
       if (p === '/group-links/join' && method === 'POST') return reply('join', () => json(200, w.joinAnswer))

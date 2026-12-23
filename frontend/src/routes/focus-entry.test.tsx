@@ -84,10 +84,10 @@ async function signInForm() {
   open('/', false)
   fireEvent.change(await screen.findByLabelText('Email address'), { target: { value: 'pat@example.com' } })
   fireEvent.click(screen.getByRole('checkbox'))
-  return screen.getByRole('button', { name: 'Email me a sign-in link' })
+  return screen.getByRole('button', { name: 'Email me a sign-in code' })
 }
 
-test('sign-in: a link sent puts focus on the sent card’s heading, Check your email', async () => {
+test('sign-in: an email sent puts focus on the sent card’s heading, Check your email', async () => {
   const submit = await signInForm()
   const hold = gate()
   world96.hold.requestLink = hold
@@ -101,13 +101,13 @@ test.each([
   [429, 'Too many link requests just now — wait a few minutes and try again.'],
   [500, 'Something went wrong sending the link. Try again.'],
   ['network', 'Something went wrong sending the link. Try again.'],
-] as const)('sign-in: a %s puts focus back on Email me a sign-in link, its line an alert', async (status, line) => {
+] as const)('sign-in: a %s puts focus back on Email me a sign-in code, its line an alert', async (status, line) => {
   const submit = await signInForm()
   const hold = gate()
   world96.hold.requestLink = hold
   world96.answer.requestLink = { status }
   await pressHeld(submit, hold)
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email me a sign-in code' }))
   expect(screen.getByRole('alert').textContent).toBe(line)
 })
 
@@ -117,7 +117,7 @@ test('sign-in: a 422 keeps the generic line and puts focus back on the button, n
   world96.hold.requestLink = hold
   world96.answer.requestLink = { status: 422, body: { detail: [{ loc: ['body', 'email'], msg: 'bad', type: 'value_error' }] } }
   await pressHeld(submit, hold)
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email me a sign-in link' }))
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Email me a sign-in code' }))
   expect(screen.getByRole('alert').textContent).toBe('Something went wrong sending the link. Try again.')
   expect(screen.getByLabelText('Email address').getAttribute('aria-describedby')).toBeNull()
 })
