@@ -16,6 +16,9 @@
 //   address, the form after a reload;
 // - the card after a reload, for 15 minutes; what is stored, exactly the id
 //   and the time; and each thing that clears it;
+// - an invitation's sign-in link, or the group link's: the press clears a
+//   waiting sign-in, so the form is drawn and never an older request's card,
+//   and opening the landing clears nothing;
 // - the code in no storage, no address and no markup but its field;
 // - WHERE A SIGN-IN LANDS, one rule for the link, the code and the passkey: a
 //   parked page, else a parked invitation, else Groups.
@@ -81,6 +84,8 @@ let asks: Answer[]
 let checks: Answer[]
 let hold: { ask?: Gate; check?: Gate }
 let log: { key: string; body: unknown }[]
+// What an invitation's preview answers; the two groups' are always valid here.
+let invitation: { status: string; gathering_title?: string }
 
 function reply(answer: Answer): Response {
   if (answer === 'network') throw new TypeError('Failed to fetch')
@@ -120,7 +125,11 @@ function stubServer() {
           return reply({ status: 200, body: group })
         case 'GET /groups/g-1/gatherings':
           return reply({ status: 200, body: { gatherings: [] } })
+        case 'POST /group-links/preview':
+        case 'POST /group-invitations/preview':
+          return reply({ status: 200, body: { status: 'valid', group_name: 'The Lees' } })
         case 'POST /invitations/preview':
+          return reply({ status: 200, body: invitation })
         case 'POST /invitations/accept':
           return reply({ status: 200, body: { status: 'used', gathering_id: null } })
         default:
@@ -200,6 +209,7 @@ beforeEach(() => {
   checks = []
   hold = {}
   log = []
+  invitation = { status: 'used' }
   stubServer()
 })
 
@@ -505,6 +515,55 @@ test('a sign-in of any kind clears it: the code, the link and the passkey', asyn
   fireEvent.click(button('Use a passkey'))
   await waitFor(() => expect(where()).toBe('/groups'))
   expect(stored()).toBeNull()
+})
+
+// An invitation, or the group's link, opened while an older request still
+// waits (CK-115's fix-up; Steven, 2026-12-23): that request may have been sent
+// the invite-only note, which has no code, and it never carried the group's
+// link, so its card is the wrong place to land.
+const LANDINGS = [
+  { at: '/groups/join', link: 'Sign in to ask to join', token: 'covey-keep:group-link-token' },
+  { at: '/groups/invitations/accept', link: 'Sign in to accept', token: 'covey-keep:group-invitation-token' },
+  { at: '/invitations/accept', link: 'Sign in to accept', token: 'covey-keep:invitation-token' },
+]
+
+async function landing({ at, link }: (typeof LANDINGS)[number]) {
+  invitation = { status: 'valid', gathering_title: 'Lake weekend' }
+  await card()
+  cleanup()
+  window.location.hash = '#token=landing-token'
+  open(at)
+  return screen.findByRole('link', { name: link })
+}
+
+test.each(LANDINGS)('$at: its sign-in link clears a waiting sign-in and draws the form, parked as before', async (place) => {
+  const link = await landing(place)
+  expect(stored()).not.toBeNull()
+  fireEvent.click(link)
+  await waitFor(() => expect(where()).toBe('/'))
+  await settle()
+  expect(screen.queryByRole('heading', { name: 'Check your email' })).toBeNull()
+  expect(screen.getByLabelText('Email address')).toBeTruthy()
+  expect(document.activeElement).toBe(document.body)
+  expect(stored()).toBeNull()
+  expect(localStorage.getItem(RETURN_PATH_KEY)).toContain(`"${place.at}"`)
+  expect(localStorage.getItem(place.token)).toBe('landing-token')
+})
+
+test('the request made after the group link’s press carries the link', async () => {
+  fireEvent.click(await landing(LANDINGS[0]))
+  await ask()
+  const asked = bodies('POST /auth/request-link') as Record<string, unknown>[]
+  expect(asked.map((body) => body.group_link_token)).toEqual([undefined, 'landing-token'])
+})
+
+test.each(LANDINGS)('$at: opened and not pressed, a waiting sign-in stays, and / draws its card', async (place) => {
+  await landing(place)
+  await settle()
+  expect(JSON.parse(stored() ?? '{}')).toMatchObject({ requestId: FIRST })
+  await reload()
+  expect(heading()).toBeTruthy()
+  expect(field()).toBeTruthy()
 })
 
 test.each(['not json', '{}', '[]', 'null', JSON.stringify({ requestId: 'x', sentAt: Date.now() }), JSON.stringify({ requestId: FIRST, sentAt: 'soon' }), JSON.stringify({ requestId: FIRST, sentAt: Date.now() + MINUTE })])(

@@ -12,8 +12,13 @@
 // stale, the safe direction: the form is drawn.
 //
 // WHO CLEARS IT is the callers' rule: a sign-in of any kind
-// (`AuthProvider.signIn`), *Use a different address*, and an answer that says
-// the code has expired or was used (`routes/SignIn.tsx`). Reading is pure, so a
+// (`AuthProvider.signIn`), *Use a different address*, an answer that says the
+// code has expired or was used (`routes/SignIn.tsx`), and the press on an
+// invitation's or the group link's sign-in link (`routes/GroupJoin.tsx`,
+// `routes/GroupInvitationAccept.tsx`, `routes/InvitationAccept.tsx`) — the
+// press, never the landing's opening: an older request may have been sent the
+// invite-only note, which has no code, and carried no group link, while one
+// asked for from the landing keeps its card until then. Reading is pure, so a
 // render may do it; `dropStalePendingSignIn` removes what a read refuses.
 //
 // Storage unavailable (private mode) means nothing is kept, and a reload draws

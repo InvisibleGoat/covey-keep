@@ -47,6 +47,7 @@ import {
   storeGroupLinkToken,
   type LinkStatus,
 } from '../lib/groupJoining'
+import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
 
@@ -219,7 +220,15 @@ export function GroupJoin() {
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>Join {groupLabel(groupName)}</h1>
         <p>{JOIN_SIGNED_OUT_LINE}</p>
-        <Link to="/" onClick={() => parkReturnPath('/groups/join')}>
+        {/* The press clears an older request still waiting (lib/pendingSignIn.ts),
+            so `/` draws the form and not that request's card. */}
+        <Link
+          to="/"
+          onClick={() => {
+            parkReturnPath('/groups/join')
+            clearPendingSignIn()
+          }}
+        >
           Sign in to ask to join
         </Link>
       </main>

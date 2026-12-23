@@ -48,6 +48,7 @@ import {
   readGroupInvitationToken,
   storeGroupInvitationToken,
 } from '../lib/groupJoining'
+import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
 
@@ -243,7 +244,15 @@ export function GroupInvitationAccept() {
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>You're invited to join {screen.groupName ?? 'a group'}</h1>
         <p>Sign in, or create your account, to accept — you'll come right back here.</p>
-        <Link to="/" onClick={() => parkReturnPath('/groups/invitations/accept')}>
+        {/* The press clears an older request still waiting (lib/pendingSignIn.ts),
+            so `/` draws the form and not that request's card. */}
+        <Link
+          to="/"
+          onClick={() => {
+            parkReturnPath('/groups/invitations/accept')
+            clearPendingSignIn()
+          }}
+        >
           Sign in to accept
         </Link>
       </main>

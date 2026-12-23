@@ -14,6 +14,7 @@ import {
   type AcceptResult,
   type InvitationPreview,
 } from '../lib/invitations'
+import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
 
@@ -275,7 +276,10 @@ export function InvitationAccept() {
             {screen.title !== null && <p>You've been invited to "{screen.title}".</p>}
             <p>Sign in (or create your account) to accept — you'll come right back here.</p>
           </div>
-          <Link to="/" className="btn btn-primary">
+          {/* The press clears an older request still waiting
+              (lib/pendingSignIn.ts), so `/` draws the form and not that
+              request's card. */}
+          <Link to="/" className="btn btn-primary" onClick={clearPendingSignIn}>
             Sign in to accept
           </Link>
         </div>
