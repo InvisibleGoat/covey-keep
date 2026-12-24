@@ -43,9 +43,6 @@ function stubApi() {
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
       requests.push({ url, body: init?.body as string | undefined })
-      if (url.endsWith('/health')) {
-        return Promise.resolve(new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))
-      }
       return Promise.resolve(new Response(JSON.stringify(ANSWER), { status: 202 }))
     }),
   )
@@ -81,14 +78,29 @@ test("the card's three lines, as literals", async () => {
     'Type the 6-digit code from the email, or open its link. They work for 15 minutes.',
     'Not there in a few minutes? Check your spam folder.',
   ])
-  await screen.findByText('API: ok')
+})
+
+test('opening the page asks the API for nothing and says nothing about it (CK-115.1)', async () => {
+  // Until CK-115.1 the page asked GET /health on every visit and read "API: ok"
+  // beneath the form: CK-4's check that a deploy reached its API.
+  const requests = stubApi()
+  render(
+    <MemoryRouter>
+      <AuthContext.Provider value={signedOut}>
+        <SignIn />
+      </AuthContext.Provider>
+    </MemoryRouter>,
+  )
+  await screen.findByLabelText('Email address')
+  await new Promise((resolve) => setTimeout(resolve, 20))
+  expect(requests).toEqual([])
+  expect(document.body.textContent ?? '').not.toMatch(/API/)
 })
 
 test('the old first line is gone: the card no longer promises a sign-in link to every address', async () => {
   stubApi()
   await sendFor('pat@example.com')
   expect(document.body.textContent ?? '').not.toMatch(/a sign-in link is on its way/i)
-  await screen.findByText('API: ok')
 })
 
 test('the card is the same for any address — the page reads nothing from the answer but its record’s id', async () => {

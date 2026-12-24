@@ -86,7 +86,6 @@ export function SignIn() {
   // render) and before the session starts, so the redirect below — urgent, where
   // a navigation is a transition — carries it.
   const [landing, setLanding] = useState<string | null>(null)
-  const [apiStatus, setApiStatus] = useState('checking…')
   const [passkeySupported] = useState(() => browserSupportsWebAuthn())
   const [passkeyState, setPasskeyState] = useState<'idle' | 'working'>('idle')
   const [passkeyError, setPasskeyError] = useState<string | null>(null)
@@ -110,22 +109,6 @@ export function SignIn() {
 
   // Reading is pure, so what the read above refused is removed here.
   useEffect(() => dropStalePendingSignIn(), [])
-
-  // The CK-4 deploy end-to-end check: frontend reaching the API it was built for.
-  useEffect(() => {
-    let cancelled = false
-    apiFetch('/health')
-      .then((res) => (res.ok ? res.json() : Promise.reject(new Error(`HTTP ${res.status}`))))
-      .then((body: { status?: string }) => {
-        if (!cancelled) setApiStatus(body.status === 'ok' ? 'ok' : 'unexpected response')
-      })
-      .catch(() => {
-        if (!cancelled) setApiStatus('unreachable')
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   if (status === 'signedIn' || status === 'loading') {
     return <Navigate to={landing ?? '/groups'} replace />
@@ -423,8 +406,6 @@ export function SignIn() {
             )}
           </form>
         )}
-
-        <p className="api-status">API: {apiStatus}</p>
       </div>
     </main>
   )

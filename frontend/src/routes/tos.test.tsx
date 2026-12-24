@@ -369,7 +369,6 @@ test("the sign-in checkbox's label: 18 or older, the Terms of Service and the Pr
   fireEvent.click(checkbox)
   expect(checkbox.checked).toBe(true)
   expect(submit.disabled).toBe(false)
-  await screen.findByText('API: ok')
 
   // The request carries the version the label agrees to.
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } })

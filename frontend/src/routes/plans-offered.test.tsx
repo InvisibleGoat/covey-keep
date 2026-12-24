@@ -297,7 +297,6 @@ function stubSignIn() {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string, init?: RequestInit) => {
-      if (String(url).endsWith('/health')) return Promise.resolve(json(200, { status: 'ok' }))
       if (String(url).endsWith('/auth/request-link')) bodies.push(JSON.parse(String(init?.body)))
       return Promise.resolve(
         json(202, { detail: 'If that address can receive email, a sign-in link is on its way.' }),
@@ -319,7 +318,6 @@ async function ask(address: string) {
   fireEvent.click(screen.getByRole('checkbox'))
   fireEvent.click(screen.getByRole('button', { name: 'Email me a sign-in code' }))
   await screen.findByRole('heading', { name: 'Check your email' })
-  await screen.findByText('API: ok')
 }
 
 const PARKED = '3f1c2b4a-0000-4000-8000-000000000001.AbCdEfGhIjKlMnOpQrStUvWxYz0123456789_-abcde'

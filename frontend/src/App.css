@@ -262,11 +262,6 @@
   color: var(--ck-muted);
 }
 
-.auth-screen .api-status {
-  font-size: 0.8125rem;
-  color: var(--ck-muted);
-}
-
 /* ---------- destructive sections (CK-8): red, with words ---------- */
 
 .danger-zone {

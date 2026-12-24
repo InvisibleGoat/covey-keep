@@ -3,7 +3,7 @@
 // profile picture", Display → Appearance with Light ("Paper by day.") and
 // Dark ("Easier on the eyes at night."), Settings, Your plan with its line
 // from GET /billing, Sign out, and the maker's line; the stored theme
-// checked, an unknown stored value reading as light; Dark writes `dark` to
+// checked, an unknown stored value reading as dark; Dark writes `dark` to
 // covey-keep:theme and sets the attribute at once, Light writes `light`;
 // Sign out signs out as Home's button did; the rows link where they say;
 // and no Favorites (a later phase). Since CK-89 Display's first choice is Menu
@@ -197,42 +197,42 @@ test("a failed read shows Your plan's row without the line", async () => {
   expect(plan.getAttribute('href')).toBe('/plan')
 })
 
-test('light is the default: nothing stored, Light is checked', async () => {
+test('dark is the default (CK-115.1): nothing stored, Dark is checked', async () => {
   stubBilling()
-  renderYou()
-  expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(true)
-  expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(false)
-  await screen.findByText('10,000 photos · Free')
-})
-
-test('the stored theme is checked: dark stored, Dark is checked', async () => {
-  stubBilling()
-  localStorage.setItem('covey-keep:theme', 'dark')
   renderYou()
   expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(false)
   await screen.findByText('10,000 photos · Free')
 })
 
-test('an unknown stored value reads as light', async () => {
+test('the stored theme is checked: light stored, Light is checked', async () => {
+  stubBilling()
+  localStorage.setItem('covey-keep:theme', 'light')
+  renderYou()
+  expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(true)
+  await screen.findByText('10,000 photos · Free')
+})
+
+test('an unknown stored value reads as dark', async () => {
   stubBilling()
   localStorage.setItem('covey-keep:theme', 'sepia')
   renderYou()
-  expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(true)
+  expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
   await screen.findByText('10,000 photos · Free')
 })
 
-test('Dark writes dark to covey-keep:theme and switches the page at once; Light writes light and switches back', async () => {
+test('Light writes light to covey-keep:theme and switches the page at once; Dark writes dark and switches back', async () => {
   stubBilling()
   renderYou()
-  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
-  expect(localStorage.getItem('covey-keep:theme')).toBe('dark')
-  expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
-  expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
-
   fireEvent.click(screen.getByRole('radio', { name: 'Light' }))
   expect(localStorage.getItem('covey-keep:theme')).toBe('light')
   expect(document.documentElement.getAttribute('data-theme')).toBe('light')
   expect((screen.getByRole('radio', { name: 'Light' }) as HTMLInputElement).checked).toBe(true)
+
+  fireEvent.click(screen.getByRole('radio', { name: 'Dark' }))
+  expect(localStorage.getItem('covey-keep:theme')).toBe('dark')
+  expect(document.documentElement.getAttribute('data-theme')).toBe('dark')
+  expect((screen.getByRole('radio', { name: 'Dark' }) as HTMLInputElement).checked).toBe(true)
   await screen.findByText('10,000 photos · Free')
 })
 

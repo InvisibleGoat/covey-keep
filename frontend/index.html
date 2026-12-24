@@ -1,20 +1,26 @@
 <!doctype html>
-<html lang="en" data-theme="light">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
-    <!-- The theme, before the first paint (CK-82): light is the default
-         above, and a stored `dark` (src/lib/theme.ts, chosen on You) is set
-         here, before the stylesheet or the bundle loads, so a person who
-         chose dark never sees a flash of light. Exactly `dark` and nothing
-         else; storage that throws leaves light. This script and
-         src/lib/theme.ts are the only places that touch the key or the
-         attribute. -->
+    <!-- The theme, before the first paint (CK-82): dark is the default
+         above (since CK-115.1), and a stored `light` (src/lib/theme.ts,
+         chosen on You) is set here, before the stylesheet or the bundle
+         loads, so a person who chose light never sees a flash of dark.
+         Exactly `light` and nothing else; storage that throws leaves dark.
+         This script and src/lib/theme.ts are the only places that touch the
+         key or the attribute. -->
     <script>
       try {
-        if (localStorage.getItem('covey-keep:theme') === 'dark') document.documentElement.setAttribute('data-theme', 'dark')
+        if (localStorage.getItem('covey-keep:theme') === 'light') document.documentElement.setAttribute('data-theme', 'light')
       } catch {}
     </script>
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- The quail (CK-115.1): the browser's tab, and an iPhone's home
+         screen, which reads its icon here; other phones read the manifest's
+         (vite.config.ts). -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <!-- %PRODUCT_NAME% is injected at build time from src/brand.ts (the
          brand-title plugin in vite.config.ts) — static HTML cannot import

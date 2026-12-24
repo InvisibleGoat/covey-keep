@@ -11,15 +11,15 @@ import { PRODUCT_NAME } from '../brand'
 // else. The files are served from the app's own origin (public/img/) and
 // precached with the app shell (vite.config.ts's globPatterns).
 //
-// The prints are stock photographs with no people in them (the design
-// chat's Unsplash set, chosen and checked for that), so no family's
-// photograph is shown to anyone signed out. Each file is the snapshot's
-// web layer reduced to the smallest size that covers its largest frame at
-// 2× (CK-81's report gives the sizes).
+// No family's photograph is shown to anyone signed out: two of the prints are
+// stock photographs with no people in them (the design chat's Unsplash set),
+// and the middle one, a picnic, is an AI-generated picture of nobody real
+// (Steven's, CK-115.1). Each file is reduced to the smallest size that covers
+// its largest frame at 2×.
 
 const QUAIL_SRC = '/img/covey-keep-quail-640.webp'
 const QUAIL_HEAD_SRC = '/img/covey-keep-quail-head-192.webp'
-const PRINTS = ['string-lights', 'lake-dock', 'thanksgiving']
+const PRINTS = ['string-lights', 'family-picnic', 'thanksgiving']
 
 /** Three prints, as if laid on a table: the sign-in screen's art. */
 export function SignInPrints() {

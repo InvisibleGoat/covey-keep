@@ -123,8 +123,10 @@ test("honey's one use: its tokens are referenced only by the recommended plan ca
   for (const [path, text] of Object.entries(sources)) expect(text, path).not.toMatch(honey)
 })
 
-test('the theme is the attribute: index.html paints light statically, no stylesheet asks the device, and only lib/theme.ts and the one pre-paint script touch the stored choice or the attribute', () => {
-  expect(indexHtml).toMatch(/<html lang="en" data-theme="light">/)
+test('the theme is the attribute: index.html paints dark statically, no stylesheet asks the device, and only lib/theme.ts and the one pre-paint script touch the stored choice or the attribute', () => {
+  // MOVED AT CK-115.1, with its reason: dark is the default (Steven,
+  // 2026-12-24); light was, from CK-81.
+  expect(indexHtml).toMatch(/<html lang="en" data-theme="dark">/)
   for (const [path, text] of Object.entries(stylesheets)) expect(text, path).not.toContain('prefers-color-scheme')
   // MOVED AT CK-82, with its reason: until CK-82 no source stored or read a
   // theme at all — the switch was CK-82's. Since CK-82 a person chooses
@@ -344,11 +346,7 @@ test('focus and motion: a 3px accent outline on :focus-visible, and reduced moti
   expect(reduced).toContain('animation: none !important')
 })
 
-test('the sign-in lockup: the heading is still the product name, and every image on the screen is decorative', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(() => Promise.resolve(new Response(JSON.stringify({ status: 'ok' }), { status: 200 }))),
-  )
+test('the sign-in lockup: the heading is still the product name, and every image on the screen is decorative', () => {
   const signedOut: AuthState = {
     status: 'signedOut',
     person: null,
@@ -371,7 +369,12 @@ test('the sign-in lockup: the heading is still the product name, and every image
   for (const image of images) expect(image.getAttribute('alt')).toBe('')
   expect(container.querySelector('.auth-art')?.getAttribute('aria-hidden')).toBe('true')
   expect(screen.queryAllByRole('img')).toHaveLength(0)
-  await screen.findByText('API: ok')
+  // The prints, in order, the middle one Steven's of 2026-12-24 (CK-115.1).
+  expect(Array.from(container.querySelectorAll('.print img')).map((img) => img.getAttribute('src'))).toEqual([
+    '/img/string-lights-print.webp',
+    '/img/family-picnic-print.webp',
+    '/img/thanksgiving-print.webp',
+  ])
   // Every image the screens before the app draw is decorative, at the source.
   const tags = authArtSource.match(/<img\b[^>]*>/g) ?? []
   expect(tags.length).toBeGreaterThan(0)
@@ -382,6 +385,28 @@ test('the precache: the default pattern kept, the font and the images added, and
   expect(viteConfig).toContain("globPatterns: ['**/*.{js,wasm,css,html}', '**/*.{woff2,webp}']")
   expect(viteConfig).toContain('injectRegister: null,')
   expect(viteConfig).toContain("registerType: 'autoUpdate',")
+})
+
+test('the app icons (CK-115.1): the tab and an iPhone from index.html, an installed app from the manifest, every file there', () => {
+  // Until CK-115.1 the tab drew Vite's default mark and nothing named an icon
+  // for a phone, so a home screen drew the letter C.
+  const files = import.meta.glob('../../public/*.{png,ico,svg}', { query: '?url', import: 'default' })
+  const names = Object.keys(files).map((path) => path.replace('../../public/', ''))
+  const linked = [...indexHtml.matchAll(/<link rel="(icon|apple-touch-icon)"[^>]*href="\/([^"]+)"/g)].map(
+    ([, rel, href]) => `${rel} ${href}`,
+  )
+  expect(linked).toEqual(['icon favicon.ico', 'icon favicon-32x32.png', 'icon favicon-16x16.png', 'apple-touch-icon apple-touch-icon.png'])
+  const inManifest = [...viteConfig.matchAll(/src: '\/([^']+)', sizes: '(\d+x\d+)', type: 'image\/png', purpose: '(\w+)'/g)].map(
+    ([, src, sizes, purpose]) => `${src} ${sizes} ${purpose}`,
+  )
+  expect(inManifest).toEqual(['icon-192.png 192x192 any', 'icon-512.png 512x512 any', 'icon-maskable-512.png 512x512 maskable'])
+  for (const line of [...linked.map((l) => l.split(' ')[1]), ...inManifest.map((l) => l.split(' ')[0])]) expect(names).toContain(line)
+  expect(names).not.toContain('favicon.svg')
+  // The installed app opens on the default theme's page colour, read from the
+  // token file at build time and named nowhere else.
+  expect(viteConfig).not.toMatch(/#[0-9a-f]{3,8}\b/i)
+  expect(viteConfig).toContain('theme_color: DARK_PAGE,')
+  expect(viteConfig).toContain('background_color: DARK_PAGE,')
 })
 
 test('every list that shows an invited address wraps it inside its own line, and no rule on .occurrence-list wraps', () => {

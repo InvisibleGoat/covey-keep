@@ -39,7 +39,8 @@
   --ck-lift-hover: inset 0 1px 0 var(--ck-lift-hi), 0 2px 5px var(--ck-lift-near), 0 20px 38px -16px var(--ck-lift-mid), 0 48px 90px -36px var(--ck-lift-far);
 }
 
-/* Light — the default. */
+/* Light — chosen on You (dark is the default since CK-115.1). `:root` alone
+   stands with it so a name is never without a value. */
 :root,
 :root[data-theme="light"] {
   /* the neutrals */
@@ -105,7 +106,8 @@
   color-scheme: light;
 }
 
-/* Dark — data-theme="dark" on <html>, chosen on You (CK-82). Every name the
+/* Dark — data-theme="dark" on <html>, as index.html carries it: the default
+   since CK-115.1. Every name the
    light block carries, and no other: a value the mockup keeps the same in
    both themes is restated here as it is above. */
 :root[data-theme="dark"] {
