@@ -187,13 +187,17 @@ class PostKind(str, Enum):
     """What a post in a chat is (CK-102, migration 0038; the chat record
     §9, §14): a person's MESSAGE, or a line the chat writes itself - JOINED
     when someone joins a group (both ways in), OUTSIDE_INVITATIONS_ON / _OFF
-    when a group's gathering's setting changes. A line carries no body (the
-    CHECK) and can never be removed (Q3a)."""
+    when a group's gathering's setting changes, and CHAT_HISTORY_OPENED /
+    _CLOSED when a group's admin opens or closes its past messages (CK-116,
+    migration 0045). A line carries no body (the CHECK) and can never be
+    removed (Q3a)."""
 
     MESSAGE = "message"
     JOINED = "joined"
     OUTSIDE_INVITATIONS_ON = "outside_invitations_on"
     OUTSIDE_INVITATIONS_OFF = "outside_invitations_off"
+    CHAT_HISTORY_OPENED = "chat_history_opened"
+    CHAT_HISTORY_CLOSED = "chat_history_closed"
 
 
 class PostReactionKind(str, Enum):

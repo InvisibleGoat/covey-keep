@@ -80,17 +80,23 @@
 //   invite by email — CK-25's form on the group — and read *Waiting on*.
 //   `device` is a prop for tests only (the CK-74 `follow` idiom); the app
 //   passes nothing and gets the browser's own.
+//
+// PAST MESSAGES (CK-116), after Invite people, for the admin alone: whether
+// every member may read the chat from before they joined
+// (components/PastMessages.tsx). While it is on, Approve's step says so too.
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { FieldError, FormLevelErrors } from '../components/FieldError'
 import { Icon } from '../components/Icons'
+import { PastMessages, type PastProblem } from '../components/PastMessages'
 import {
   firstFieldWithError,
   useFocusRequest,
   useRefMap,
   type FocusSource,
 } from '../components/useFocusRequest'
+import { historyCard } from '../lib/chatHistory'
 import { effectiveZone, formatDay } from '../lib/datetime'
 import { describedBy, networkErrors, noErrors, type FormErrors } from '../lib/formErrors'
 import { REVOKE_REFUSED } from '../lib/invitations'
@@ -166,7 +172,8 @@ type SectionLoad<T> = { status: 'loading' } | { status: 'loaded'; value: T } | {
 type RowStepAct = 'remove_co_admin' | 'step_down' | 'make_admin' | 'remove_member'
 
 // One second step open on the whole page: a member's row, the leave card,
-// a request's approval, or the link's replacement or turning off (CK-79).
+// a request's approval, the link's replacement or turning off (CK-79), or
+// opening the chat's past messages (CK-116).
 // (Removing the cover was one of them until CK-86 moved the people here: it
 // is the group's page's own step now, and the only one there.)
 type Step =
@@ -175,6 +182,7 @@ type Step =
   | { act: 'approve'; requestId: string }
   | { act: 'replace_link' }
   | { act: 'turn_off_link' }
+  | { act: 'open_past_messages' }
 
 // What each second step says and offers. The sentence names what the
 // person loses — and, since CK-94, names the step itself, which is where
@@ -265,6 +273,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
     null,
   )
   const [leaveRefusal, setLeaveRefusal] = useState<string | null>(null)
+  const [pastProblem, setPastProblem] = useState<PastProblem | null>(null)
 
   // Joining on the surface (CK-79): each section reads on its own key and
   // fails in its own card.
@@ -356,6 +365,9 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
   const waitingOnHeading = useRef<HTMLHeadingElement>(null)
   const invitationsTryAgain = useRef<HTMLButtonElement>(null)
   const invitationsRetryOwed = useRef(false)
+  // Past messages' Refresh was pressed: where its reads take the card away,
+  // focus goes to what the page became (CK-116).
+  const pastRefreshOwed = useRef(false)
   // A failed Revoke's line, on its row (CK-96): gone on that row's next
   // press and on a re-read of the list.
   const [revokeError, setRevokeError] = useState<{ id: string; message: string } | null>(null)
@@ -467,6 +479,13 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
     focusInPage(pageSettled === 'failed' ? pageTryAgain : pageHeading)
   }, [pageSettled, focusInPage])
 
+  useEffect(() => {
+    if (!pastRefreshOwed.current) return
+    pastRefreshOwed.current = false
+    if (pageSettled === 'failed') focusInPage(pageTryAgain)
+    else if (pageSettled !== 'loaded' || groupLoad.status !== 'loaded' || historyCard(groupLoad.value) === null) focusInPage(pageHeading)
+  }, [groupLoad, pageSettled, focusInPage])
+
   function tryAgain() {
     pageRetryOwed.current = true
     setGroupLoad({ status: 'loading' })
@@ -549,16 +568,18 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
     setLeaveRefusal(null)
     setRequestRefusal(null)
     setLinkRefusal(null)
+    setPastProblem(null)
   }
 
-  function openStep(next: Step) {
+  function openStep(next: Exclude<Step, { act: 'open_past_messages' }>) {
     clearRefusals()
     setStep(next)
     focusInSectionOf(next)(stepRef)
   }
 
-  // The section a step belongs to, whose request takes focus into it.
-  function focusInSectionOf(of: Step) {
+  // The section a step belongs to, whose request takes focus into it. Past
+  // messages' card moves its own.
+  function focusInSectionOf(of: Exclude<Step, { act: 'open_past_messages' }>) {
     switch (of.act) {
       case 'leave':
         return focusInLeave
@@ -782,6 +803,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
   }
 
   const leaveStepOpen = step?.act === 'leave'
+  const past = historyCard(group)
   const requests = requestsLoad.status === 'loaded' ? requestsLoad.value : null
   const link = linkLoad.status === 'loaded' ? linkLoad.value : null
   const pending = invitationsLoad.status === 'loaded' ? invitationsLoad.value : null
@@ -1000,7 +1022,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
                       // first click only asked, and Not yet does nothing.
                       <div ref={stepRef} role="group" aria-labelledby={stepSentenceId} tabIndex={-1}>
                         <p id={stepSentenceId} className="field-hint">
-                          {approveSentence(name, group.name)}
+                          {approveSentence(name, group.name, group.chat_history_open === true)}
                         </p>
                         <button
                           type="button"
@@ -1266,6 +1288,37 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
           </>
         )}
       </section>
+
+      {past !== null && (
+        <PastMessages
+          group={group}
+          open={past.open}
+          stepOpen={step?.act === 'open_past_messages'}
+          acting={acting !== null}
+          problem={pastProblem}
+          onStep={(open) => {
+            clearRefusals()
+            setStep(open ? { act: 'open_past_messages' } : null)
+          }}
+          onActing={(on) => {
+            // Closing them is one press, so it closes any step left open.
+            if (on && step?.act !== 'open_past_messages') setStep(null)
+            if (on) clearRefusals()
+            setActing(on ? 'past_messages' : null)
+          }}
+          onProblem={setPastProblem}
+          onLanded={(landed) => {
+            setGroupLoad({ status: 'loaded', value: landed })
+            setGroupKey((key) => key + 1)
+          }}
+          onRefresh={() => {
+            setPastProblem(null)
+            pastRefreshOwed.current = true
+            setGroupKey((key) => key + 1)
+            setMembersKey((key) => key + 1)
+          }}
+        />
+      )}
 
       {organises && (
         <form

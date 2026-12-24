@@ -28,6 +28,11 @@ class Group(Base):
             " cover_set_by_person_id) IN (0, 3)",
             name="cover_all_or_none",
         ),
+        # PAST MESSAGES (0045, CK-116): open, with who opened them, or closed.
+        CheckConstraint(
+            "num_nonnulls(chat_history_opened_at, chat_history_opened_by_person_id) IN (0, 2)",
+            name="chat_history_both_or_neither",
+        ),
         # The clearing statement's reader (services/covers.py). Partial.
         Index(
             "ix_groups_cover_media_id",
@@ -136,6 +141,19 @@ class Group(Base):
     )
     # Who set it — provenance, in no body.
     cover_set_by_person_id: Mapped[Optional[UUID]] = mapped_column(
+        ForeignKey("people.id"), nullable=True
+    )
+    # PAST MESSAGES (0045, CK-116): set, every member reads the group's chat
+    # from its first message; NULL — the default — each from the day they
+    # joined. Written by the admin alone, under this row's lock, with one line
+    # in the chat (api/groups.py::put_chat_history), and read fresh at every
+    # request by the chat's one window (api/chat.py::_window_of). A hand-over
+    # and an account's deletion leave both where they are.
+    chat_history_opened_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Who opened them — in no body; the chat's line names them.
+    chat_history_opened_by_person_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("people.id"), nullable=True
     )
     # Stamped on every successful rename (PATCH /groups/{id}) and by nothing

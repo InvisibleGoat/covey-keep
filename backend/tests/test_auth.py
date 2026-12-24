@@ -89,7 +89,7 @@ async def test_happy_path_end_to_end(client, capsys, db_session_factory):
         tos = (await db.execute(select(TosAcceptance))).scalars().all()
         assert len(tos) == 1
         # The row records the version the sign-in form SENT — the current
-        # bundle's TOS_VERSION (9 since CK-115, 8 since CK-114, 7 since CK-112, 6 since CK-104, 5 since CK-102, 4 since CK-100, 3 since CK-83b, 2 since CK-73.3; this read 1 until then, when the
+        # bundle's TOS_VERSION (10 since CK-116, 9 since CK-115, 8 since CK-114, 7 since CK-112, 6 since CK-104, 5 since CK-102, 4 since CK-100, 3 since CK-83b, 2 since CK-73.3; this read 1 until then, when the
         # helper sent 1). Version 1 still recording 1 has its own test below.
         assert tos[0].version == auth_api.TOS_VERSION
         assert tos[0].person_id == people[0].id
@@ -233,23 +233,45 @@ async def test_unknown_tos_version_rejected(client):
     assert response.status_code == 422
 
 
-async def test_a_new_account_signing_up_with_version_9_records_9(
+async def test_a_new_account_signing_up_with_version_10_records_10(
     client, capsys, db_session_factory
 ):
-    # CK-115: version 9 is the published Terms of Service and Privacy Policy
-    # with the 6-digit sign-in code (version 8 at CK-114 without it), and a
+    # CK-116: version 10 is the published Terms of Service and Privacy Policy
+    # with a group's past messages (version 9 at CK-115 without them), and a
     # sign-up from the current bundle sends it. The acceptance row
     # carries what the person actually agreed to, never a hardcoded number.
-    # THE PIN MOVED at CK-115, with its reason: this test read version 8 from
-    # CK-114 until the sign-in code made a sentence of the published terms
-    # less than the whole truth and version 9 replaced them (7 from CK-112, 6
-    # from CK-104, 5 from CK-102, 4 from CK-100, 3 from CK-83b and 2 from
-    # CK-73.3 before that); version 8 keeps its own test below, as the
+    # THE PIN MOVED at CK-116, with its reason: this test read version 9 from
+    # CK-115 until past messages made a sentence of the published terms false
+    # and version 10 replaced them (8 from CK-114, 7 from CK-112, 6 from
+    # CK-104, 5 from CK-102, 4 from CK-100, 3 from CK-83b and 2 from CK-73.3
+    # before that); version 9 keeps its own test below, as the
     # stale-bundle case it now is.
-    assert auth_api.TOS_VERSION == 9
+    assert auth_api.TOS_VERSION == 10
     response = await client.post(
         "/auth/request-link",
-        json={"email": "versioned@example.com", "tos_accepted": True, "tos_version": 9},
+        json={"email": "versioned@example.com", "tos_accepted": True, "tos_version": 10},
+    )
+    assert response.status_code == 202
+    match = LINK_RE.search(capsys.readouterr().out)
+    assert match, "no magic link in console output"
+    assert TOKEN_REDIRECT_RE.match(await _verify(client, match.group(0)))
+    async with db_session_factory() as db:
+        acceptance = (await db.execute(select(TosAcceptance))).scalars().one()
+        assert acceptance.version == 10
+
+
+async def test_a_sign_up_with_version_9_still_records_9_the_stale_bundle_case(
+    client, capsys, db_session_factory
+):
+    # Since CK-116 version 9 is the stale-bundle case 1 to 8 already were: a
+    # browser on a bundle from CK-115 or CK-115.1 showed its user the published
+    # terms without past messages, so 9 is the TRUE record of what that person
+    # agreed to, accepted and recorded as 9, never corrected up (the validator
+    # keeps `1 <= value <= TOS_VERSION`; the record's §3). Such an account is
+    # asked to accept 10 after signing in (tests/test_terms_acceptance.py).
+    response = await client.post(
+        "/auth/request-link",
+        json={"email": "versioned-9@example.com", "tos_accepted": True, "tos_version": 9},
     )
     assert response.status_code == 202
     match = LINK_RE.search(capsys.readouterr().out)
@@ -268,7 +290,7 @@ async def test_a_sign_up_with_version_8_still_records_8_the_stale_bundle_case(
     # terms without the sign-in code, so 8 is the TRUE record of what that
     # person agreed to, accepted and recorded as 8, never corrected up (the
     # validator keeps `1 <= value <= TOS_VERSION`; the record's §3). Such an
-    # account is asked to accept 9 after signing in
+    # account is asked to accept the current version after signing in
     # (tests/test_terms_acceptance.py).
     response = await client.post(
         "/auth/request-link",
@@ -437,20 +459,20 @@ async def test_a_sign_up_with_version_1_still_records_1_the_stale_bundle_case(
         assert acceptance.version == 1
 
 
-async def test_version_10_is_refused_no_text_stands_behind_it(
+async def test_version_11_is_refused_no_text_stands_behind_it(
     client, db_session_factory
 ):
-    # The pin moved at CK-115 with its reason: this test refused 9 from
-    # CK-114 until CK-115 published version 9 (8 from CK-112 to CK-114, 7 from
-    # CK-104, 6 from CK-102, 5 from CK-100, 4 from CK-83b and 3 before it). 10
-    # names no text,
+    # The pin moved at CK-116 with its reason: this test refused 10 from
+    # CK-115 until CK-116 published version 10 (9 from CK-114 to CK-115, 8 from
+    # CK-112, 7 from CK-104, 6 from CK-102, 5 from CK-100, 4 from CK-83b and 3
+    # before it). 11 names no text,
     # so an acceptance of it would be consent to nothing. Refused before any
     # token is minted, exactly as any unknown version is; the phase that
-    # publishes the next version raises TOS_VERSION and this test moves to 11
+    # publishes the next version raises TOS_VERSION and this test moves to 12
     # with it.
     response = await client.post(
         "/auth/request-link",
-        json={"email": "early@example.com", "tos_accepted": True, "tos_version": 10},
+        json={"email": "early@example.com", "tos_accepted": True, "tos_version": 11},
     )
     assert response.status_code == 422
     async with db_session_factory() as db:

@@ -467,9 +467,11 @@ export function askedLine(day: string): string {
 
 // Approving's second step (Steven, 2026-10-27): approving shows the group's
 // members, and brings its upcoming gatherings, to someone the approver may
-// know only by name.
-export function approveSentence(name: string, groupName: string): string {
-  return `${name} will join ${groupName} and see its members. The group's upcoming gatherings will include them.`
+// know only by name. While the chat's past messages are open (CK-116) it opens
+// those too, and says so.
+export function approveSentence(name: string, groupName: string, pastOpen = false): string {
+  const joins = `${name} will join ${groupName} and see its members. The group's upcoming gatherings will include them.`
+  return pastOpen ? `${joins} ${name} will be able to read the chat's past messages.` : joins
 }
 
 // A refused decision, from its code — the outcome says which way it went.

@@ -82,6 +82,10 @@ export function useThreadScroll(
   const place = useRef<Place | null>(null)
   const latest = useRef(drawn)
   const onSeen = useRef(seen)
+  // What was in view when all of it left at once (a chat's past messages
+  // closed, CK-116): the first read that follows puts the reader back at the
+  // first of it that is theirs to read.
+  const lost = useRef<Place['inView'] | null>(null)
   // Every entry seen while the page has been open: the dot is for the others.
   const seenIds = useRef(new Set<string>())
   const [view, setView] = useState<ThreadView>(QUIET)
@@ -210,15 +214,20 @@ export function useThreadScroll(
     }
     const was = place.current
     const now = latest.current
+    if (was !== null && was.drawn.opened === now.opened && lost.current === null) {
+      if (was.inView.length > 0 && was.inView.every(({ id }) => row(id) === null)) lost.current = was.inView
+    }
     if (was === null) open()
     else if (was.drawn.opened !== now.opened) {
-      if (!putBack(was.inView)) open()
+      const before = lost.current
+      lost.current = null
+      if (!(before !== null && putBack(before)) && !putBack(was.inView)) open()
     } else if (was.drawn.newest !== now.newest) toSent(now.sent)
     else if (was.drawn.toNewest !== now.toNewest) toFoot()
     else if (was.newestInView && (was.width !== element.clientWidth || was.height !== element.clientHeight)) toFoot()
     else putBack(was.inView)
     write()
-  }, [thread, open, putBack, toSent, toFoot, write])
+  }, [thread, row, open, putBack, toSent, toFoot, write])
 
   // After every render of the page the thread is on, before it is painted.
   useLayoutEffect(() => {

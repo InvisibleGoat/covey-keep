@@ -98,12 +98,14 @@ const BOX_MAX = 140
 const KEYBOARD = '(hover: hover) and (pointer: fine)'
 
 // What the header and the notice say. `group` is the group a line may name:
-// the chat's own, or the gathering's for its members alone.
+// the chat's own, or the gathering's for its members alone; `open` whether a
+// group's chat's past messages are open to all of it (CK-116).
 interface Described {
   name: string
   line: string
   notice: string
   group: string | null
+  open: boolean
   to: string
   id: string
   cover: CoverBody | null | undefined
@@ -111,8 +113,18 @@ interface Described {
 
 function describe(subject: ChatSubject): Described {
   if (subject.kind === 'group') {
-    const { id, name, member_count, cover } = subject.group
-    return { name, line: groupChatLine(member_count), notice: groupNotice(name), group: name, to: `/groups/${id}`, id, cover }
+    const { id, name, member_count, cover, chat_history_open } = subject.group
+    const open = chat_history_open === true
+    return {
+      name,
+      line: groupChatLine(member_count),
+      notice: groupNotice(name, open),
+      group: name,
+      open,
+      to: `/groups/${id}`,
+      id,
+      cover,
+    }
   }
   const { gathering } = subject
   const { inGroup, on } = outsideFlags(gathering)
@@ -122,6 +134,7 @@ function describe(subject: ChatSubject): Described {
     line: gatheringChatLine(gathering.invited_count),
     notice: group === null ? GATHERING_NOTICE : groupLine(group, on),
     group,
+    open: false,
     to: `/gatherings/${gathering.id}`,
     id: gathering.id,
     cover: gathering.cover,
@@ -162,7 +175,7 @@ export function ChatView({ place }: { place: ChatPlace }) {
           : undefined
       }
     >
-      <Told chat={chat} group={described?.group ?? null} />
+      <Told chat={chat} group={described?.group ?? null} pastOpen={described?.open ?? false} />
       {status === 'loading' && <p>Loading…</p>}
       {status === 'notFound' && (
         // One screen, no speculation: it must not hint whether a chat exists
@@ -203,12 +216,12 @@ export function ChatView({ place }: { place: ChatPlace }) {
 
 // The one live region, in the page from the first render: what the last check
 // brought from other people. A message that leaves goes from it too.
-function Told({ chat, group }: { chat: Chat; group: string | null }) {
+function Told({ chat, group, pastOpen }: { chat: Chat; group: string | null; pastOpen: boolean }) {
   const { arrived, entries } = chat
   if (arrived === null) return <div className="visually-hidden" aria-live="polite" />
   const live = new Set(entries.filter((item) => item.removed === null).map((item) => item.id))
   const lines = arrived.items.flatMap((item) => {
-    const words = spoken(item, group)
+    const words = spoken(item, group, pastOpen)
     return words === null ? [] : [{ id: item.id, words }]
   })
   return (
@@ -245,7 +258,7 @@ function OpenChat({
   const zone = effectiveZone(person?.timezone)
   const me = person?.display_name ?? null
   const { entries, older, earlier, newer, later, mayModerate, now, remove, showEarlier, showLater, typing } = chat
-  const { name, line, notice, group, to, id, cover } = described
+  const { name, line, notice, group, open: pastOpen, to, id, cover } = described
 
   const byId = useMemo(() => new Map(entries.map((item) => [item.id, item])), [entries])
   // What this build can say: a setting line with no group to name draws
@@ -649,7 +662,7 @@ function OpenChat({
                       )}
                     </ChatMessage>
                   ) : (
-                    <ChatLine words={lineWords(item, group) ?? ''} rowRef={rows.row.ref(item.id)} />
+                    <ChatLine words={lineWords(item, group, pastOpen) ?? ''} rowRef={rows.row.ref(item.id)} />
                   )}
                 </Fragment>
               ))}

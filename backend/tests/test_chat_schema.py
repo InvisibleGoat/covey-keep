@@ -31,13 +31,22 @@ from tests.test_gatherings import _signed_in_headers
 from tests.test_group_membership import ADMIN, MEMBER, VERIFIER_TOTAL, _cast, _person_id
 from tests.test_photo_count import _migrate, at_head_afterwards  # noqa: F401 — the fixture
 
-POST_KINDS = ["message", "joined", "outside_invitations_on", "outside_invitations_off"]
+# 0038's four, and since 0045 (CK-116) the two lines about past messages.
+POST_KINDS = [
+    "message",
+    "joined",
+    "outside_invitations_on",
+    "outside_invitations_off",
+    "chat_history_opened",
+    "chat_history_closed",
+]
 
 SHAPE = {
     "kind": "posts.kind is NOT NULL",
     "body": "posts.body is nullable",
     "remover": "posts.removed_by_person_id is nullable",
-    "labels": "post_kind's labels are message, joined, outside_invitations_on, outside_invitations_off",
+    "labels": "post_kind's labels are message, joined, outside_invitations_on, outside_invitations_off, "
+    "chat_history_opened, chat_history_closed",
     "remover target": "posts.removed_by_person_id references people",
     "remover rule": "posts.removed_by_person_id has no delete rule (nothing cascades from a person)",
     "date rule": "posts.occurrence_id's FK sets NULL when its date is deleted",
@@ -72,9 +81,10 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # the deletion links (tests/test_account_deletion_link.py) to 508; CK-111's
 # eight on the first account's invitations (tests/test_first_account.py) to 516;
 # CK-114's five on the photo backup (tests/test_backup.py) to 521; CK-115's
-# seven on the sign-in code (tests/test_sign_in_codes.py) to 528.
+# seven on the sign-in code (tests/test_sign_in_codes.py) to 528; CK-116's
+# seven on past messages (tests/test_chat_history.py) to 535.
 assert 458 + NEW_LINES == 484
-assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 == 528
+assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 + 7 == 535
 
 
 async def _sql(db_session_factory, sql: str, params: dict | None = None) -> None:
@@ -163,7 +173,7 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
     # being 0040, at CK-109, the head being 0041, and at CK-111, 0042.
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0044",
+        "head": "0045",
         "columns": {"kind:NO", "body:YES", "removed_by_person_id:YES"},
         "post_kind": 1,
         "label": 1,

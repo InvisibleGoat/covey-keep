@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom'
 
-// The words of the box a person ticks to accept the current version (9 since
-// CK-115; the words Steven approved on 2026-12-03 for CK-112's 7): one copy, on the sign-in form and on the terms
+// The words of the box a person ticks to accept the current version (10 since
+// CK-116; the words Steven approved on 2026-12-03 for CK-112's 7): one copy, on the sign-in form and on the terms
 // screen, each name a link to its page. On one line, so its text is exactly
 // the approved sentence.
 export function TermsLabel() {

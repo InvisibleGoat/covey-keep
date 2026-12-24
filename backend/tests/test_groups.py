@@ -41,6 +41,9 @@ BODY_KEYS = {
     # and never the photograph's id (a group's cover may come from a
     # gathering the reader is not in). The pin moved with this reason.
     "cover",
+    # CK-116: `chat_history_open` joined — whether every member reads the
+    # group's chat from its first message; never who opened it or when.
+    "chat_history_open",
     "created_at",
     "updated_at",
 }

@@ -78,7 +78,7 @@ describe('a group’s chat', () => {
     expect(headings.map((heading) => [heading.tagName, heading.textContent])).toEqual([['H1', 'The Lees']])
     expect(screen.getByRole('link', { name: 'Back to The Lees' }).getAttribute('href')).toBe('/groups/g-1')
     expect(screen.getByText('3 people · Chat')).toBeTruthy()
-    expect(screen.getByText("Only The Lees' members can read this chat. People who join later see it from the day they join.")).toBeTruthy()
+    expect(screen.getByText("Only The Lees' members can read this chat. People who join later see it from the day they join, unless the group's admin opens past messages.")).toBeTruthy()
     const region = thread()
     expect(region.getAttribute('tabindex')).toBe('0')
     expect(screen.queryByRole('log')).toBeNull()

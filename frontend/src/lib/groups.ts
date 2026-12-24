@@ -49,6 +49,9 @@ export interface Group {
   // the gathering it came from, so no group body names it. Null until an
   // organiser sets one; optional, so a body without it draws the empty cover.
   cover?: CoverBody | null
+  // Whether every member may read the chat's past messages (CK-116).
+  // Optional, because an older API answers without it.
+  chat_history_open?: boolean
   created_at: string
   updated_at: string | null
 }

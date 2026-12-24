@@ -25,7 +25,8 @@ missing id: the existence of a group is not public information.
 
 THE HELPER PAIR, named for what they decide (the CK-68 shape): `is_group_admin`
 — THE RESERVED SET: appointing and removing co-admins, handing the role
-over, and (unbuilt) archiving and the history setting; and
+over, opening and closing the chat's past messages (CK-116), and (unbuilt)
+archiving; and
 `may_administer_group` — THE DELEGABLE SET, the admin OR a co-admin:
 renaming, approving and declining join requests, the link, emailed
 invitations, removing ordinary members. Every check in the three group
@@ -92,14 +93,16 @@ never logged — this module has no logger (pinned with the root logger at
 DEBUG). Since CK-83a every body carries `cover` — `{"source": "photo",
 "set_at"}` or null — which NEVER names the photograph: a group's cover is
 seen by every member, and it may come from a gathering the reader is not
-in (api/covers.py sets it and serves it).
+in (api/covers.py sets it and serves it). Since CK-116 every body carries
+`chat_history_open`: whether every member reads the group's chat from its
+first message. Who opened it and when are in no body.
 
 Patch semantics (CK-22): JSON Merge Patch, presence read from
 `model_fields_set`. `name` is NOT NULL and therefore not clearable — an
 explicit null is a field-level 422, blank stays rejected, and "" never
 becomes a second spelling of absent. `updated_at` is stamped by a
-successful patch and by nothing else: a hand-over, a join, a leave and a
-removal are lifecycle writes, not renames.
+successful patch and by nothing else: a hand-over, a join, a leave, a
+removal and opening past messages are lifecycle writes, not renames.
 
 NO DELETE ENDPOINT: a group is archived, never deleted (the archive record
 §2); the delete rule `gathering_invitations.group_id` lacks has no phase to
@@ -119,14 +122,14 @@ from typing import Optional
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, StrictBool, field_validator, model_validator
 from sqlalchemy import delete, exists, func, or_, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, get_auth_context, get_db
 from app.services.chat_reading import end_group_chat_access
-from app.services.group_chat import container_for
+from app.services.group_chat import container_for, history_line
 from app.models import (
     CapabilityProfile,
     Group,
@@ -402,7 +405,8 @@ def _group_body(group: Group, member_count: int, caller_role: str) -> dict:
     # The admin column is the group's own fact; `caller_role` the one
     # caller-relative one. No retired backup column (CK-75), no roster,
     # no email, no account id — and, since CK-83a, a cover that never names
-    # its photograph.
+    # its photograph; since CK-116, whether past messages are open, never
+    # who opened them or when.
     return {
         "id": str(group.id),
         "name": group.name,
@@ -411,6 +415,7 @@ def _group_body(group: Group, member_count: int, caller_role: str) -> dict:
         "member_count": member_count,
         "caller_role": caller_role,
         "cover": _cover_body(group),
+        "chat_history_open": group.chat_history_opened_at is not None,
         "created_at": group.created_at.isoformat(),
         "updated_at": group.updated_at.isoformat() if group.updated_at else None,
     }
@@ -888,5 +893,62 @@ async def hand_over(
             GroupCoAdmin.group_id == group.id, GroupCoAdmin.person_id == person.id
         )
     )
+    await db.commit()
+    return await _body_for(db, group, ctx)
+
+
+# --- past messages (CK-116) -------------------------------------------------------------
+
+
+class ChatHistoryIn(BaseModel):
+    """`{"on": true}` or `{"on": false}` and nothing else: a JSON boolean,
+    never a string or a number read as one, and no other key."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    on: StrictBool
+
+
+@router.put("/groups/{group_id}/chat-history")
+async def put_chat_history(
+    group_id: UUID,
+    body: ChatHistoryIn,
+    ctx: AuthContext = Depends(get_auth_context),
+    db: AsyncSession = Depends(get_db),
+) -> dict:
+    """OPEN OR CLOSE THE CHAT'S PAST MESSAGES — reserved: the admin alone;
+    a co-admin, a member and a stranger draw the group 404. While they are
+    open every member reads the group's chat from its first message, and
+    closed, each from the day they joined (api/chat.py::_window_of); nothing
+    here touches who may read it at all, which is membership.
+
+    THE GROUP'S ROW LOCK FIRST, then the row read fresh under it — the admin
+    with it, so a press that waited out a hand-over changes nothing. A change
+    writes the columns and ONE line in the group's chat (its container made
+    here if the group has none, under the lock already held — the order
+    services/group_chat.py keeps) in one transaction; asking for what is
+    already so writes nothing, not even a line. Two presses at once are one
+    change and one line. `updated_at` is not stamped. Answers the group's
+    body."""
+    await _group_for_admin(db, ctx, group_id)
+    person_id = ctx.person.id
+    group = await db.scalar(
+        select(Group)
+        .where(Group.id == group_id)
+        .with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if group is None or not is_group_admin(group, ctx):
+        raise _not_found()
+    if body.on != (group.chat_history_opened_at is not None):
+        # One instant for the stamp and the line, taken UNDER the lock.
+        at = await db.scalar(select(func.clock_timestamp()))
+        container = await container_for(db, group.id, ctx.person.account_id)
+        group.chat_history_opened_at = at if body.on else None
+        group.chat_history_opened_by_person_id = person_id if body.on else None
+        db.add(history_line(container, person_id, body.on, at))
+    # Already as asked, nothing was written; either way the commit lets the
+    # lock go — a commit, never a rollback, which would expire `ctx.person`
+    # and the group this session holds (CK-77.1).
     await db.commit()
     return await _body_for(db, group, ctx)

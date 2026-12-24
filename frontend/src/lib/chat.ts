@@ -146,6 +146,10 @@ export type ChatChange =
   | { type: 'left'; id: string }
   // The caller no longer runs the chat: every held message goes.
   | { type: 'heldGone' }
+  // The chat's past messages were closed (CK-116), `line` the one that says
+  // so: what stood before it goes. Never counted as left, since what the
+  // reader may still read comes back with the read that follows.
+  | { type: 'closed'; line: ChatItem }
 
 // An instant as its whole second, in milliseconds, and its fraction to the
 // microsecond as text. `Date.parse` alone keeps milliseconds, and the server
@@ -271,6 +275,10 @@ export function mergeChat(list: ChatList, change: ChatChange): ChatList {
     case 'heldGone':
       for (const item of list.byId.values()) if (item.removed !== null) leave(item.id)
       return { ...list, byId, left }
+    case 'closed':
+      for (const item of list.byId.values()) if (compareEntries(item, change.line) < 0) byId.delete(item.id)
+      put(change.line)
+      return { byId, left, older: null, from: null, newer: null }
   }
 }
 
@@ -280,6 +288,9 @@ export function entriesOf(list: ChatList): ChatItem[] {
 
 // The kinds this build can draw; anything else draws nothing.
 const SETTING_KINDS: readonly string[] = ['outside_invitations_on', 'outside_invitations_off']
+// A group's chat's past messages, opened and closed (CK-116).
+export const HISTORY_OPENED = 'chat_history_opened'
+export const HISTORY_CLOSED = 'chat_history_closed'
 
 export function isMessage(item: ChatItem): boolean {
   return item.kind === 'message'
@@ -287,8 +298,11 @@ export function isMessage(item: ChatItem): boolean {
 export function isSettingLine(item: ChatItem): boolean {
   return SETTING_KINDS.includes(item.kind)
 }
+export function isHistoryLine(item: ChatItem): boolean {
+  return item.kind === HISTORY_OPENED || item.kind === HISTORY_CLOSED
+}
 export function canDraw(item: ChatItem): boolean {
-  return isMessage(item) || item.kind === 'joined' || isSettingLine(item)
+  return isMessage(item) || item.kind === 'joined' || isSettingLine(item) || isHistoryLine(item)
 }
 
 // The word a message carries in the chat: Delete on the reader's own, Remove
@@ -554,8 +568,12 @@ export function messageLabel(name: string): string {
   return `Message ${name}`
 }
 
-export function groupNotice(group: string): string {
-  return `Only ${possessive(group)} members can read this chat. People who join later see it from the day they join.`
+// `open`: whether the chat's past messages are open to every member (CK-116).
+export function groupNotice(group: string, open: boolean): string {
+  const later = open
+    ? 'People who join later can read all of it.'
+    : "People who join later see it from the day they join, unless the group's admin opens past messages."
+  return `Only ${possessive(group)} members can read this chat. ${later}`
 }
 
 // The header's line: the number, where there is one.
@@ -628,17 +646,22 @@ export function removeLine(outcome: 'refused' | 'unreachable'): string {
 }
 
 // A line the chat wrote. Null for one this build cannot say: a setting line
-// with no group to name.
-export function lineWords(item: ChatItem, group: string | null): string | null {
+// with no group to name. While past messages are `open` (CK-116) a join line
+// says nothing of where the person reads from.
+export function lineWords(item: ChatItem, group: string | null, open = false): string | null {
   const { display_name: name, is_self: self } = item.author
   const former = isFormerMember(name)
+  const who = self ? YOU : atStart(name)
   if (item.kind === 'joined') {
+    if (open || former) return `${who} joined the group.`
     if (self) return 'You joined the group. You see the chat from today on.'
-    if (former) return 'A former member joined the group.'
     return `${name} joined the group. ${name} sees the chat from today on.`
   }
+  if (item.kind === HISTORY_OPENED) return `${who} opened the chat's past messages to everyone in the group.`
+  if (item.kind === HISTORY_CLOSED) {
+    return `${who} closed the chat's past messages. Members see the chat from the day they joined.`
+  }
   if (group === null || !isSettingLine(item)) return null
-  const who = self ? YOU : atStart(name)
   const did = item.kind === 'outside_invitations_on' ? 'opened' : 'closed'
   return `${who} ${did} this gathering to people outside ${group}.`
 }
@@ -665,9 +688,9 @@ export function daysLeftWords(removedAt: string, now: number): string | null {
 
 // What a check brought, said to a screen reader: a message's words with whose
 // they are, or a line's own.
-export function spoken(item: ChatItem, group: string | null): string | null {
+export function spoken(item: ChatItem, group: string | null, open = false): string | null {
   if (item.removed !== null) return null
-  return isMessage(item) ? `${atStart(item.author.display_name)}: ${item.body ?? ''}` : lineWords(item, group)
+  return isMessage(item) ? `${atStart(item.author.display_name)}: ${item.body ?? ''}` : lineWords(item, group, open)
 }
 
 // --- the words: CK-105's kickoff, approved by Steven on 2026-11-26 ----------------

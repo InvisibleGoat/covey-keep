@@ -293,7 +293,7 @@ test("the screen's words: the heading, the lede, the label with its two links, A
 
 // --- accepting ---------------------------------------------------------------------------
 
-test('Accept and continue posts {"version": 9} once, says Accepting… while it waits, then the page the address names renders', async () => {
+test('Accept and continue posts {"version": 10} once, says Accepting… while it waits, then the page the address names renders', async () => {
   renderAppAt('/groups')
   await theScreen()
   world.acceptHold = gate()
@@ -306,8 +306,8 @@ test('Accept and continue posts {"version": 9} once, says Accepting… while it 
   fireEvent.click(waiting)
   await act(async () => world.acceptHold?.release())
   expect(await screen.findByRole('heading', { level: 1, name: 'No groups yet' })).toBeTruthy()
-  // The current version, 9 since CK-115 (8 at CK-114, 7 at CK-112): the screen accepts TOS_VERSION.
-  expect(world.accepted).toEqual([{ version: 9 }])
+  // The current version, 10 since CK-116 (9 at CK-115, 8 at CK-114, 7 at CK-112): the screen accepts TOS_VERSION.
+  expect(world.accepted).toEqual([{ version: 10 }])
   expect(where()).toBe('/groups')
   expect(screen.queryByText(HEADING)).toBeNull()
   // The first-load time zone capture, held while the terms waited, runs now.

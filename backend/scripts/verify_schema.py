@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0044"
+EXPECTED_REVISION = "0045"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3218,8 +3218,18 @@ async def verify(conn, ck: Checks) -> None:
     )
     post_kind = await enum_labels(conn, "post_kind")
     ck.check(
-        post_kind == ["message", "joined", "outside_invitations_on", "outside_invitations_off"],
-        "post_kind's labels are message, joined, outside_invitations_on, outside_invitations_off",
+        post_kind
+        == [
+            "message",
+            "joined",
+            "outside_invitations_on",
+            "outside_invitations_off",
+            # 0045 (CK-116): a group's past messages opened or closed.
+            "chat_history_opened",
+            "chat_history_closed",
+        ],
+        "post_kind's labels are message, joined, outside_invitations_on, outside_invitations_off, "
+        "chat_history_opened, chat_history_closed",
         f"found {post_kind!r}",
     )
     remover_fk = await fk_rule(conn, "fk_posts_removed_by_person_id")
@@ -3788,6 +3798,62 @@ async def verify(conn, ck: Checks) -> None:
     else:
         for label in (hashed, tried, codeless):
             ck.check(False, label, "magic_link_tokens table or its code columns missing")
+
+    # --- A group's past messages (CK-116, 0045) -------------------------------
+    # Open or closed on the group's own row (database-schema decision 62): when
+    # it was opened and by whom, both or neither, NULL the default. Each change
+    # writes one line in the group's chat in the setting's transaction, so the
+    # newest line about it and the row can never disagree.
+    print("\n-- groups: past messages (CK-116, 0045) --")
+    assert_columns(
+        ck,
+        columns,
+        "groups",
+        nullable=("chat_history_opened_at", "chat_history_opened_by_person_id"),
+    )
+    opened_fk = await fk_rule(conn, "fk_groups_chat_history_opened_by_person_id")
+    ck.check(
+        opened_fk is not None and opened_fk[0] == "people",
+        "groups.chat_history_opened_by_person_id references people",
+        f"found {opened_fk!r}",
+    )
+    ck.check(
+        opened_fk is not None and opened_fk[1] == "a",
+        "groups.chat_history_opened_by_person_id has no delete rule (nothing cascades from a person)",
+        f"found {opened_fk!r}",
+    )
+    ck.check(
+        "ck_groups_chat_history_both_or_neither" in check_constraints,
+        "CHECK ck_groups_chat_history_both_or_neither exists",
+        "constraint missing",
+    )
+    history_place = "every line about a chat's past messages sits in its group's container"
+    history_agrees = "a group's past messages are open exactly when its chat's newest line about them says so"
+    # `kind::text`, so a database without the labels reads zero, never an error.
+    history_kinds = "p.kind::text IN ('chat_history_opened', 'chat_history_closed')"
+    if (
+        {"groups", "gatherings", "posts"} <= tables
+        and "kind" in columns["posts"]
+        and "chat_history_opened_at" in columns["groups"]
+    ):
+        stray_history = await scalar(
+            conn,
+            f"SELECT count(*) FROM posts p WHERE {history_kinds} AND NOT EXISTS ("
+            "SELECT 1 FROM gatherings g WHERE g.id = p.gathering_id "
+            "AND g.gathering_type::text = 'group_media' AND g.owning_group_id IS NOT NULL)",
+        )
+        ck.check(stray_history == 0, history_place, f"{stray_history} elsewhere")
+        disagreeing = await scalar(
+            conn,
+            "SELECT count(*) FROM groups gr WHERE (gr.chat_history_opened_at IS NOT NULL) <> "
+            "(COALESCE((SELECT p.kind::text FROM posts p JOIN gatherings g ON g.id = p.gathering_id "
+            f"WHERE g.owning_group_id = gr.id AND g.gathering_type::text = 'group_media' AND {history_kinds} "
+            "ORDER BY p.created_at DESC, p.id DESC LIMIT 1), 'chat_history_closed') = 'chat_history_opened')",
+        )
+        ck.check(disagreeing == 0, history_agrees, f"{disagreeing} group(s) otherwise")
+    else:
+        ck.check(False, history_place, "groups.chat_history_opened_at or posts.kind missing")
+        ck.check(False, history_agrees, "groups.chat_history_opened_at or posts.kind missing")
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

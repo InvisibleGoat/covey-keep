@@ -3,19 +3,19 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, SUPPORT_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Terms of Service, version 9 (CK-115; version 8 was CK-114's): the
+// The Terms of Service, version 10 (CK-116; version 9 was CK-115's): the
 // published terms, beside the
 // Privacy Policy (routes/Privacy.tsx), both accepted with the one checkbox on
 // sign-in and, for an account that accepted an older version, on the terms
 // screen after sign-in (components/TermsScreen.tsx). The text is the Hub's
-// legal-drafts/terms-of-service-draft.md 0.13.0 at commit 3998a01,
+// legal-drafts/terms-of-service-draft.md 0.14.0 at commit be6beb2,
 // from its first section to its last line, WORD FOR WORD; the only thing set
 // here is the effective date (lib/terms.ts). The two addresses are mailto
 // links and nothing else is a link. decisions/2026-08-31-private-alpha-scope.md
 // §3.1 records which draft, at which commit, beside every earlier version.
 //
-// One number means one text: once any account has accepted version 9, a
-// change to a word here is version 10 — TOS_VERSION raised on both sides, the
+// One number means one text: once any account has accepted version 10, a
+// change to a word here is version 11 — TOS_VERSION raised on both sides, the
 // text recorded beside the others, every account asked again after sign-in.
 // Never a rewrite under this number (CLAUDE.md's Gotcha on the terms).
 //
@@ -56,7 +56,7 @@ export function Tos() {
           <p><strong>Groups.</strong> Anyone with an account can start a group, such as a family. The person who starts it is its <strong>admin</strong>. The admin can make other members <strong>co-admins</strong>.</p>
           <ul>
             <li>The admin and co-admins run the group. They can rename it, invite people by email, make, replace and turn off its link, say yes or no to people asking to join, and remove members.</li>
-            <li>Only the admin can make or remove co-admins, and hand the group to someone else.</li>
+            <li>Only the admin can make or remove co-admins, open or close the chat's past messages, and hand the group to someone else.</li>
             <li>Every member can see the group, its member list (by the names people chose), and its link, and can share the link.</li>
             <li>You can leave a group at any time. An admin hands the group to someone else first, unless they are its only member.</li>
             <li>A group can't be deleted.</li>
@@ -95,7 +95,7 @@ export function Tos() {
           </ul>
           <p><strong>The chat.</strong> Every group and every gathering has a chat.</p>
           <ul>
-            <li>A message in a group's chat can be read by the people who were in the group when it was sent. Someone who joins later reads the chat from when they joined, and a line in the chat says when someone joins. If you leave a group, you can no longer read its chat, and your messages stay in it.</li>
+            <li>A message in a group's chat can be read by the people who were in the group when it was sent. Someone who joins later reads the chat from when they joined, unless the group's admin has opened its past messages. While they are open, every member can read the whole chat, including messages sent before they were opened. The admin can close them again. A line in the chat says when someone joins, and when past messages are opened or closed. If you leave a group, you can no longer read its chat, and your messages stay in it.</li>
             <li>A message in a gathering's chat can be read by its host, its co-hosts, and everyone invited to it, whenever they were invited, including people invited from outside its group. On a group's gathering, a line in its chat says when it is opened or closed to people outside the group, and only the group's members see that line.</li>
             <li>We store each message with your name and the time you sent it.</li>
             <li>Reactions you leave on a message show your name to everyone who can read the message.</li>
@@ -164,7 +164,7 @@ export function Tos() {
           <p>Questions about these terms or your account: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Questions about your data: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
           <p>4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 9</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 10</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

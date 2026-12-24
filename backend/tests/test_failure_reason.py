@@ -772,7 +772,7 @@ async def test_the_verifier_asserts_a_reason_iff_failed(client, capsys, db_sessi
         assert [m.value for m in MediaFailureReason] == list(REASONS)
 
     passed, failed_count, code, out = _verifier()
-    assert (passed, failed_count, code) == (528, 0, 0), out
+    assert (passed, failed_count, code) == (535, 0, 0), out
     for line in (
         "media.failure_reason is nullable",
         "media.failure_reason is of type media_failure_reason",
@@ -795,14 +795,14 @@ async def test_the_verifier_asserts_a_reason_iff_failed(client, capsys, db_sessi
         "SELECT count(*) FROM media WHERE id = :id AND status = 'failed' AND failure_reason IS NULL",
     )
     passed, failed_count, code, out = _verifier()
-    assert (passed, failed_count, code) == (527, 1, 1), out  # 528 lines since CK-115
+    assert (passed, failed_count, code) == (534, 1, 1), out  # 535 lines since CK-116
     assert f"FAIL  {label}" in out and "1 media row(s) whose failure_reason disagrees with status" in out
     await plant(
         failed,
         "UPDATE media SET failure_reason = 'upload_incomplete' WHERE id = :id",
         "SELECT count(*) FROM media WHERE id = :id AND failure_reason = 'upload_incomplete'",
     )
-    assert _verifier()[:3] == (528, 0, 0)
+    assert _verifier()[:3] == (535, 0, 0)
 
     # (2) A ready row with a reason: the same line, and only it.
     await plant(
@@ -811,11 +811,11 @@ async def test_the_verifier_asserts_a_reason_iff_failed(client, capsys, db_sessi
         "SELECT count(*) FROM media WHERE id = :id AND status = 'ready' AND failure_reason IS NOT NULL",
     )
     passed, failed_count, code, out = _verifier()
-    assert (passed, failed_count, code) == (527, 1, 1), out  # 528 lines since CK-115
+    assert (passed, failed_count, code) == (534, 1, 1), out  # 535 lines since CK-116
     assert f"FAIL  {label}" in out
     await plant(
         ready,
         "UPDATE media SET failure_reason = NULL WHERE id = :id",
         "SELECT count(*) FROM media WHERE id = :id AND failure_reason IS NULL",
     )
-    assert _verifier()[:3] == (528, 0, 0)
+    assert _verifier()[:3] == (535, 0, 0)

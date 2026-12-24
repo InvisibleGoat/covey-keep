@@ -1,11 +1,11 @@
 // CK-112 — version 7 published: the Privacy Policy at /privacy, a page of its
-// own beside /tos (Steven, 2026-12-03). CK-115 — version 9: copied word for
+// own beside /tos (Steven, 2026-12-03). CK-116 — version 10: copied word for
 // word from the draft (Hub `covey-keep/legal-drafts/privacy-policy-draft.md`
-// 0.14.0, at Hub commit 3998a01; 0.13.0 at 0586122 was version 8, CK-114's),
+// 0.15.0, at Hub commit be6beb2; 0.14.0 at 3998a01 was version 9, CK-115's),
 // from its first `##` heading after the header block's rule to its last line.
-// THE PINS MOVED at CK-115, each with its reason: the 6-digit sign-in code
-// (sections 2, 5, 6, 7 and 10), THE WORDS 4 of CK-115's kickoff, approved by
-// Steven on 2026-12-22.
+// THE PINS MOVED at CK-116, each with its reason: a group's past messages
+// (sections 2 and 11), THE WORDS 9 to 11 of CK-116's kickoff, approved by
+// Steven on 2026-12-24.
 //
 // The values under test: every heading, paragraph, list item and table cell of
 // the draft renders, in order, as these literals; its sections are <h2>s and
@@ -76,7 +76,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Privacy Policy as it renders, block by block: the draft at 3998a01,
+// The Privacy Policy as it renders, block by block: the draft at be6beb2,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -106,7 +106,7 @@ const PRIVACY = [
   `If you add a passkey, we store its public key, its identifier, a name for it, which ways it can connect, whether it syncs between your devices, a counter used to spot a copied key, and when it was made and last used.`,
   `We never receive or store biometric data. Your fingerprint or face is used by your own device to unlock the key kept there. It never leaves that device. People often assume otherwise, which is why we say it.`,
   `Groups`,
-  `For each group: its name, who started it, who runs it, and who its members are and when each joined.`,
+  `For each group: its name, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.`,
   `Joining by link. A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. Someone who opens it and asks to join is recorded as asking until one of the people who run the group says yes or no.`,
   `Joining by email. When someone who runs a group invites a person by email, we hold the address they typed for someone else, along with the group, who sent it, and when it runs out. The email we send names the person inviting and the group.`,
   `Gatherings and invitations`,
@@ -127,8 +127,8 @@ const PRIVACY = [
   `Or they can upload one. We make two copies of an uploaded cover at different sizes and delete the uploaded file, with location and other camera details removed. An uploaded cover isn't one of the photos. It stays until one of them changes or removes it, which deletes it, even if the person who uploaded it has deleted their account.`,
   `The chat`,
   `Every group and every gathering has a chat.`,
-  `Messages. We store each message with your name and the time you sent it. The people who were in a group when a message was sent can read it in the group's chat; a gathering's host, co-hosts and everyone invited to it can read its chat. When a message is deleted or removed, we keep who did it and when, for the 30 days the people who run that place can still see it.`,
-  `Lines the chat writes itself. A group's chat says when someone joins. On a group's gathering, the chat says when it is opened or closed to people from outside the group; only the group's members see that line.`,
+  `Messages. We store each message with your name and the time you sent it. The people who were in a group when a message was sent can read it in the group's chat, and so can people who join later while the group's admin has its past messages open; a gathering's host, co-hosts and everyone invited to it can read its chat. When a message is deleted or removed, we keep who did it and when, for the 30 days the people who run that place can still see it.`,
+  `Lines the chat writes itself. A group's chat says when someone joins, and when its past messages are opened or closed. On a group's gathering, the chat says when it is opened or closed to people from outside the group; only the group's members see that line.`,
   `Reactions. We store each reaction with your name.`,
   `How far you've read. We keep your place in each chat, to show you what is new. Nobody else sees it.`,
   `Typing. While you are writing a message, the others in that chat can see that you are typing. We keep that for six seconds in the server's memory, and never write it down.`,
@@ -269,11 +269,11 @@ const PRIVACY = [
   `What our server logs keep. Our server writes a line for each request: the web address asked for, with any search words in it, and the IP address it came from. Opening a sign-in link or an email-change link writes that link into the log, with its code, which by then has been used or refused. A link to delete your account doesn't: its code is in the part of the address browsers never send, and the page it opens hands the code to our server inside the request rather than in the address, so it never reaches the log. Beyond that, we write nothing you type into the logs: no message, caption, name, or address. When something goes wrong with our database, the log names the kind of error, never the values involved. A link to a stored photo is never logged. When we send an email, the log records that it was sent, with a short code worked out from the address in place of the address itself.`,
   `No service can promise it will never be breached, and we do not. If we learn that someone has got into your personal information without permission, we will email you without undue delay, saying what happened, what it affects and what we are doing about it, and we will tell any authority the law requires us to.`,
   `11. Changes to this policy`,
-  `If we change this policy materially, we will give reasonable notice first. Then, the next time you use ${PRODUCT_NAME}, we will ask you to read and accept the new version. We will not apply a new use of your data backwards to what you added under the old policy. If we ever wanted to use what is already here in a way this policy does not describe, we would ask.`,
+  `If we change this policy materially, we will give reasonable notice first. Then, the next time you use ${PRODUCT_NAME}, we will ask you to read and accept the new version. We will not apply a new use of your data backwards to what you added under the old policy. If we ever wanted to use what is already here in a way this policy does not describe, we would ask. One change in version 10 does reach messages already sent: a group's admin can open the chat's past messages to everyone in the group, as section 2 says.`,
   `About advertising, since we would rather be straight with you than make a promise we might have to take back. We mean to be paid by the people who use ${PRODUCT_NAME}, not by advertisers, so that we never have to sell attention or data. That is a business bet, and if it fails, the alternative to advertising is not a purer ${PRODUCT_NAME}; it is no ${PRODUCT_NAME}. So we are not promising never. What we do promise: we will not start without telling you in advance, and any new use will apply going forward, never reaching back to what you have already added unless you agree to it separately. Selling your personal information and using your photos to train AI models are different, and those we do not intend to do at all.`,
   `12. Contact`,
   `privacy@coveykeep.com · 4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 9`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 10`,
 ]
 
 const PRIVACY_STRONG = [
@@ -393,7 +393,7 @@ test('the address is a mailto: link wherever it stands, and nothing else in the 
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderPolicy()
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 9`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 10`)
 })
 
 test("no placeholder and no 'private test' on the page", () => {

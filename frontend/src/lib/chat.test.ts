@@ -298,6 +298,34 @@ describe('the merge', () => {
   })
 })
 
+describe('the merge as past messages close (CK-116)', () => {
+  const closing = at('z', '2026-11-24T16:00:00Z', { kind: 'chat_history_closed', body: null })
+
+  it('keeps what stands at the line and after it, and forgets both cursors', () => {
+    const list = mergeChat(
+      mergeChat(EMPTY_CHAT, {
+        type: 'first',
+        items: [at('a', '2026-11-24T14:00:00Z'), at('b', '2026-11-24T15:00:00Z'), at('n', '2026-11-24T16:00:01Z'), closing],
+        older: 'c1',
+        newer: 'n1',
+      }),
+      { type: 'closed', line: closing },
+    )
+    expect(ids(list)).toEqual(['z', 'n'])
+    expect([list.older, list.from, list.newer]).toEqual([null, null, null])
+  })
+
+  it('draws the line where a gap below kept it out', () => {
+    expect(ids(mergeChat(first([at('a', '2026-11-24T14:00:00Z')]), { type: 'closed', line: closing }))).toEqual(['z'])
+  })
+
+  it('never counts what went as left: a page that brings it again is taken', () => {
+    const b = at('b', '2026-11-24T15:00:00Z')
+    const list = mergeChat(first([at('a', '2026-11-24T14:00:00Z'), b]), { type: 'closed', line: closing })
+    expect(ids(mergeChat(list, { type: 'first', items: [b, closing], older: null }))).toEqual(['b', 'z'])
+  })
+})
+
 describe('the calls', () => {
   type Call = { path: string; method: string; body: unknown }
 
@@ -452,6 +480,8 @@ describe('the words', () => {
     removed: null,
   })
 
+  // MOVED AT CK-116, with its reason: the closed notice says the group's admin
+  // may open past messages (the kickoff's words, 4).
   it('says the approved words as they are', () => {
     expect([OPEN_CHAT, SEND, NO_MESSAGES, ONLY_MEMBERS, GATHERING_NOTICE]).toEqual([
       'Open chat',
@@ -461,11 +491,14 @@ describe('the words', () => {
       'Everyone invited to this gathering can read this chat.',
     ])
     expect(messageLabel('The Lees')).toBe('Message The Lees')
-    expect(groupNotice('Mercer family')).toBe(
-      "Only Mercer family's members can read this chat. People who join later see it from the day they join.",
+    expect(groupNotice('Mercer family', false)).toBe(
+      "Only Mercer family's members can read this chat. People who join later see it from the day they join, unless the group's admin opens past messages.",
     )
-    expect(groupNotice('The Lees')).toBe(
-      "Only The Lees' members can read this chat. People who join later see it from the day they join.",
+    expect(groupNotice('The Lees', false)).toBe(
+      "Only The Lees' members can read this chat. People who join later see it from the day they join, unless the group's admin opens past messages.",
+    )
+    expect(groupNotice('The Lees', true)).toBe(
+      "Only The Lees' members can read this chat. People who join later can read all of it.",
     )
   })
 
@@ -496,6 +529,38 @@ describe('the words', () => {
     expect(lineWords(line('joined', 'a former member'), null)).toBe('A former member joined the group.')
   })
 
+  it('says the join line alone while past messages are open', () => {
+    expect(lineWords(line('joined', 'Leo Brandt'), 'The Lees', true)).toBe('Leo Brandt joined the group.')
+    expect(lineWords(line('joined', 'Leo Brandt', true), 'The Lees', true)).toBe('You joined the group.')
+    expect(lineWords(line('joined', 'a former member'), 'The Lees', true)).toBe('A former member joined the group.')
+    expect(spoken(line('joined', 'Leo Brandt'), 'The Lees', true)).toBe('Leo Brandt joined the group.')
+  })
+
+  it('says the two lines about past messages, yours, and a former member’s, open or not', () => {
+    const on = 'chat_history_opened'
+    const off = 'chat_history_closed'
+    for (const open of [true, false]) {
+      expect(lineWords(line(on, 'Leo Brandt'), 'The Lees', open)).toBe(
+        "Leo Brandt opened the chat's past messages to everyone in the group.",
+      )
+      expect(lineWords(line(off, 'Leo Brandt'), 'The Lees', open)).toBe(
+        "Leo Brandt closed the chat's past messages. Members see the chat from the day they joined.",
+      )
+      expect(lineWords(line(on, 'Leo Brandt', true), 'The Lees', open)).toBe(
+        "You opened the chat's past messages to everyone in the group.",
+      )
+      expect(lineWords(line(off, 'Leo Brandt', true), 'The Lees', open)).toBe(
+        "You closed the chat's past messages. Members see the chat from the day they joined.",
+      )
+      expect(lineWords(line(on, 'a former member'), 'The Lees', open)).toBe(
+        "A former member opened the chat's past messages to everyone in the group.",
+      )
+      expect(lineWords(line(off, 'a former member'), 'The Lees', open)).toBe(
+        "A former member closed the chat's past messages. Members see the chat from the day they joined.",
+      )
+    }
+  })
+
   it('says the two setting lines, yours, and a former member’s', () => {
     const on = 'outside_invitations_on'
     const off = 'outside_invitations_off'
@@ -512,8 +577,15 @@ describe('the words', () => {
     expect(lineWords(line(on, 'Leo Brandt'), null)).toBeNull()
   })
 
-  it('draws the four kinds it knows and no other', () => {
-    for (const kind of ['message', 'joined', 'outside_invitations_on', 'outside_invitations_off']) {
+  it('draws the six kinds it knows and no other', () => {
+    for (const kind of [
+      'message',
+      'joined',
+      'outside_invitations_on',
+      'outside_invitations_off',
+      'chat_history_opened',
+      'chat_history_closed',
+    ]) {
       expect(canDraw(line(kind, 'Leo'))).toBe(true)
     }
     expect(canDraw(line('photos_added', 'Leo'))).toBe(false)

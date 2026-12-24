@@ -3,10 +3,10 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Privacy Policy, version 9 (CK-115; version 8 was CK-114's): published
+// The Privacy Policy, version 10 (CK-116; version 9 was CK-115's): published
 // beside the Terms of Service (routes/Tos.tsx) and accepted with them, by one
-// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.14.0
-// at commit 3998a01, from its first section to its last line, WORD FOR WORD;
+// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.15.0
+// at commit be6beb2, from its first section to its last line, WORD FOR WORD;
 // the only thing set here is the effective date (lib/terms.ts). The tables'
 // first rows are header cells; the addresses are mailto links and nothing
 // else is a link. decisions/2026-08-31-private-alpha-scope.md §3.1 records
@@ -14,8 +14,8 @@ import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 //
 // THIS PAGE DESCRIBES WHAT THE PRODUCT STORES. A phase that stores a new kind
 // of data about a person, or changes what deleting an account does, owes it
-// a new version — and once any account has accepted 9, a changed word is
-// version 10, never a rewrite under this number (CLAUDE.md's Gotcha).
+// a new version — and once any account has accepted 10, a changed word is
+// version 11, never a rewrite under this number (CLAUDE.md's Gotcha).
 //
 // Frameless, outside RequireAuth: readable signed out, and from the terms
 // screen.
@@ -68,7 +68,7 @@ export function Privacy() {
           </ul>
           <p><strong>We never receive or store biometric data.</strong> Your fingerprint or face is used by your own device to unlock the key kept there. It never leaves that device. People often assume otherwise, which is why we say it.</p>
           <h3>Groups</h3>
-          <p>For each group: its name, who started it, who runs it, and who its members are and when each joined.</p>
+          <p>For each group: its name, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.</p>
           <ul>
             <li><strong>Joining by link.</strong> A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. Someone who opens it and asks to join is recorded as asking until one of the people who run the group says yes or no.</li>
             <li><strong>Joining by email.</strong> When someone who runs a group invites a person by email, we hold <strong>the address they typed for someone else</strong>, along with the group, who sent it, and when it runs out. The email we send names the person inviting and the group.</li>
@@ -96,8 +96,8 @@ export function Privacy() {
           <h3>The chat</h3>
           <p>Every group and every gathering has a chat.</p>
           <ul>
-            <li><strong>Messages.</strong> We store each message with your name and the time you sent it. The people who were in a group when a message was sent can read it in the group's chat; a gathering's host, co-hosts and everyone invited to it can read its chat. When a message is deleted or removed, we keep who did it and when, for the 30 days the people who run that place can still see it.</li>
-            <li><strong>Lines the chat writes itself.</strong> A group's chat says when someone joins. On a group's gathering, the chat says when it is opened or closed to people from outside the group; only the group's members see that line.</li>
+            <li><strong>Messages.</strong> We store each message with your name and the time you sent it. The people who were in a group when a message was sent can read it in the group's chat, and so can people who join later while the group's admin has its past messages open; a gathering's host, co-hosts and everyone invited to it can read its chat. When a message is deleted or removed, we keep who did it and when, for the 30 days the people who run that place can still see it.</li>
+            <li><strong>Lines the chat writes itself.</strong> A group's chat says when someone joins, and when its past messages are opened or closed. On a group's gathering, the chat says when it is opened or closed to people from outside the group; only the group's members see that line.</li>
             <li><strong>Reactions.</strong> We store each reaction with your name.</li>
             <li><strong>How far you've read.</strong> We keep your place in each chat, to show you what is new. Nobody else sees it.</li>
             <li><strong>Typing.</strong> While you are writing a message, the others in that chat can see that you are typing. We keep that for six seconds in the server's memory, and never write it down.</li>
@@ -323,12 +323,12 @@ export function Privacy() {
           <p><strong>What our server logs keep.</strong> Our server writes a line for each request: the web address asked for, with any search words in it, and the IP address it came from. Opening a sign-in link or an email-change link writes that link into the log, with its code, which by then has been used or refused. A link to delete your account doesn't: its code is in the part of the address browsers never send, and the page it opens hands the code to our server inside the request rather than in the address, so it never reaches the log. Beyond that, we write nothing you type into the logs: no message, caption, name, or address. When something goes wrong with our database, the log names the kind of error, never the values involved. A link to a stored photo is never logged. When we send an email, the log records that it was sent, with a short code worked out from the address in place of the address itself.</p>
           <p>No service can promise it will never be breached, and we do not. If we learn that someone has got into your personal information without permission, we will email you without undue delay, saying what happened, what it affects and what we are doing about it, and we will tell any authority the law requires us to.</p>
           <h2>11. Changes to this policy</h2>
-          <p>If we change this policy materially, we will give reasonable notice first. Then, the next time you use {PRODUCT_NAME}, we will ask you to read and accept the new version. <strong>We will not apply a new use of your data backwards to what you added under the old policy.</strong> If we ever wanted to use what is already here in a way this policy does not describe, we would ask.</p>
+          <p>If we change this policy materially, we will give reasonable notice first. Then, the next time you use {PRODUCT_NAME}, we will ask you to read and accept the new version. <strong>We will not apply a new use of your data backwards to what you added under the old policy.</strong> If we ever wanted to use what is already here in a way this policy does not describe, we would ask. One change in version 10 does reach messages already sent: a group's admin can open the chat's past messages to everyone in the group, as section 2 says.</p>
           <p><strong>About advertising, since we would rather be straight with you than make a promise we might have to take back.</strong> We mean to be paid by the people who use {PRODUCT_NAME}, not by advertisers, so that we never have to sell attention or data. That is a business bet, and if it fails, the alternative to advertising is not a purer {PRODUCT_NAME}; it is no {PRODUCT_NAME}. So we are not promising <em>never</em>. What we do promise: <strong>we will not start without telling you in advance, and any new use will apply going forward, never reaching back to what you have already added unless you agree to it separately.</strong> Selling your personal information and using your photos to train AI models are different, and those we do not intend to do at all.</p>
           <h2>12. Contact</h2>
           <p><a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> · 4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 9</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 10</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

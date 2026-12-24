@@ -1284,3 +1284,210 @@ describe('the second pair: sending', () => {
     expect([ids(), chat.newer, chat.sent, chat.newest]).toEqual([['x', 'm'], false, 'm', newest + 1])
   })
 })
+
+// CK-116: the group's admin opens or closes the chat's past messages while the
+// page is open. What a line brings, and what the page then asks for.
+describe('past messages', () => {
+  const NEWEST_PAGE = /^\/groups\/g-1\/chat$/
+  const GROUP_READ = /^\/groups\/g-1$/
+  const opened = (id: string, time: string) => at(id, time, { kind: 'chat_history_opened', body: null })
+  const closed = (id: string, time: string) => at(id, time, { kind: 'chat_history_closed', body: null })
+  const isOpen = () => (chat.subject?.kind === 'group' ? chat.subject.group.chat_history_open : 'no group')
+  const groupReads = () => asked.filter((call) => GROUP_READ.test(call.path)).length
+  const freshReads = () => asked.filter((call) => FRESH.test(call.path)).length
+
+  async function openWith(open: boolean | undefined, page = chatPage([])) {
+    open_(GROUP)
+    await last(GROUP_READ).answer(200, { ...group(), chat_history_open: open })
+    await last(FRESH).answer(200, page)
+  }
+  const open_ = (at_: ChatPlace) => {
+    place = at_
+    view = render(tree())
+  }
+  async function checkBrings(items: ChatItem[], over = {}) {
+    await advance(2000)
+    await last(CHECK).answer(200, chatChanges(items, over))
+  }
+
+  it('closing: what stood before the line goes as the line comes, and the chat is read again', async () => {
+    await openWith(true, chatPage([at('old', '10:00:00.000000'), at('b', '14:00:01.000000')], { older: 'c1' }))
+    const before = [groupReads(), freshReads()]
+    await checkBrings([closed('z', '15:00:01.000000')])
+    // At that same moment: neither read has been answered.
+    expect(ids()).toEqual(['z'])
+    expect([chat.older, chat.newer, isOpen()]).toEqual([false, false, false])
+    expect([groupReads(), freshReads()]).toEqual([before[0] + 1, before[1] + 1])
+    await last(FRESH).answer(200, chatPage([at('b', '14:00:01.000000'), closed('z', '15:00:01.000000')]))
+    expect(ids()).toEqual(['b', 'z'])
+    await last(GROUP_READ).answer(200, { ...group(), chat_history_open: false })
+    expect(isOpen()).toBe(false)
+    // The next check brings the same line again, by the server's lookback.
+    await checkBrings([closed('z', '15:00:01.000000')])
+    expect([ids(), freshReads()]).toEqual([['b', 'z'], before[1] + 1])
+  })
+
+  it('closing: what went stays gone while the read again fails, and the read is tried again', async () => {
+    await openWith(true, chatPage([at('old', '10:00:00.000000')]))
+    await checkBrings([closed('z', '15:00:01.000000')])
+    await last(FRESH).answer(500, {})
+    expect([ids(), chat.checksFailing]).toEqual([['z'], true])
+    await advance(5000)
+    await last(FRESH).answer(200, chatPage([closed('z', '15:00:01.000000')]))
+    expect([ids(), chat.checksFailing]).toEqual([['z'], false])
+  })
+
+  it('closing: a page asked for before it never lands after it', async () => {
+    await openWith(true, chatPage([at('b', '14:00:01.000000')], { older: 'c1' }))
+    await act(async () => chat.showEarlier())
+    const earlier = last(EARLIER)
+    await checkBrings([closed('z', '15:00:01.000000')])
+    await earlier.answer(200, chatPage([at('old', '10:00:00.000000')]))
+    expect([ids(), chat.earlier]).toEqual([['z'], 'idle'])
+    await last(FRESH).answer(200, chatPage([at('b', '14:00:01.000000'), closed('z', '15:00:01.000000')]))
+    expect(ids()).toEqual(['b', 'z'])
+  })
+
+  it('closing: a page toward the newest asked for before it never lands after it', async () => {
+    await openWith(true, chatPage([at('a', '10:00:00.000000')], { newer: 'n1' }))
+    await act(async () => chat.showLater())
+    const next = last(AFTER)
+    await checkBrings([closed('z', '15:00:01.000000')])
+    await next.answer(200, chatPage([at('old', '11:00:00.000000')]))
+    expect([ids(), chat.later]).toEqual([['z'], 'idle'])
+    await last(FRESH).answer(200, chatPage([at('b', '14:00:01.000000'), closed('z', '15:00:01.000000')]))
+    expect(ids()).toEqual(['b', 'z'])
+  })
+
+  it('closing: a newest page asked for before it is asked for again', async () => {
+    await openWith(true, chatPage([at('a', '14:00:01.000000')], { newer: 'n1' }))
+    let result: string | null = null
+    await advance(2000)
+    await act(async () => void chat.goToNewest().then((value) => (result = value)))
+    const newest = last(NEWEST_PAGE)
+    await last(CHECK).answer(200, chatChanges([closed('z', '15:00:01.000000')]))
+    expect(ids()).toEqual(['z'])
+    await newest.answer(200, chatPage([at('old', '10:00:00.000000')]))
+    expect([ids(), result]).toEqual([['z'], null])
+    await last(NEWEST_PAGE).answer(200, chatPage([at('a', '14:00:01.000000'), closed('z', '15:00:01.000000')]))
+    expect([ids(), result]).toEqual([['a', 'z'], 'ok'])
+  })
+
+  it('closing: nothing is marked read until the chat has been read again', async () => {
+    await openWith(true, chatPage([at('a', '14:00:01.000000'), at('unread', '14:00:02.000000')]))
+    await checkBrings([closed('z', '15:00:01.000000')])
+    await act(async () => chat.markSeen('z'))
+    await advance(MARK_GAP_MS)
+    expect(asked.filter((call) => call.method === 'PUT')).toEqual([])
+    await last(FRESH).answer(
+      200,
+      chatPage([at('unread', '14:00:02.000000'), closed('z', '15:00:01.000000')], { first_unread: 'unread', unread: 1 }),
+    )
+    await act(async () => chat.markSeen('unread'))
+    expect(last(/read$/, 'PUT').body).toEqual({ through: 'unread' })
+  })
+
+  it('opening: the messages from before come above what is there, with the way to the rest', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')]))
+    const firsts = chat.opened
+    const before = [groupReads(), freshReads()]
+    await checkBrings([opened('z', '15:00:01.000000')])
+    expect([ids(), isOpen(), chat.older]).toEqual([['b', 'z'], true, false])
+    await last(NEWEST_PAGE).answer(
+      200,
+      chatPage([at('old', '10:00:00.000000'), at('b', '14:00:01.000000'), opened('z', '15:00:01.000000')], { older: 'c1' }),
+    )
+    expect([ids(), chat.older, chat.opened]).toEqual([['old', 'b', 'z'], true, firsts])
+    expect([groupReads(), freshReads()]).toEqual([before[0] + 1, before[1]])
+    await act(async () => chat.showEarlier())
+    expect(last(EARLIER).path).toBe('/groups/g-1/chat?before=c1')
+  })
+
+  it('opening: walks back through what is loaded to the first page that holds something older', async () => {
+    await openWith(false, chatPage([at('a', '14:00:01.000000'), at('b', '14:00:02.000000')]))
+    await checkBrings([opened('z', '15:00:01.000000')])
+    await last(NEWEST_PAGE).answer(200, chatPage([at('b', '14:00:02.000000'), opened('z', '15:00:01.000000')], { older: 'c2' }))
+    expect([ids(), chat.older]).toEqual([['a', 'b', 'z'], false])
+    await last(/before=c2$/).answer(200, chatPage([at('a', '14:00:01.000000')], { older: 'c1' }))
+    expect([ids(), chat.older]).toEqual([['a', 'b', 'z'], false])
+    await last(/before=c1$/).answer(200, chatPage([at('old', '10:00:00.000000')], { older: null }))
+    expect([ids(), chat.older]).toEqual([['old', 'a', 'b', 'z'], false])
+    await advance(2000)
+    expect(waitingFor(CHECK)).toHaveLength(1)
+  })
+
+  it('opening: a walk that failed is tried again after the next check', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')]))
+    await checkBrings([opened('z', '15:00:01.000000')])
+    await last(NEWEST_PAGE).answer(500, {})
+    expect(chat.checksFailing).toBe(true)
+    await advance(5000)
+    await last(CHECK).answer(200, chatChanges())
+    await last(NEWEST_PAGE).answer(200, chatPage([at('old', '10:00:00.000000'), at('b', '14:00:01.000000')]))
+    expect([ids(), chat.checksFailing]).toEqual([['old', 'b', 'z'], false])
+  })
+
+  it('opening: asks for no page where the way back is there already', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')], { older: 'c1' }))
+    await checkBrings([opened('z', '15:00:01.000000')])
+    expect(waitingFor(NEWEST_PAGE)).toEqual([])
+    expect([isOpen(), chat.older]).toEqual([true, true])
+  })
+
+  it('opening: a page back asked for before it is asked for again', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')], { older: 'c1' }))
+    await act(async () => chat.showEarlier())
+    const earlier = last(EARLIER)
+    await checkBrings([opened('z', '15:00:01.000000')])
+    // Its server answered before the opening: nothing before it, then.
+    await earlier.answer(200, chatPage([at('a', '13:00:00.000000')]))
+    expect([ids(), chat.earlier]).toEqual([['b', 'z'], 'loading'])
+    await last(EARLIER).answer(200, chatPage([at('a', '13:00:00.000000')], { older: 'c0' }))
+    expect([ids(), chat.earlier, chat.older]).toEqual([['a', 'b', 'z'], 'idle', true])
+  })
+
+  it('takes the later of two changes one check brings', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')], { older: 'c1' }))
+    await checkBrings([opened('y', '15:00:01.000000'), closed('z', '15:00:01.500000')])
+    expect([ids(), isOpen()]).toEqual([['z'], false])
+  })
+
+  it('takes the last answer about the group, never an earlier one that lands late', async () => {
+    await openWith(false, chatPage([at('b', '14:00:01.000000')], { older: 'c1' }))
+    await checkBrings([opened('y', '15:00:01.000000')])
+    const early = last(GROUP_READ)
+    await checkBrings([closed('z', '15:00:03.000000')])
+    await last(GROUP_READ).answer(200, { ...group(), chat_history_open: false })
+    await early.answer(200, { ...group(), chat_history_open: true })
+    expect(isOpen()).toBe(false)
+  })
+
+  it('a line the first read holds asks for nothing, unless the group was read before it', async () => {
+    await openWith(true, chatPage([opened('z', '14:59:59.000000')]))
+    const settled = [groupReads(), freshReads()]
+    await checkBrings([opened('z', '14:59:59.000000')])
+    expect([groupReads(), freshReads(), waitingFor(NEWEST_PAGE).length]).toEqual([...settled, 0])
+    view.unmount()
+
+    await openWith(true, chatPage([closed('z', '14:59:59.000000')]))
+    expect(isOpen()).toBe(false)
+    await last(GROUP_READ).answer(200, { ...group(), chat_history_open: false })
+    expect([isOpen(), ids()]).toEqual([false, ['z']])
+  })
+
+  it('reads the group again with a chat read afresh, whose lines may stand past the page', async () => {
+    await openWith(false, chatPage([at('a', '14:00:01.000000')]))
+    await checkBrings([], { truncated: true })
+    const before = groupReads()
+    await last(FRESH).answer(200, chatPage([at('b', '14:30:00.000000')], { newer: 'n1' }))
+    expect(groupReads()).toBe(before + 1)
+    await last(GROUP_READ).answer(200, { ...group(), chat_history_open: true })
+    expect(isOpen()).toBe(true)
+  })
+
+  it('says a change someone else made to a screen reader', async () => {
+    await openWith(true, chatPage([at('a', '14:00:01.000000')]))
+    await checkBrings([closed('z', '15:00:01.000000')])
+    expect(chat.arrived?.items.map((item) => item.id)).toEqual(['z'])
+  })
+})

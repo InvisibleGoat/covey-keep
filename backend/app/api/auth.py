@@ -63,7 +63,7 @@ MAX_REQUESTS_PER_IP = 20
 # them the code is dead and the link in the same email still works. The day's
 # limit for an address, across its emails, is services/code_limit.py's.
 MAX_CODE_ATTEMPTS = 5
-# TOS_VERSION — the terms the sign-in form presents today, 9 since CK-115 (8
+# TOS_VERSION — the terms the sign-in form presents today, 10 since CK-116 (9 at CK-115, 8
 # since CK-114), the published Terms of Service and Privacy Policy — lives in
 # app/api/deps.py, whose gate reads it, and is imported above. Verify records
 # it for a new account, and for an existing one whose link carried a newer

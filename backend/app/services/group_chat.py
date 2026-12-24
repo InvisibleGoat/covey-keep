@@ -35,6 +35,7 @@ it adds no cycle to the cover order (photograph → subject → cover_images).
 The models and SQLAlchemy only; no logger.
 """
 
+from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
@@ -119,4 +120,21 @@ def setting_line(gathering_id: UUID, person_id: UUID, on: bool) -> Post:
         author_person_id=person_id,
         kind=PostKind.OUTSIDE_INVITATIONS_ON if on else PostKind.OUTSIDE_INVITATIONS_OFF,
         publication_state=PublicationState.LIVE,
+    )
+
+
+def history_line(container_id: UUID, person_id: UUID, on: bool, at: datetime) -> Post:
+    """The line about past messages (CK-116): `chat_history_opened` or
+    `_closed`, into the group's container, its author the admin who changed
+    it. The caller adds it in the setting's own transaction, under the group's
+    lock, and only when the setting actually changed. ITS INSTANT IS GIVEN,
+    taken under that lock: a transaction's `now()` is its start, and two
+    changes one behind the other's lock could stand in the chat the wrong way
+    round, saying open while the group is closed."""
+    return Post(
+        gathering_id=container_id,
+        author_person_id=person_id,
+        kind=PostKind.CHAT_HISTORY_OPENED if on else PostKind.CHAT_HISTORY_CLOSED,
+        publication_state=PublicationState.LIVE,
+        created_at=at,
     )

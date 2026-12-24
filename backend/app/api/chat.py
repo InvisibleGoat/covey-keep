@@ -14,11 +14,20 @@ THE TWO DOORS, and nothing else lets anyone in:
   is not invited draw the gathering's 404, byte-identical to a missing id.
   A group's container is a gathering nobody is invited to, so this door
   never opens on it.
-- **A group's chat** is read from the caller's MEMBERSHIP: `group_chat_window`
-  answers that row's `created_at`, and a message is in the window when its
-  own `created_at` is at or after it. Leaving deletes the row, so reading
-  ends at once; coming back is a new row and a new window. The admin seat
-  with no membership opens nothing. Everyone else draws the group's 404.
+- **A group's chat** is behind the caller's MEMBERSHIP. Leaving deletes the
+  row, so reading ends at once; coming back is a new row and a new window. The
+  admin seat with no membership opens nothing. Everyone else draws the group's
+  404.
+
+WHAT A MEMBER MAY READ, AND WHAT IS NEW TO THEM (CK-116), are two questions
+with one home each. `_window_of` is the first, asked fresh at every request by
+the reads, the reading place and a message's own door: from the instant they
+joined, or the whole chat while the group's admin has its past messages open
+(`groups.chat_history_opened_at`). What is new stays from the instant they
+joined, open or not — the unread count, the first unread, where the chat
+opens, and `GET /chats/new` (`_since_joining`): opening the past makes nothing
+new for anyone. `Membership.created_at` is compared with a message nowhere
+else (pinned in tests/test_chat_history.py).
 
 WHO RUNS THE PLACE (`may_moderate`, on every answer): a group's admin and
 co-admins (`may_administer_group`), a gathering's host and co-hosts
@@ -84,6 +93,7 @@ from sqlalchemy import (
     not_,
     or_,
     select,
+    true,
     tuple_,
     union_all,
     update,
@@ -212,31 +222,70 @@ class ReadBody(BaseModel):
 # --- the doors -------------------------------------------------------------------
 
 
-async def group_chat_window(db: AsyncSession, ctx: AuthContext, group_id: UUID) -> datetime:
-    """The caller's window on a group's chat: their membership's `created_at`,
-    or the group's 404 — byte-identical to a missing group's — for anyone
-    with no membership row, the admin seat alone included."""
-    since = await db.scalar(
-        select(Membership.created_at).where(
-            Membership.group_id == group_id, Membership.person_id == ctx.person.id
-        )
+@dataclass(frozen=True)
+class _Window:
+    """A member's window on their group's chat: `joined`, the instant their
+    membership began, from which something can be NEW to them; and
+    `reads_from`, from which they may READ — the same instant, or None, the
+    whole chat, while the group's past messages are open."""
+
+    joined: datetime
+    reads_from: Optional[datetime]
+
+    def holds(self, at: datetime) -> bool:
+        return self.reads_from is None or at >= self.reads_from
+
+
+async def _window_of(
+    db: AsyncSession, ctx: AuthContext, group_id: UUID, *, held: bool = False
+) -> Optional[_Window]:
+    """THE ONE ANSWER to what a member may read of their group's chat
+    (CK-116), in one statement, asked at every request and never kept: None
+    for anyone with no membership row. `held` takes a share lock on that row,
+    for a write that must not outlive its person's way in."""
+    statement = (
+        select(Membership.created_at, Group.chat_history_opened_at)
+        .join(Group, Group.id == Membership.group_id)
+        .where(Membership.group_id == group_id, Membership.person_id == ctx.person.id)
     )
-    if since is None:
+    if held:
+        statement = statement.with_for_update(read=True, of=Membership)
+    found = (await db.execute(statement)).one_or_none()
+    if found is None:
+        return None
+    joined, opened_at = found
+    return _Window(joined=joined, reads_from=joined if opened_at is None else None)
+
+
+def _since_joining():
+    """What can be new to a member, as SQL beside `Membership`: from the
+    instant they joined, whether the past is open or not."""
+    return Post.created_at >= Membership.created_at
+
+
+async def group_chat_window(
+    db: AsyncSession, ctx: AuthContext, group_id: UUID, *, held: bool = False
+) -> _Window:
+    """The caller's window on a group's chat, or the group's 404 —
+    byte-identical to a missing group's — for anyone with no membership row,
+    the admin seat alone included."""
+    window = await _window_of(db, ctx, group_id, held=held)
+    if window is None:
         raise _group_not_found()
-    return since
+    return window
 
 
 class _Place:
     """What a door hands the read and the send: the chat's gathering row's
-    id, the caller's window (None in a gathering's chat: whenever they were
-    invited), whether they run the place, whether setting lines are drawn for
+    id, the caller's window (None in a gathering's chat: all of it, whenever
+    they were invited), whether they run the place, whether setting lines are drawn for
     them, the group whose chat this is (None for a gathering's), and whether
     it is a memorial's, whose reactions carry no number."""
 
     def __init__(
         self,
         gathering_id: UUID,
-        window: Optional[datetime],
+        window: Optional[_Window],
         moderator: bool,
         setting_lines: bool,
         *,
@@ -350,8 +399,8 @@ def _in_chat(place: _Place):
     """The rows of this chat the caller may ever be told about: this chat's,
     inside their window, and no setting line unless it is drawn for them."""
     criteria = [Post.gathering_id == place.gathering_id]
-    if place.window is not None:
-        criteria.append(Post.created_at >= place.window)
+    if place.window is not None and place.window.reads_from is not None:
+        criteria.append(Post.created_at >= place.window.reads_from)
     if not place.setting_lines:
         criteria.append(Post.kind.notin_(SETTING_KINDS))
     return and_(*criteria)
@@ -368,6 +417,12 @@ def _shown(place: _Place, now: datetime):
         Post.removed_at > now - REMOVED_BIN,
     )
     return or_(live, held)
+
+
+def _new_to(place: _Place):
+    """What can be new to the caller in this chat: in a group's, nothing from
+    before they joined, its past messages open or not (CK-116)."""
+    return true() if place.window is None else Post.created_at >= place.window.joined
 
 
 def _unread(me: UUID):
@@ -532,7 +587,7 @@ async def _opened(
                     ChatReadPosition.person_id == me,
                 ),
             )
-            .where(in_chat, _unread(me), _past_position())
+            .where(in_chat, _new_to(place), _unread(me), _past_position())
             .order_by(Post.created_at, Post.id)
             .limit(UNREAD_MAX)
         )
@@ -844,13 +899,7 @@ async def _mark(db: AsyncSession, ctx: AuthContext, place: _Place, through: UUID
     person_id = ctx.person.id
     await _still_here(db, person_id)
     if place.group_id is not None:
-        place.window = await db.scalar(
-            select(Membership.created_at)
-            .where(Membership.group_id == place.group_id, Membership.person_id == person_id)
-            .with_for_update(read=True)
-        )
-        if place.window is None:
-            raise _group_not_found()
+        place.window = await group_chat_window(db, ctx, place.group_id, held=True)
     else:
         gathering = await db.scalar(
             select(Gathering)
@@ -900,10 +949,10 @@ async def chats_with_something_new(
     ctx: AuthContext = Depends(get_auth_context),
 ) -> dict:
     """The caller's own chats with something unread in them, by the two
-    doors' own rules: a group by the membership and its window, a gathering
-    by the invited tier. One they have never opened is here if anyone else
-    has written in it. Ids alone, in one statement; no number, and no place
-    of anyone's."""
+    doors' own rules: a group by the membership, from the instant it began —
+    past messages open or not (CK-116) — and a gathering by the invited tier.
+    One they have never opened is here if anyone else has written in it.
+    Ids alone, in one statement; no number, and no place of anyone's."""
     me, account_id = ctx.person.id, ctx.person.account_id
     Container = aliased(Gathering, name="container")
 
@@ -935,7 +984,7 @@ async def chats_with_something_new(
         .outerjoin(ChatReadPosition, mine(Container.id))
         .where(
             Membership.person_id == me,
-            something_unread(Container.id, Post.created_at >= Membership.created_at),
+            something_unread(Container.id, _since_joining()),
         )
     )
     gatherings = (
@@ -994,12 +1043,8 @@ async def _message_at_the_door(db: AsyncSession, ctx: AuthContext, message_id: U
 
     if found.gathering_type == GatheringType.GROUP_MEDIA:
         # A group's chat: the caller's membership is the door and the window.
-        window = await db.scalar(
-            select(Membership.created_at).where(
-                Membership.group_id == found.owning_group_id, Membership.person_id == ctx.person.id
-            )
-        )
-        if window is None or found.created_at < window:
+        window = await _window_of(db, ctx, found.owning_group_id)
+        if window is None or not window.holds(found.created_at):
             raise _no_such_message()
         return found, None
     gathering = await db.get(Gathering, found.gathering_id)

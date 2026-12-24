@@ -24,6 +24,14 @@
 // AN EARLIER OR A LATER PAGE'S `as_of` never becomes the next check's
 // `since`: a page carries none of what changed between.
 //
+// PAST MESSAGES (CK-116): the group's admin opened or closed them while the
+// page is open, and a check brings the line that says so. Closed: what stood
+// before the line goes with it, at once, and the chat is read afresh — what
+// the reader may still read comes back — with nothing marked read until then.
+// Opened: where there was no page before what is loaded there may be one now,
+// so the pages are walked back to the first that holds something older. Either
+// way the group is read again, and the notice follows.
+//
 // THE READING PLACE (CK-105): the newest entry its person has had in view,
 // sent at most once a second and never two at once, never for what is in view
 // while the tab is hidden, a failed one dropped, and one still owed sent with
@@ -39,6 +47,9 @@ import {
   EMPTY_CHAT,
   entriesOf,
   firstUnreadOf,
+  HISTORY_CLOSED,
+  HISTORY_OPENED,
+  isHistoryLine,
   isSettingLine,
   MARK_GAP_MS,
   markRead,
@@ -229,6 +240,17 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   let waiting: (() => void)[] = []
   let freshOwed = false
   let forgetLeft = false
+  // Past messages (CK-116): the lines acted on; how many changes there have
+  // been, so a page asked for before one is never taken after it; whether a
+  // close's fresh read is still to land; whether the pages are still to be
+  // walked back after an opening; and whether the group is to be read again
+  // with the next fresh read.
+  const historySeen = new Set<string>()
+  let historyMoves = 0
+  let closing = false
+  let olderOwed = false
+  let groupOwed = false
+  let groupReads = 0
   // What the caller sent while a fresh first read was on its way.
   let sentSince: ChatItem[] | null = null
   let lost: { words: string; before: ReadonlySet<string>; found: boolean; settling: boolean } | null = null
@@ -325,6 +347,13 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       typing: steadyTyping([], typingOf(page)),
       now: Date.now(),
     })
+    // The group and the chat are read together, so a change between the two
+    // is in the chat's lines alone.
+    const said = newHistoryLine(page.items)
+    if (said !== null && list.newer === null && said.kind !== historyKind()) {
+      show({ subject: withHistory(said) })
+      readGroupAgain()
+    }
     schedule(CHAT_POLL_MS)
   }
 
@@ -349,6 +378,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     waiting = []
     let outcome = freshOwed ? await fresh() : await check()
     while (outcome === 'ok' && freshOwed && !moved()) outcome = await fresh()
+    if (outcome === 'ok' && olderOwed && !moved()) outcome = await findOlder()
     inFlight = false
     for (const serve of served) serve()
     if (moved()) return
@@ -391,6 +421,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     }
     if (value.truncated) {
       freshOwed = true
+      groupOwed = true
       return 'ok'
     }
     const known = list.byId
@@ -407,12 +438,92 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       emit({ now: Date.now() })
       return 'ok'
     }
-    list = next
-    show({ now: Date.now() })
-    const brought = value.items.filter((item) => !known.has(item.id) && list.byId.get(item.id) === item)
+    const brought = value.items.filter((item) => !known.has(item.id) && next.byId.get(item.id) === item)
+    // From the answer and not from what is drawn: across a gap below, a line
+    // is not added to it.
+    const line = newHistoryLine(value.items)
+    const closes = line !== null && line.kind !== HISTORY_OPENED
+    list = closes ? mergeChat(next, { type: 'closed', line }) : next
+    if (line !== null) followHistory(line)
+    show({
+      now: Date.now(),
+      ...(line !== null && { subject: withHistory(line) }),
+      ...(closes && { earlier: 'idle', later: 'idle' }),
+    })
     announce(brought)
     followSetting(brought)
     return 'ok'
+  }
+
+  // The latest line about past messages not yet acted on, all of them now
+  // acted on: the server's lookback brings a line again.
+  function newHistoryLine(items: ChatItem[]): ChatItem | null {
+    const lines = items.filter((item) => isHistoryLine(item) && !historySeen.has(item.id))
+    for (const item of lines) historySeen.add(item.id)
+    return lines.reduce<ChatItem | null>(
+      (latest, item) => (latest === null || compareEntries(item, latest) > 0 ? item : latest),
+      null,
+    )
+  }
+
+  function historyKind(): string | null {
+    const { subject } = snapshot
+    if (subject?.kind !== 'group') return null
+    return subject.group.chat_history_open === true ? HISTORY_OPENED : HISTORY_CLOSED
+  }
+
+  // The group with the setting as a line says it, drawn with the line; the
+  // group's own answer follows.
+  function withHistory(line: ChatItem): ChatSubject | null {
+    const { subject } = snapshot
+    if (subject?.kind !== 'group') return subject
+    return { kind: 'group', group: { ...subject.group, chat_history_open: line.kind === HISTORY_OPENED } }
+  }
+
+  // What a change asks for: closed, the chat read afresh and no page asked for
+  // before it; opened, the pages walked back where there was no way back.
+  function followHistory(line: ChatItem) {
+    const open = line.kind === HISTORY_OPENED
+    historyMoves += 1
+    closing = !open
+    olderOwed = open && list.older === null
+    if (!open) {
+      generation += 1
+      freshOwed = true
+    }
+    readGroupAgain()
+  }
+
+  function readGroupAgain() {
+    if (place.kind !== 'group') return
+    groupOwed = false
+    groupReads += 1
+    const asked = groupReads
+    void readGroup(place.id).then((answer) => {
+      if (moved() || asked !== groupReads || answer.status !== 'loaded') return
+      emit({ subject: { kind: 'group', group: answer.value } })
+    })
+  }
+
+  // The pages from the newest back, past everything loaded, to the first that
+  // holds something older: that much is added above, with the way to the rest.
+  // One that fails is tried again after the next check.
+  async function findOlder(): Promise<Landed> {
+    const asked = generation
+    const oldest = entriesOf(list)[0]
+    let answer = await readNewest(place)
+    for (;;) {
+      if (moved() || asked !== generation) return 'ok'
+      if (answer.status !== 'ok') return answer.status
+      const { items, older } = answer.value
+      const before = items.filter((item) => oldest === undefined || compareEntries(item, oldest) < 0)
+      if (before.length > 0 || older === null) {
+        olderOwed = false
+        change({ type: 'earlier', items: before, older }, { now: Date.now() })
+        return 'ok'
+      }
+      answer = await readEarlier(place, older)
+    }
   }
 
   async function fresh(): Promise<Landed> {
@@ -425,6 +536,8 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     const { value } = answer
     if (value.may_moderate !== snapshot.mayModerate) runsChanged(value.may_moderate)
     freshOwed = false
+    closing = false
+    olderOwed = false
     generation += 1
     asOf = value.as_of
     const known = list.byId
@@ -437,6 +550,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       if (list.newer === null) change({ type: 'sent', item })
     }
     followSetting(value.items.filter((item) => !known.has(item.id)))
+    if (newHistoryLine(value.items) !== null || groupOwed) readGroupAgain()
     return 'ok'
   }
 
@@ -468,13 +582,20 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     })
   }
 
-  async function showEarlier() {
+  async function showEarlier(): Promise<void> {
     const { older } = list
     if (older === null || snapshot.status !== 'loaded' || snapshot.earlier === 'loading') return
     const asked = generation
+    const moves = historyMoves
     emit({ earlier: 'loading' })
     const answer = await readEarlier(place, older)
     if (moved() || asked !== generation) return
+    // Past messages opened meanwhile: that page may say there is nothing
+    // before it, and now there may be.
+    if (moves !== historyMoves) {
+      snapshot = { ...snapshot, earlier: 'idle' }
+      return showEarlier()
+    }
     if (answer.status === 'notFound') return over()
     if (answer.status === 'failed') return emit({ earlier: 'failed' })
     if (answer.value.may_moderate !== snapshot.mayModerate) {
@@ -512,8 +633,11 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   // The newest page, in place of what is loaded and with no line: the button
   // to the newest across a gap, and a send across one.
   async function readToNewest(): Promise<NewestResult> {
+    const asked = historyMoves
     const answer = await readNewest(place)
     if (moved()) return 'over'
+    // Past messages opened or closed meanwhile: that page is not theirs now.
+    if (asked !== historyMoves) return readToNewest()
     if (answer.status === 'notFound') {
       over()
       return 'over'
@@ -522,6 +646,8 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     const { value } = answer
     if (value.may_moderate !== snapshot.mayModerate) runsChanged(value.may_moderate)
     generation += 1
+    closing = false
+    olderOwed = false
     change(
       { type: 'first', items: value.items, older: value.older, newer: null },
       { earlier: 'idle', later: 'idle', line: null, now: Date.now() },
@@ -603,9 +729,11 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   }
 
   // The newest entry the person has had in view. A second's gap is kept by a
-  // timer, so nothing but time opens it.
+  // timer, so nothing but time opens it. Not while past messages have closed
+  // and the chat is still to be read again: the line stands alone in the view
+  // then, above nothing the person has reached.
   function markSeen(id: string) {
-    if (moved() || document.hidden) return
+    if (moved() || document.hidden || closing) return
     const item = list.byId.get(id)
     if (item === undefined) return
     inView = later(inView, { created_at: item.created_at, id: item.id })

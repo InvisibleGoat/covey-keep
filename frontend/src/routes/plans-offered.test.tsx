@@ -330,7 +330,7 @@ test('the sign-in body carries the parked group link token', async () => {
   expect(bodies[0]).toEqual({
     email: 'nan@kinmail.net',
     tos_accepted: true,
-    tos_version: 9, // the current bundle's version: 9 since CK-115, 8 since CK-114, 7 since CK-112, 6 until then
+    tos_version: 10, // the current bundle's version: 10 since CK-116, 9 since CK-115, 8 since CK-114, 7 since CK-112, 6 until then
     group_link_token: PARKED,
   })
   // Nothing on screen names it.

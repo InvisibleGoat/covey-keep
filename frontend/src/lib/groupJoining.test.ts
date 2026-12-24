@@ -500,6 +500,10 @@ test('the copy, as rendered literals', () => {
   expect(approveSentence('Zoe', 'The Lees')).toBe(
     "Zoe will join The Lees and see its members. The group's upcoming gatherings will include them.",
   )
+  // CK-116: while the chat's past messages are open.
+  expect(approveSentence('Zoe', 'The Lees', true)).toBe(
+    "Zoe will join The Lees and see its members. The group's upcoming gatherings will include them. Zoe will be able to read the chat's past messages.",
+  )
   expect(decisionRefusalMessage('already_decided', 'approved')).toBe(
     'Someone already approved this request — refresh the list.',
   )
