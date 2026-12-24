@@ -286,10 +286,10 @@ test('the two email addresses are mailto: links, and nothing else in the text is
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderTerms()
   // The day of the commit that publishes the version, the one value the draft
-  // left. THE PIN MOVED at CK-115, with its reason: version 9 takes effect on
-  // the day of its commit, December 22, unless the push is later (version 8 on
+  // left. THE PIN MOVED at CK-115's push, with its reason: version 9 takes
+  // effect on the day of the push, a day after its commit (version 8 on
   // December 12, 2026, the day of CK-114's push).
-  expect(TERMS_EFFECTIVE).toBe('December 23, 2026')
+  expect(TERMS_EFFECTIVE).toBe('December 24, 2026')
   const paragraphs = text().querySelectorAll('p')
   expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 9`)
 })
