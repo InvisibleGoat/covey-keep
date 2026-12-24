@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.151.0
+**Version:** 1.151.1
 **Last Updated:** 2026-12-23
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.151.1** (2026-12-23): CK-115's fix-up (code `5c3489b`; frontend only) — **an invitation's sign-in link never lands on an older request's card** — at Steven's word of 2026-12-23, *"Fix it first"*, after the planning session's review. A patch, so no entry moves. A waiting sign-in is kept for 15 minutes and `/` draws its card, so someone who asked before being invited, and was sent the invite-only note with no code in it, landed on a card asking for one. The press on *Sign in to ask to join* (`routes/GroupJoin.tsx`) and *Sign in to accept* (`routes/GroupInvitationAccept.tsx`, `routes/InvitationAccept.tsx`) now calls `clearPendingSignIn`, so `/` draws the form — **the press, never the landing's opening**, because a code asked for from the landing keeps its card until then. Parking, every word, route and stored shape as they were. **2219 frontend tests in 105 files** (2212 before), seven new in `routes/sign-in-code.test.tsx`, four of them red first and three guards; the backend untouched at 1631. **6 of 6 mutations caught**, each landing's press dropped and each clearing on opening. Not pushed. Report: `D:\projects\temp\CK-115-report.md`, its Fix-up section.
 - **1.151.0** (2026-12-23): Phase CK-115 — **a 6-digit sign-in code beside every link, limited and used once, and version 9** — Steven's approval of 2026-12-22: Q1 (a), five wrong codes stop the code and not the link; Q2, the words as drafted; Q3 (a), it reaches production before the family is invited (Hub `decisions/2026-08-20-sign-in-ergonomics.md` 1.3.0, §1 BUILT; `api-reference.md` 1.62.0; `database-schema.md` 2.50.0, migration 0044 and decision 61; `components.md` 1.72.0; `decisions/2026-08-31-private-alpha-scope.md` 1.15.0, version 9). Rule 1 moved the entry 1.148.1 to `CLAUDE-history.md`, which takes 1.33.0 with the version-8 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the sign-in card and the two pages; one migration:**
   - **new:** `alembic/versions/0044_a_sign_in_code_on_the_sign_in_record.py` (`magic_link_tokens.code_hash`, nullable; `code_attempts`, 0); `services/code_limit.py` (ten wrong codes a day for an address, in memory alone); `POST /auth/verify-code`; `lib/pendingSignIn.ts` and `lib/signInLanding.ts`; `tests/test_sign_in_codes.py` (48), `lib/pendingSignIn.test.ts` (13), `routes/sign-in-code.test.tsx` (55);
   - **changed:** `api/auth.py` (the code made, hashed and emailed; `request_id` in every 202; `_redeem`, the link's and the code's one function), `security.py` (`sign_in_code_hash`), `models/auth.py`, `verify_schema.py` (head 0044, 528: four shape and three data lines); `routes/SignIn.tsx` (the card's field, its answers, *Send a new code*, the reload; the button *Email me a sign-in code*), `routes/AuthCallback.tsx`, `auth/AuthContext.tsx` (a sign-in clears the pending one); a passkey lands where a link does; `TOS_VERSION` 9 in `app/api/deps.py` and `lib/api.ts`, `lib/terms.ts` (December 23, 2026, the day of this commit — the planning session moves it if the push is later), `routes/Tos.tsx` and `routes/Privacy.tsx` (the drafts at Hub `3998a01`);
@@ -2846,7 +2847,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   share one function, `api/auth.py::_redeem`. **The card** (`routes/SignIn.tsx`)
   never sends a code by itself and never focuses the field on opening;
   `lib/pendingSignIn.ts` keeps `{ requestId, sentAt }` on the device for 15
-  minutes, never the address or a code, so a reload draws the card again.
+  minutes, never the address or a code, so a reload draws the card again;
+  a sign-in, *Use a different address*, `code_expired` and the press on a
+  landing's sign-in link clear it — the press, never the landing's opening.
   **One landing for a link, a code and a passkey**,
   `lib/signInLanding.ts::takeSignInLanding`, called in the handler before
   `signIn` and carried by SignIn's own redirect (the CK-76.1 Gotcha). An email
