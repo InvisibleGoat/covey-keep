@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.34.0
+**Version:** 1.35.0
 **Last Updated:** 2026-12-24
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.35.0** (2026-12-24): Two sections appended at the code-root `CLAUDE.md` 1.153.0 (Phase CK-116): under its rule 1 — the changelog keeps its newest four entries — the entry 1.151.0 (2026-12-23, Phase CK-115), as it stood in v1.152.0; and the Deploys bullet on version 9, as it stood in v1.152.0, before 1.153.0 rewrote it to say version 10 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Deploys bullet held and the two section headings are new.
 - **1.34.0** (2026-12-24): Three sections appended at the code-root `CLAUDE.md` 1.152.0 (Phase CK-115.1), under its rule 1 — the changelog keeps its newest four entries: the entries 1.149.0 (2026-12-11, Phase CK-114), 1.149.1 (2026-12-12, CK-114's push) and 1.150.0 (2026-12-20, Phase CK-113.1), as they stood in v1.151.2, three because 1.151.1 and 1.151.2, patches, moved none. Verbatim; above them only this entry, the version and date lines and the three section headings are new.
 - **1.33.0** (2026-12-23): Two sections appended at the code-root `CLAUDE.md` 1.151.0 (Phase CK-115): under its rule 1 — the changelog keeps its newest four entries — the entry 1.148.1 (2026-12-10, CK-113's fix-up), as it stood in v1.150.0; and the Deploys bullet on version 8, as it stood in v1.150.0, before 1.151.0 rewrote it to say version 9 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Deploys bullet held and the two section headings are new.
 - **1.32.0** (2026-12-20): Two sections appended at the code-root `CLAUDE.md` 1.150.0 (Phase CK-113.1), under its rule 1 — the changelog keeps its newest four entries: the entries 1.147.0 (2026-12-10, CK-112's fix-up) and 1.148.0 (2026-12-10, Phase CK-113), as they stood in v1.149.1, two because 1.149.1, a patch, moved none and left five. Verbatim; above them only this entry, the version and date lines and the two section headings are new.
@@ -1495,3 +1496,60 @@ The bullet that stood in `CLAUDE.md`'s Deploys section until 1.151.0 (2026-12-23
   - **untouched:** `storage.py`, every route, the worker's loop, both blueprints (the slot stays `sync: false`), the key-id rule, the secrets and `EMAIL_API_KEY` (Q2 (a)), the frontend.
 
   **1581 backend tests** (1411 before); the frontend untouched at 2144 in 103 files. Red first against `e727fbc`: 85 of the 170 new tests. **The mutations**, each caught by a named failing test and restored by sha256: the validator dropped from either class; the value stripped; `match` for `fullmatch`; `\s` admitted at the end; `http` admitted; a label starting with a hyphen admitted; the trailing `/` refused; the message carrying the value; `.env.example` left at `<account-id>`. **The Shell check for `(tg)`**, one line of the standard library with the pattern copied, prints `PASS` or `FAIL` with the length and the fault and never the value; it agreed with the validator on all 352 values run through a real bash, and the suite holds it to the validator over the corpus and the generated set. Not pushed. **Before the push, Steven's**: the Shell check in each service whose push this is, `PASS` on each. Report: `D:\projects\temp\CK-113.1-report.md`.
+
+## Changelog entry 1.151.0, as it stood in `CLAUDE.md` v1.152.0
+
+- **1.151.0** (2026-12-23): Phase CK-115 — **a 6-digit sign-in code beside every link, limited and used once, and version 9** — Steven's approval of 2026-12-22: Q1 (a), five wrong codes stop the code and not the link; Q2, the words as drafted; Q3 (a), it reaches production before the family is invited (Hub `decisions/2026-08-20-sign-in-ergonomics.md` 1.3.0, §1 BUILT; `api-reference.md` 1.62.0; `database-schema.md` 2.50.0, migration 0044 and decision 61; `components.md` 1.72.0; `decisions/2026-08-31-private-alpha-scope.md` 1.15.0, version 9). Rule 1 moved the entry 1.148.1 to `CLAUDE-history.md`, which takes 1.33.0 with the version-8 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the sign-in card and the two pages; one migration:**
+  - **new:** `alembic/versions/0044_a_sign_in_code_on_the_sign_in_record.py` (`magic_link_tokens.code_hash`, nullable; `code_attempts`, 0); `services/code_limit.py` (ten wrong codes a day for an address, in memory alone); `POST /auth/verify-code`; `lib/pendingSignIn.ts` and `lib/signInLanding.ts`; `tests/test_sign_in_codes.py` (48), `lib/pendingSignIn.test.ts` (13), `routes/sign-in-code.test.tsx` (55);
+  - **changed:** `api/auth.py` (the code made, hashed and emailed; `request_id` in every 202; `_redeem`, the link's and the code's one function), `security.py` (`sign_in_code_hash`), `models/auth.py`, `verify_schema.py` (head 0044, 528: four shape and three data lines); `routes/SignIn.tsx` (the card's field, its answers, *Send a new code*, the reload; the button *Email me a sign-in code*), `routes/AuthCallback.tsx`, `auth/AuthContext.tsx` (a sign-in clears the pending one); a passkey lands where a link does; `TOS_VERSION` 9 in `app/api/deps.py` and `lib/api.ts`, `lib/terms.ts` (December 23, 2026, the day of this commit — the planning session moves it if the push is later), `routes/Tos.tsx` and `routes/Privacy.tsx` (the drafts at Hub `3998a01`);
+  - **tests moved, each with its reason:** the 202's comparison without its `request_id`, and the email's new words, in four files; the verifier's count and head (521 → 528, 0043 → 0044; a downgraded tally +7); version 9 in the terms' and sign-up's tests on both sides; the form's button by its new name; the text-field list's new row;
+  - **untouched:** the 15 minutes, the five requests an address, the twenty an IP, the session's length; an email change and a deletion, which keep their links alone; both blueprints and every environment variable; `App.css`; both locks; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
+
+  **1631 backend tests** (1581 before) **and 2212 frontend tests in 105 files** (2144 in 103 before). Red first against `e94f86b`: 45 of the 48 backend tests, the other three the day's store alone, and 50 of the sign-in screen's 55. **19 of 19 mutations caught**, the kickoff's thirteen and six more, each failing a named test and restored by sha256 (the backend's planted in copies): the try taken after the comparison, or not committed; `<=` for `<` at five; a plain hash; the consume's guard dropped; the second asking skipped for a code; the day's limit dropped; `request_id` left out for a refused address; the code in the subject; the address stored with the id; the landing taken during a render; `TOS_VERSION` left at 8 on either side. The rendered `/tos` and `/privacy` against the drafts at `3998a01` by a parser of its own: no difference but the date. A browser pass against a local API at 320, 375, 768 and 1440 in both themes, a reload between the email and the code, a short window and every answer. Not pushed. **A migration, so the verifier is owed on each deploy**: head 0044, 528. **After the push every dev account meets the terms screen, and after the merge every production account.** Report: `D:\projects\temp\CK-115-report.md`.
+
+## The Deploys bullet on version 9, as it stood in `CLAUDE.md` v1.152.0
+
+What 1.153.0 rewrote: the drafts' versions and commit, the number on both sides, and who meets the terms screen after which push.
+
+- The published terms, and asking again (CK-112; version 9 since CK-115):
+  **the Terms of Service at `/tos` and the Privacy
+  Policy at `/privacy`, accepted with one checkbox, and every account whose
+  newest acceptance is older asked again after sign-in** (Steven's approvals
+  of 2026-12-09, 2026-12-10 and 2026-12-22; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  §3.1 and §4). **The pages** are the Hub drafts
+  `legal-drafts/terms-of-service-draft.md` 0.13.0 and
+  `privacy-policy-draft.md` 0.14.0 at `3998a01` — version 9, version 8's text
+  with sign-in codes — from the first section
+  to the last line, word for word; the operator is Paper Goose Co, LLC, doing
+  business as CoveyKeep; the effective date, December 24, 2026, is
+  `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
+  agree to the Terms of Service, and I've read the Privacy Policy.*
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 9** on both sides, its
+  backend home `app/api/deps.py`; the validator still
+  `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
+  person whose newest acceptance is not 9 with 403 `terms_not_accepted`,
+  after the 401s and after the slide, the newest read in the statement that
+  loads the person, so no request gains a statement;
+  `get_auth_context_before_terms` serves exactly seven routes — `GET
+  /auth/me`, `POST /auth/logout`, `POST /me/terms-acceptance`, `POST
+  /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
+  `POST /gatherings/{id}/media/downloads` — and
+  `tests/test_terms_acceptance.py` enumerates every route, so another is a
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 9}`,
+  a strict integer, one row when the newest is older and nothing when
+  current, 204; a sign-in whose link carried a newer version than the
+  person's newest writes it too. `/auth/me` carries `terms_current`. **The
+  screen** (`components/TermsScreen.tsx`): `RequireAuth` draws it in place
+  of every signed-in page while `terms_current` is exactly false — accept,
+  or download the photos you can see (the grid's run, one copy in
+  `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
+  and the three invitation landings draw it first, their tokens kept; the
+  first-load time zone capture waits for it. **After CK-115's push every dev
+  account meets the screen at its next visit, and after its merge every
+  production account**: every one accepted 1 to 8. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 8, and its
+  sign-in sends 9, a 422 until Render is live; an old bundle on the new API
+  is refused 403 on nearly every request until the update notice's Reload,
+  and its sign-in sends 8, recorded truly. Detail:
+  `reference/backend/api-reference.md` 1.62.0;
+  `reference/frontend/components.md` 1.72.0, the terms convention.

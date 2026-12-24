@@ -1,11 +1,18 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.152.0
+**Version:** 1.153.0
 **Last Updated:** 2026-12-24
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.153.0** (2026-12-24): Phase CK-116 — **a group's past messages, opened to its members by its admin, and version 10** — Steven's approval of 2026-12-24: Q1 (a), the whole chat; Q2, the words as drafted; Q3 (a), it reaches production in one merge with CK-115 and CK-115.1 (Hub `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.13.0, §6 BUILT for the chat; `api-reference.md` 1.63.0; `database-schema.md` 2.51.0, migration 0045 and decision 62; `components.md` 1.74.0; `decisions/2026-08-31-private-alpha-scope.md` 1.16.1, version 10). Rule 1 moved the entry 1.151.0 to `CLAUDE-history.md`, which takes 1.35.0 with the version-9 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the People page, the chat and the two pages; one migration:**
+  - **new:** `alembic/versions/0045_a_groups_past_messages_opened_to_its_members.py`; `PUT /groups/{id}/chat-history`; `components/PastMessages.tsx`, `lib/chatHistory.ts`; `tests/test_chat_history.py` (22), `lib/chatHistory.test.ts`, `routes/past-messages.test.tsx` (24);
+  - **changed:** `api/groups.py` (the route; `chat_history_open` in every group body), `api/chat.py` (one window for reading, another for what is new), `services/group_chat.py` (`history_line`), `models/group.py`, `models/enums.py`, `verify_schema.py` (head 0045, 535: five shape and two data lines); `lib/chat.ts`, `useChat.ts`, `useThreadScroll.ts`, `ChatView.tsx` (the lines, the notice, a chat opened or closed under its reader), `lib/groups.ts`, `lib/groupJoining.ts` (Approve's sentence), `GroupPeople.tsx`; `TOS_VERSION` 10 in `app/api/deps.py` and `lib/api.ts`, `routes/Tos.tsx` and `routes/Privacy.tsx` (the drafts at Hub `be6beb2`, Privacy §11's one added sentence Steven's own approval), effective December 24, 2026, the day of the push;
+  - **tests moved, each with its reason:** the group body's new key; the verifier's count and head (528 → 535, 0044 → 0045; a downgraded tally +7); the kinds' labels; the notice's words; version 10 in the terms' and sign-up's tests on both sides;
+  - **untouched:** a gathering's chat, who joins and how, leaving; both blueprints and every environment variable; `App.css`; both locks; `WORKING-ON-NOW.md`.
+
+  **1654 backend tests** (1631 before) **and 2270 frontend tests in 107 files** (2221 in 105 before). Red first against `be9d048`: all 22 backend tests, and 42 frontend tests with one file that could not import. **27 of 27 mutations caught**, 11 in the backend and 16 in the frontend, each failing a named test and restored by sha256; one more planted the same program and is not counted, and one was first missed, a page toward the newest landing after a close, until a test was added. The rendered `/tos` and `/privacy` against the drafts at `be6beb2` by a parser of its own: no difference but the date. A browser pass against a local API at 375 and 1440 in both themes, a chat opened and closed under its reader. Code `7a49bb6`, pushed to `develop` on 2026-12-24, before this entry: auto mode held this file for Steven's own word, so it is a commit of its own. **A migration, so the verifier is owed on each deploy**: head 0045, 535. **After the push every dev account meets the terms screen, and after the merge every production account.** Report: `D:\projects\temp\CK-116-report.md`.
 - **1.152.0** (2026-12-24): Phase CK-115.1 — **the quail on a phone's home screen, a new middle picture on sign-in, dark the default theme, and *API: ok* gone** — Steven's list of 2026-12-24, before testing on production starts, made at *"Fix them first"* (Hub `reference/frontend/theme-system.md` 2.3.0; `reference/frontend/components.md` 1.73.0; `reference/operations/deploy.md` 1.22.0; `decisions/2026-10-31-the-design-and-how-it-is-merged.md` 1.24.0). Rule 1 moved the entries 1.150.0, 1.149.1 and 1.149.0 to `CLAUDE-history.md` — three, because 1.151.1 and 1.151.2, patches, moved none — which takes 1.34.0. **Frontend alone; no route, migration, dependency or lock:**
   - **the icons**, from Steven's files: `public/favicon.ico`, `favicon-32x32.png`, `favicon-16x16.png` (the tab; Vite's default mark, `favicon.svg`, removed), `apple-touch-icon.png` (an iPhone's home screen, opaque on off-white, because iOS fills a transparent icon with black), and the manifest's `icon-192.png`, `icon-512.png` and `icon-maskable-512.png` (Android's cut: the quail inside the safe circle); `vite.config.ts` — the manifest's `icons`, `theme_color` and `background_color` the dark page's colour read from `tokens.css` at build, the icons out of the precache. Until now nothing named an icon, so a home screen drew the letter C;
   - **the picture**: `public/img/family-picnic-print.webp` in place of `lake-dock-print.webp`, an AI-generated picture of nobody real (Steven);
@@ -16,14 +23,7 @@
   **2221 frontend tests in 105 files** (2219 before); the backend untouched at 1631. Red first against `9befbb9`: 9. Lint and build clean. The built page seen at 1440 and at 375, in dark and in light. **A phone keeps the icon it saved**: CoveyKeep added to a home screen before this may need removing and adding again. The images' script: `D:\projects\temp\CK-115.1-work\images.py`.
 - **1.151.2** (2026-12-24): CK-115's push — **version 9 takes effect on December 24, 2026, the day of the push**, a day after CK-115's commit, at Steven's word of 2026-12-24, *"Push to dev"*. A patch, so no entry moves. `lib/terms.ts::TERMS_EFFECTIVE` moved from December 23, as 1.151.0 said the planning session would on a later push, with its pin in `routes/tos.test.tsx`; the Deploys bullet on the published terms rewritten to the day. **2219 frontend tests in 105 files**, as before; the backend untouched at 1631. Build and lint clean. Pushed with `02b97ab`, `5c3489b` and `da6d953`.
 - **1.151.1** (2026-12-23): CK-115's fix-up (code `5c3489b`; frontend only) — **an invitation's sign-in link never lands on an older request's card** — at Steven's word of 2026-12-23, *"Fix it first"*, after the planning session's review. A patch, so no entry moves. A waiting sign-in is kept for 15 minutes and `/` draws its card, so someone who asked before being invited, and was sent the invite-only note with no code in it, landed on a card asking for one. The press on *Sign in to ask to join* (`routes/GroupJoin.tsx`) and *Sign in to accept* (`routes/GroupInvitationAccept.tsx`, `routes/InvitationAccept.tsx`) now calls `clearPendingSignIn`, so `/` draws the form — **the press, never the landing's opening**, because a code asked for from the landing keeps its card until then. Parking, every word, route and stored shape as they were. **2219 frontend tests in 105 files** (2212 before), seven new in `routes/sign-in-code.test.tsx`, four of them red first and three guards; the backend untouched at 1631. **6 of 6 mutations caught**, each landing's press dropped and each clearing on opening. Not pushed. Report: `D:\projects\temp\CK-115-report.md`, its Fix-up section.
-- **1.151.0** (2026-12-23): Phase CK-115 — **a 6-digit sign-in code beside every link, limited and used once, and version 9** — Steven's approval of 2026-12-22: Q1 (a), five wrong codes stop the code and not the link; Q2, the words as drafted; Q3 (a), it reaches production before the family is invited (Hub `decisions/2026-08-20-sign-in-ergonomics.md` 1.3.0, §1 BUILT; `api-reference.md` 1.62.0; `database-schema.md` 2.50.0, migration 0044 and decision 61; `components.md` 1.72.0; `decisions/2026-08-31-private-alpha-scope.md` 1.15.0, version 9). Rule 1 moved the entry 1.148.1 to `CLAUDE-history.md`, which takes 1.33.0 with the version-8 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the sign-in card and the two pages; one migration:**
-  - **new:** `alembic/versions/0044_a_sign_in_code_on_the_sign_in_record.py` (`magic_link_tokens.code_hash`, nullable; `code_attempts`, 0); `services/code_limit.py` (ten wrong codes a day for an address, in memory alone); `POST /auth/verify-code`; `lib/pendingSignIn.ts` and `lib/signInLanding.ts`; `tests/test_sign_in_codes.py` (48), `lib/pendingSignIn.test.ts` (13), `routes/sign-in-code.test.tsx` (55);
-  - **changed:** `api/auth.py` (the code made, hashed and emailed; `request_id` in every 202; `_redeem`, the link's and the code's one function), `security.py` (`sign_in_code_hash`), `models/auth.py`, `verify_schema.py` (head 0044, 528: four shape and three data lines); `routes/SignIn.tsx` (the card's field, its answers, *Send a new code*, the reload; the button *Email me a sign-in code*), `routes/AuthCallback.tsx`, `auth/AuthContext.tsx` (a sign-in clears the pending one); a passkey lands where a link does; `TOS_VERSION` 9 in `app/api/deps.py` and `lib/api.ts`, `lib/terms.ts` (December 23, 2026, the day of this commit — the planning session moves it if the push is later), `routes/Tos.tsx` and `routes/Privacy.tsx` (the drafts at Hub `3998a01`);
-  - **tests moved, each with its reason:** the 202's comparison without its `request_id`, and the email's new words, in four files; the verifier's count and head (521 → 528, 0043 → 0044; a downgraded tally +7); version 9 in the terms' and sign-up's tests on both sides; the form's button by its new name; the text-field list's new row;
-  - **untouched:** the 15 minutes, the five requests an address, the twenty an IP, the session's length; an email change and a deletion, which keep their links alone; both blueprints and every environment variable; `App.css`; both locks; `WORKING-ON-NOW.md`, `legal-drafts/` and the docs-root `CLAUDE.md`.
-
-  **1631 backend tests** (1581 before) **and 2212 frontend tests in 105 files** (2144 in 103 before). Red first against `e94f86b`: 45 of the 48 backend tests, the other three the day's store alone, and 50 of the sign-in screen's 55. **19 of 19 mutations caught**, the kickoff's thirteen and six more, each failing a named test and restored by sha256 (the backend's planted in copies): the try taken after the comparison, or not committed; `<=` for `<` at five; a plain hash; the consume's guard dropped; the second asking skipped for a code; the day's limit dropped; `request_id` left out for a refused address; the code in the subject; the address stored with the id; the landing taken during a render; `TOS_VERSION` left at 8 on either side. The rendered `/tos` and `/privacy` against the drafts at `3998a01` by a parser of its own: no difference but the date. A browser pass against a local API at 320, 375, 768 and 1440 in both themes, a reload between the email and the code, a short window and every answer. Not pushed. **A migration, so the verifier is owed on each deploy**: head 0044, 528. **After the push every dev account meets the terms screen, and after the merge every production account.** Report: `D:\projects\temp\CK-115-report.md`.
-- *The 73 changelog entries that stood here — versions **1.150.0 down to 1.85.0** (2026-12-20 back to 2026-10-27), Phases CK-78 to CK-114 and CK-113.1 with CK-114's push, CK-105's fix-up, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, and 1.149.0, 1.149.1 and 1.150.0 at 1.152.0; nothing in them was rewritten.*
+- *The 74 changelog entries that stood here — versions **1.151.0 down to 1.85.0** (2026-12-23 back to 2026-10-27), Phases CK-78 to CK-115 and CK-113.1 with CK-114's push, CK-105's fix-up, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, 1.149.0, 1.149.1 and 1.150.0 at 1.152.0, and 1.151.0 at 1.153.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -570,6 +570,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + version 8 (CK-114: both pages word for word against the drafts at 0586122; TOS_VERSION 8, 9 since CK-115)
                    # + sign-in codes (CK-115: the card's field and answers, the reload, Send a new code, one landing for a link, a code and a passkey; version 9)
                    # + the icons and dark by default (CK-115.1: the tab's, an iPhone's and the manifest's icons; only a stored light is light; sign-in asks the API for nothing)
+                   # + past messages (CK-116: the admin's card, its step and refusals, a chat opened or closed under its reader; version 10)
 ```
 
 ### Dev database (repo root)
@@ -1656,7 +1657,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `SESSION_SECRET` kills every link as it kills every session. **No new
   environment variable**, nothing at Stripe, nothing in a dashboard.
   **Every check on the person spine** — `is_group_admin` (reserved:
-  appointing and removing co-admins, handing over) and
+  appointing and removing co-admins, handing over, opening the chat's past
+  messages) and
   `may_administer_group` (the admin or a co-admin: renaming, approving
   and declining joins, the link, emailed invitations, removing ordinary
   members); the read audience a member or the admin. **Every group body
@@ -1826,8 +1828,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   §2, §3, §12). The group page gained — on its People page since CK-86 —
   **Requests to join** (organisers:
   initials, name and the day asked; Approve behind a second step that says
-  the person will see the members and the group's upcoming gatherings;
-  Decline in one click) and **Invite people** (every member: Share the link,
+  the person will see the members and the group's upcoming gatherings, and
+  read the chat's past messages while those are open; Decline in one click) and **Invite people** (every member: Share the link,
   the day it stops working; organisers make it, replace it and turn it off,
   and invite by email with *Waiting on* — the one place an address shows,
   to organisers alone). **The link never leaves its call**:
@@ -1875,7 +1877,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   is the 409 `members_only` while its outside invitations are off (the
   default; the backend since CK-92, the bullet below). **Nobody is told their place**: no
   notification, email or message exists. Not built: calendar feeds and
-  alerts (the calendar is CK-90's and CK-91's), the history setting, profile
+  alerts (the calendar is CK-90's and CK-91's), profile
   pictures; the two chats are CK-102's backend and CK-103's screens, and
   sharing outside the group, its setting, the line about who can see it (§6)
   and the alert CK-92's backend and CK-93's screens (their bullets below). Detail:
@@ -2182,7 +2184,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   join, Invite people, Rename the group and Leave this group — **moved
   unchanged** in every act, step, refusal, read and word, the link still
   never leaving its call and the pending addresses still to organisers
-  alone — the cards at 720px. **The New group form is headed *New group*.**
+  alone — the cards at 720px, and since CK-116 Past messages, the admin's
+  alone, before Rename the group. **The New group form is headed *New group*.**
   **The page column is `.page-column`** (`.list-screen` until CK-86) on the
   two lists, a group's page and its People page — and a gathering's page
   since CK-87; every other page keeps the centred column. The photos in
@@ -2852,8 +2855,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `signIn` and carried by SignIn's own redirect (the CK-76.1 Gotcha). An email
   change and a deletion keep their links alone. No environment variable.
   **The deploy window**: Netlify usually goes live before Render, so for those
-  minutes a sign-in from the new page (sending 9) is a 422. **A migration, so
-  the verifier is owed on each deploy**: head 0044, 528. Detail:
+  minutes a sign-in from the new page is a 422. Detail:
   `reference/backend/api-reference.md` 1.62.0; `reference/frontend/components.md`
   1.72.0, The sign-in code convention.
 - An invitation asks when the address differs (CK-101; backend and the two
@@ -2897,7 +2899,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   convention's step).
 - Messages in the chat (CK-102; migration 0038; backend and the notice):
   **a group and a gathering each have a chat — messages, a 30-day hold for
-  the people who run the place, and two lines the chat writes itself; its
+  the people who run the place, and the lines the chat writes itself; its
   screens are the next bullet's**
   (`decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` §2–§9,
   §14 phase 1; Steven's approval of 2026-11-21, Q1–Q4 each as recommended).
@@ -2917,9 +2919,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   key-share lock on the group that row lock would wait on; `POST /gatherings`
   refuses the type at its field. **The Chat router, the sixteenth**
   (`api/chat.py`): `GET` and `POST /groups/{id}/chat` for the group's
-  members, each reading from the instant their membership began and only
-  while it lasts — leaving ends it, coming back is a new window, and the
-  admin's seat alone opens nothing; `GET` and `POST /gatherings/{id}/chat`
+  members, each reading from the instant their membership began — or the
+  whole chat while the group's past messages are open (the past-messages
+  bullet below) — and only while it lasts: leaving ends it, coming back is a
+  new window, and the admin's seat alone opens nothing; `GET` and `POST /gatherings/{id}/chat`
   for the invited tier (`_gathering_for_invited`), an outsider included,
   whenever invited; newest first by `(created_at, id)` with an opaque
   `before` cursor; a poll from `since` reaching back `CHAT_LOOKBACK` (10 s),
@@ -2955,7 +2958,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   minutes; the old instance serving during the pre-deploy names no post and
   never reads the new label. Reactions, what is new and typing are the
   bullet after next's. Not built: the *Added N photos* cards,
-  photos posted straight to the group, replies, the history switch,
+  photos posted straight to the group, replies,
   editing, alerts, search, an archived group's chat and export. Detail:
   `reference/backend/api-reference.md` 1.53.0, the Chat router;
   `reference/backend/database-schema.md` 2.44.0, migration 0038 and
@@ -2983,8 +2986,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   message never replaced by a live copy of itself. In the photos-only view
   the address asks nothing for the chat and is the not-found screen, as a
   404 on any of its reads or on a send is; a late answer for another place
-  draws nothing. **The notice** at the top is the group's approved line; on
-  a gathering, the line about who can see it for the group's members, read
+  draws nothing. **The notice** at the top is the group's approved line, one
+  of two by its past messages; on a gathering, the line about who can see it for the group's members, read
   again when a setting line arrives, and *Everyone invited to this
   gathering can read this chat.* for everyone else. **Sending** leaves the
   box open while a send waits, so a phone's keyboard stays up and what is
@@ -3260,23 +3263,49 @@ is Steven's call, not a session's: `.env` is Steven's file.
   version. Detail: `reference/backend/api-reference.md` 1.58.0;
   `reference/backend/media-pipeline.md` 1.37.0 §5.19;
   `reference/frontend/components.md` 1.67.0, the Photographs convention.
-- The published terms, and asking again (CK-112; version 9 since CK-115):
+- Past messages (CK-116; migration 0045; backend, the People page, the chat and
+  the terms): **a group's admin, and nobody else, may open its chat's past
+  messages to every member, and close them again; closed is the default**
+  (Steven's approval of 2026-12-24, Q1 (a), the whole chat; Hub
+  `decisions/2026-10-23-joining-a-group-and-co-admins.md` §6, BUILT for the
+  chat; database-schema decision 62). **`PUT /groups/{id}/chat-history`**
+  (`{"on"}`, strict) through `_group_for_admin`, the admin asked again under the
+  group's row lock: a change writes `groups.chat_history_opened_at` and
+  `chat_history_opened_by_person_id` (both or neither) and ONE line in the chat,
+  its instant taken under the lock; asking for what is already so writes nothing.
+  Every group body carries `chat_history_open`; who and when ride none.
+  **Reading and what is new are two windows** (`api/chat.py`): `_window_of`, asked
+  fresh at every request, answers every read, the reading place and a message's
+  own door; `_since_joining` answers the unread count, where a chat opens and
+  `GET /chats/new`, so opening the past makes nothing new for anyone. Leaving
+  still ends reading at once, and a gathering's chat is untouched. **The card**
+  (`components/PastMessages.tsx`) opens behind a step and closes in one press,
+  its switch never moving before the server answers. **A chat open meanwhile
+  follows its line, once a line**: on a close everything before it leaves the
+  page in the same render and the chat is read again; on an open the past is
+  added above with nothing on screen moving. **A migration, so the verifier is
+  owed on each deploy**: head 0045, 535. **Code from before 0045 cannot read a
+  chat that holds one of the two lines**, so a rollback past it downgrades the
+  migration too. Not built: opening the past for one person. Detail:
+  `reference/backend/api-reference.md` 1.63.0; `reference/frontend/components.md`
+  1.74.0, the Past messages convention.
+- The published terms, and asking again (CK-112; version 10 since CK-116):
   **the Terms of Service at `/tos` and the Privacy
   Policy at `/privacy`, accepted with one checkbox, and every account whose
   newest acceptance is older asked again after sign-in** (Steven's approvals
-  of 2026-12-09, 2026-12-10 and 2026-12-22; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  of 2026-12-09, 2026-12-10, 2026-12-22 and 2026-12-24; Hub `decisions/2026-08-31-private-alpha-scope.md`
   §3.1 and §4). **The pages** are the Hub drafts
-  `legal-drafts/terms-of-service-draft.md` 0.13.0 and
-  `privacy-policy-draft.md` 0.14.0 at `3998a01` — version 9, version 8's text
-  with sign-in codes — from the first section
+  `legal-drafts/terms-of-service-draft.md` 0.14.0 and
+  `privacy-policy-draft.md` 0.15.0 at `be6beb2` — version 10, version 9's text
+  with a group's past messages — from the first section
   to the last line, word for word; the operator is Paper Goose Co, LLC, doing
   business as CoveyKeep; the effective date, December 24, 2026, is
   `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
   agree to the Terms of Service, and I've read the Privacy Policy.*
-  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 9** on both sides, its
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 10** on both sides, its
   backend home `app/api/deps.py`; the validator still
   `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
-  person whose newest acceptance is not 9 with 403 `terms_not_accepted`,
+  person whose newest acceptance is not 10 with 403 `terms_not_accepted`,
   after the 401s and after the slide, the newest read in the statement that
   loads the person, so no request gains a statement;
   `get_auth_context_before_terms` serves exactly seven routes — `GET
@@ -3284,7 +3313,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
   `POST /gatherings/{id}/media/downloads` — and
   `tests/test_terms_acceptance.py` enumerates every route, so another is a
-  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 9}`,
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 10}`,
   a strict integer, one row when the newest is older and nothing when
   current, 204; a sign-in whose link carried a newer version than the
   person's newest writes it too. `/auth/me` carries `terms_current`. **The
@@ -3293,15 +3322,15 @@ is Steven's call, not a session's: `.env` is Steven's file.
   or download the photos you can see (the grid's run, one copy in
   `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
   and the three invitation landings draw it first, their tokens kept; the
-  first-load time zone capture waits for it. **After CK-115's push every dev
+  first-load time zone capture waits for it. **After CK-116's push every dev
   account meets the screen at its next visit, and after its merge every
-  production account**: every one accepted 1 to 8. **The deploy window**:
-  a new bundle on the old API shows no screen to an account at 8, and its
-  sign-in sends 9, a 422 until Render is live; an old bundle on the new API
+  production account**: every one accepted 1 to 9. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 9, and its
+  sign-in sends 10, a 422 until Render is live; an old bundle on the new API
   is refused 403 on nearly every request until the update notice's Reload,
-  and its sign-in sends 8, recorded truly. Detail:
-  `reference/backend/api-reference.md` 1.62.0;
-  `reference/frontend/components.md` 1.72.0, the terms convention.
+  and its sign-in sends 9, recorded truly. Detail:
+  `reference/backend/api-reference.md` 1.63.0;
+  `reference/frontend/components.md` 1.74.0, the terms convention.
 - The photo backup (CK-114; migration 0043; backend, both blueprints and the
   terms): **a copy of every photo's print-size layer in a private third
   bucket the worker alone reaches, written before the photo is `ready` and
@@ -3368,7 +3397,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   file's; never change it as a side effect of another change. **The
   rollback is that line set back to `console`**, which prints every
   message, real addresses, codes and links included, to the log and makes the
-  Privacy Policy false (version 9 says every email goes through Resend) —
+  Privacy Policy false (version 10 says every email goes through Resend) —
   a rollback that outlasts an incident owes the terms a new version. Console stays the code default,
   so a local run and the suite print.
 - **Verifying a deployed migration (CK-13.1):** a green deploy proves `alembic
@@ -3427,7 +3456,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
 - ⚠️ **A navigation in React Router 7 is a transition; an auth or session change made in the same handler is urgent and renders first, so a guarded route can redirect before the navigation lands — never clear a session in the same tick as navigating away from a guarded route.** `useNavigate()` ends in `MemoryRouter`'s / `BrowserRouter`'s location update, which both wrap in `React.startTransition` (unless `useTransitions === false`), so the new location is low-priority work; `clearToken()` notifies `lib/session.ts`'s listeners and `AuthProvider`'s subscriber calls `setStatus('signedOut')`, an urgent update. React renders the urgent update alone first — the route still the old one — so `RequireAuth` on that route sees signed-out, renders `<Navigate to="/" replace />`, and that navigation supersedes the pending one. From CK-8 to CK-76.1 `Settings.tsx::handleDelete` did exactly this — `navigate('/account-deleted')` then `clearToken()`, with a comment promising one batched render — and a person deleting their account landed on the sign-in form at `/` with no explanation (CK-76's observation 1, six samples; CK-75's checks had seen it and could not tell why). The lockfile has carried `react-router` 7.18.2 and React 19.2.8 since CK-6, so the batching was never real: nothing drove the deletion through the real route table with `RequireAuth` until `routes/account-deleted.test.tsx`, whose red run read `/`, the sign-in form and `signedOut`. Three rules. **(1)** A handler on a guarded route that must end the session navigates and does nothing else; the destination — an unguarded route — ends the session once it has rendered, on a one-shot signal carried in the navigation's state (`ACCOUNT_DELETED_SIGNAL`, `lib/accountDeleted.ts`), and spends the signal by replacing the entry's state, so a reload, Back or a later visit finds none; a direct visit to the destination never signs anyone out. **(2)** A signal in navigation state rides the history entry, which outlives the session it ends: it carries no id, no email and no token, ever (pinned as the exact object and by a source scan). **(3)** A test of a flow that crosses a guard renders the REAL route table with the REAL `AuthProvider` over the real session store — a component rendered alone under a fake context value cannot see the ordering, which is how `routes/settings.test.tsx`'s three stayed green beside the defect — and `useTransitions={false}` on the router is not the fix: it would make every navigation urgent to win one race. The same holds for `authFetch`'s 401 rule: a 401 arriving while a guarded route is on screen clears the token urgently and bounces, so the window between a deletion's 204 and the clear must hold no request (the test's server answers 401 to everything after the deletion, and the log holds nothing after `POST /me/delete`). (CK-76.1.)
 - ⚠️ **A catch-all route that navigates destroys the address it caught — a fragment-carried token included — so it renders and never redirects; and a backend that mints a URL into a route not yet built says only that the route doesn't exist yet, never where the link lands.** From CK-6 to CK-75.1 `App.tsx`'s last route was `<Route path="*" element={<Navigate to="/" replace />} />`: any address the running bundle had no route for was replaced with `/` — path, query and fragment — and `/` sent a signed-in person on to `/home`. Two faces of one line: a route the deploy did not have yet (CK-75's `/groups/invitations/accept#token=…`, which check `(jo)` watched lose its token on a CURRENT bundle, 2026-10-23) and a route a stale bundle did not have yet (`/plan` typed into an open tab at CK-74's checks showed Welcome until the update notice was taken). Since CK-75.1 the catch-all renders `routes/PageNotAvailable.tsx`, which never navigates, never reads the address, asks the one service-worker owner (`components/AppUpdateProvider.tsx`) for an update once on mount, and offers Reload when a newer version has taken control — the reload loads the same address, fragment intact, and the newer bundle routes it. Three rules. **(1)** The catch-all renders; nothing in it may navigate — no `Navigate`, no `navigate()`, no `window.location` assignment — and nothing in it may read, store, log or show the address (pinned by a source scan with comments stripped; the one `window.location` use is `.reload`). **(2)** A router docstring, a kickoff or a record that mints a URL into a route the frontend has not built says only that the route does not exist yet — never *lands on the not-found screen*, never *the `/plan` precedent*: CK-75's kickoff put that claim in two docstrings and three Hub documents, and the app had no such screen. **(3)** The service worker has ONE owner: `useRegisterSW` is called in `AppUpdateProvider.tsx` and nowhere else (pinned by a glob over every source file), `injectRegister` stays `null`, and a new reader of the update state goes through `useAppUpdate()`. Under tests the plugin's virtual module is aliased to an inert stub (`src/test-support/pwaRegister.ts`) in `vitest.config.ts`, because Vite's import analysis refuses an unresolvable import before any `vi.mock()` can intercept it — mock the id, never import the stub. (CK-75.1.)
 - ⚠️ **Checkout's Link is not a payment method the `allowed_payment_method_types` filter governs — and a Stripe parameter's documentation says what a session ACCEPTS, not what Checkout SHOWS.** CK-74.1 sent `allowed_payment_method_types: ["card"]` to turn Stripe Link off, on the strength of the SDK's own words: the key is *a filter on the dynamically computed set of eligible payment methods*, `link` is among its literals, so leaving `link` out would leave Link out. Check `(jh)` on the deploy (2026-10-22) measured otherwise: the filter worked as a filter — Cash App Pay, Klarna and Amazon Pay were gone — and Link stayed whole: the pre-ticked *Save my information with Link for faster checkout* box, the phone-number field beneath it, *By paying, you agree to Link's Terms and Privacy.* and the Link button in the wallet row. Link is a WALLET with a setting of its own — `wallet_options: {"link": {"display": "never"}}` (`SessionCreateParamsWalletOptionsLink.display`, *Specifies whether Checkout should display Link as a payment option*, `auto` or `never`) — which `checkout_url` sends since CK-74.2 beside the filter, the filter now standing as Steven's decision of 2026-10-22 in its own right. Three rules. **(1)** A Checkout change is not done until someone has LOOKED at the sandbox's Checkout page on a fresh throwaway: a probe against the installed SDK proves a parameter exists and what it accepts, never what the hosted page renders. `(jk)` was that look for this one, and it passed on 2026-10-22 — Link gone from Checkout, and *Bank* with it — so the fallback it held ready, the Dashboard's Link switch, was never needed. **(2)** Do not read a payment-method list's literals as the set of things Checkout can show: wallets ride other methods or carry settings of their own — Apple Pay and Google Pay ride `card` and appear in neither list, and Link appears in the `allowed_` list and is governed by `wallet_options` anyway. **(3)** A record that says a surface is off because the code sends a parameter is a claim about the code until a check confirms it on the deploy. CK-74.1's banner, §13 item 7 and DATA-HANDLING said Link was off from the day they were written while the deploy offered it to anyone who pressed Upgrade; CK-74.2 says so beside each of them under new banners rather than rewriting them, and the 1.76.0 entry (in `CLAUDE-history.md` since 1.88.0) stands as written. (CK-74.2.)
-- ⚠️ **`/tos` and `/privacy` are the published terms, version 9 since CK-115 (8 at CK-114, 7 at CK-112), and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/api/deps.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`; CK-114's: `D:\projects\temp\CK-114-work\compare-terms.py`, over the pages rendered by a throwaway test; CK-115's the same, in `CK-115-work`). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112; version 8, CK-114; version 9, CK-115.)
+- ⚠️ **`/tos` and `/privacy` are the published terms, version 10 since CK-116 (9 at CK-115, 8 at CK-114, 7 at CK-112), and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/api/deps.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`; CK-114's: `D:\projects\temp\CK-114-work\compare-terms.py`, over the pages rendered by a throwaway test; CK-115's and CK-116's the same, in `CK-115-work` and `CK-116-work`). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112; version 8, CK-114; version 9, CK-115; version 10, CK-116.)
 - ⚠️ **The API process configures ONLY the `covey-keep` logger namespace, never the root, and keeps `propagate` True — and until CK-73.1 it configured nothing, so every INFO line the API ever wrote was dropped.** The worker calls `logging.basicConfig(level=INFO, stream=sys.stdout)` in its own entry point (`app/worker.py::main`), which configures the ROOT; the web service has no entry point of its own — uvicorn imports `app.main` — and nothing in it ever configured logging, so Python's root sat at WARNING with no handler, every INFO record from `covey-keep.billing` (and from any other app logger) was dropped before it reached a stream, and WARNING/ERROR lines surfaced only through Python's last-resort handler on stderr. CK-73's check (iq) looked for the webhook's INFO line in Render's log and found uvicorn's access lines alone — the first time anyone had looked for an API INFO line at all. Since CK-73.1 `app/logging_setup.py::configure_logging`, called once at `app.main`'s import, sets the **`covey-keep` namespace** to INFO with ONE marked handler to stdout in the worker's format, idempotent (a reimport or uvicorn's reloader finds the mark and adds nothing). Two rules bind whoever touches it: **(1) never the root** — a root `basicConfig(level=INFO)` makes every library's INFO line visible too, and the `stripe` and `botocore` INFO lines carry request URLs, which is why storage.py and services/billing.py pin those loggers and why only our own namespace is turned on; **(2) never `propagate = False`** — the suite's `caplog` captures at the root, and CK-73's never-log pins ("no URL, no email, no payload in any log record, with the root at DEBUG") read `caplog.records`, so a namespace that stopped propagating would make every one of them pass VACUOUSLY over an empty list; in production the root has no handler (uvicorn configures only `uvicorn.*`, with `disable_existing_loggers: False`), so nothing is written twice. Two consequences: the worker must never import `logging_setup` (a namespace handler beside its root handler would write every worker line twice — its import graph does not load `app.main`, pinned since CK-59 and re-asserted at CK-73.1), and **turning a line on is a data-handling act** — every INFO-or-above call the web import graph reaches was enumerated at CK-73.1 (nine, all on `covey-keep.billing`, ids and plan names only), and a new logger under the namespace is visible on the deploy the moment it is written. A traceback is a record too — uvicorn logs an escaped exception's — so since CK-102's fix-ups every engine under `app/` is built with `hide_parameters=True`, which keeps a statement's parameters out of a database error's, and every `RequestValidationError` is answered by `app/refusals.py`, which drops the value FastAPI's own 422 repeats (`input`) BEFORE anything encodes it and writes ASCII, so no refusal can fail while it is written (both pinned); never answer one any other way. Since CK-107 asyncpg's own words are covered too: a text a route takes refuses a NUL or half a surrogate pair at its field, and an instant with no UTC instant at its (`app/text.py`), so neither reaches the database; and an error that escapes anyway is answered by `app/database_errors.py`, a fixed 500 inside CORS and one line naming its class, SQLSTATE, constraint, method and route template, never its text, its `DETAIL` or the path (all pinned). (CK-73.1.)
 - ⚠️ **A `StripeObject` is NOT a dict in stripe-python 16 — `.get()` and `.items` raise, and subscript is the one spelling.** The SDK's objects no longer subclass `dict`: at 16.0.0 `sub.get("customer")` raises `AttributeError: 'get' is a dict method, but a Subscription is not a dict`, and `sub.items` is refused the same way — so is any field whose name is a dict method's. Read a field as `sub["items"]` / `sub["customer"]` (a missing field is a `KeyError`) or by attribute where the name is safe (`sub.status`, `sub.id`); `services/billing.py::_field` is the one helper, and it is why `sync_subscription` never spells `.get`. Found by the first probe against the installed SDK, before any test ran — and the trap for a TEST is the mirror image: a stub that hands the upsert a plain `dict` passes where the real object fails, which is why every subscription a test hands it is built with the SDK's own `construct_from`, in the pinned API version's shape. (CK-73.)
 - ⚠️ **The lock is universal and must stay so — compile it with `uv pip compile --universal`, never with `pip freeze` or a platform-specific `pip-compile` on Windows, which drops `uvloop` from the Linux deploy.** `uvicorn[standard]` requires `uvloop` only where `sys_platform != 'win32'` (and not on cygwin or PyPy — read from the installed `uvicorn-0.53.0` METADATA), and `pytest` requires `colorama` only ON Windows; a resolve performed on this machine without `--universal` would omit the first and include the second with no marker, and Render would then build without the event loop uvicorn is deployed with — a lock that passes every local check and changes the production runtime. Since CK-72 `requirements.txt` carries environment markers (`uvloop==0.23.0 ; … sys_platform != 'win32'`, `cffi` and `pycparser` excluded on PyPy) so ONE file serves the Linux deploy and the Windows dev machine, and `tests/test_requirements_lock.py` fails if `uvloop` leaves the lock or loses its marker. Two companions: `uv` keeps the versions already in a lock, so a recompile after editing `requirements.in` moves nothing else — a version move is `--upgrade-package <name>`, deliberately, and its own reviewed change — and `requirements.txt` is never edited by hand (the header says how it was made; the test checks the shape of every line). The regeneration commands are in the Commands block. (CK-72.)
@@ -3525,20 +3554,21 @@ covey-keep/            # the code root (this repo)
 │       │   ├── ChatEntry.tsx         # a thread's entries: a message (chips, React, the picker, who reacted), Delete or Remove, a held row, a chat's own line
 │       │   ├── ChatPreview.tsx       # the Chat card, one row: the bubble and its dot, Chat, a line from the open read, Open chat; read again on the dot's turn
 │       │   ├── NewDot.tsx            # the dot: NewWords, its visually hidden words, and NewMark, its aria-hidden mark; drawn from lib/chatsNew.ts's store
-│       │   ├── useChat.ts            # a chat kept current: the open read, later pages, the check's pace, sending, reactions, typing, the reading place
+│       │   ├── useChat.ts            # a chat kept current: the open read, later pages, the check's pace, past messages opened or closed, sending, typing, the place
 │       │   ├── useChat.test.tsx      # the hook on fake timers under StrictMode, every answer given by hand
 │       │   ├── useChatRows.ts        # a chat's elements by message id (rows, React, chips, picker buttons), for focus and for the thread's place
 │       │   ├── useThreadScroll.ts    # where a thread stands: opens at the line or the newest, held still, the caller's send in view, the button's dot, seen
 │       │   ├── useVisualViewport.ts  # the part of the window that can be seen, a phone's keyboard aside
 │       │   ├── chatArrival.ts        # the context that tells a chat its <h1> is owed focus, where the drawer closed on it
 │       │   ├── OutsideInvitations.tsx # inviting people outside the group: the card (its switch never moved before the server answers; the turn-on step always, the turn-off step only when the preview names someone or something pending; the page's email form and Waiting on handed in) and the alert (Got it posts the dismissal once); after a failed change focus goes back where it can be tried again, and no move takes focus from outside the card or the alert (CK-93.1), on the shared hook since CK-94; reads only what the page hands it — the body decides
+│       │   ├── PastMessages.tsx      # the People page's Past messages card, the admin's: a step to open, one press to close; the switch waits for the server
 │       │   ├── InvitationStep.tsx    # the landings' step for an invitation sent elsewhere: Accept as {name}, or Sign out and use the invited address
 │       │   ├── InviteByEmail.tsx     # CK-25's email form and Waiting on, one copy for a standalone gathering's Invitations section and the outside card; Waiting on's list carries `.address-list`; the page holds the state and the handlers, and the field's and the button's refs (fieldRef, submitRef: where focus goes after an answer, CK-94); since CK-96 a failed Revoke's line beneath that row's Revoke, an alert, and each Revoke a ref
 │       │   ├── useFocusRequest.ts    # THE ONE FOCUS MECHANISM after an answer (CK-94, lifted from CK-93.1's card): requestFocus(target), the request held in state and spent after the render that draws its target, and only from the body or inside the act's section (mayTakeFocus); firstFieldWithError, useRefMap
 │       │   ├── useFocusRequest.test.tsx # the hook: state spent once after the render that draws its target, the container rule, the same target twice, a function target and container read when spent
 │       │   └── PhotoViewer.tsx       # the photo viewer, a modal dialog: the bar (Close, Full screen, Download), the web layer, the words and acts, the strip; TagList, LazyThumbnail
 │       ├── lib/           # API types, calls, copy and helpers, one module per subject
-│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 9, never renumbered
+│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 10, never renumbered
 │       │   ├── session.ts            # the session token in localStorage
 │       │   ├── timezone.ts           # IANA zone helpers: zone names, never offsets
 │       │   ├── datetime.ts           # wall clock ↔ instant in an explicit IANA zone (the profile zone); formatDay, formatWeekdayDay, formatTime, formatDayWithYear, badgeParts; formatInstantRange, When's line with its weekday
@@ -3566,6 +3596,8 @@ covey-keep/            # the code root (this repo)
 │       │   ├── covers.ts             # covers: the one-fetch read into a blob: URL, the cache, the change signal, set, clear, upload, every approved line
 │       │   ├── covers.test.ts        # the read, the cache, the session clearing, the upload's exact calls, the codes, the words as literals
 │       │   ├── groups.test.ts        # the flags, every call's codes, the copy
+│       │   ├── chatHistory.ts        # past messages: historyCard, the one read of the setting and the seat; the PUT's codes; the card's approved words
+│       │   ├── chatHistory.test.ts   # who gets the card, the call's codes, every word as a literal
 │       │   ├── groupJoining.ts       # joining's calls (acceptance, confirm_other_address optional), parked tokens, copy; the link's URL in share alone
 │       │   ├── groupJoining.test.ts  # no property holds the URL; the device is called inside the click
 │       │   ├── returnPath.ts         # the sign-in return: a same-origin relative path, never a fragment, fresh for 30 minutes
@@ -3608,15 +3640,15 @@ covey-keep/            # the code root (this repo)
 │       │   ├── Groups.tsx                   # `/groups`: the featured card and More groups, each card's count in people and the role kept whole; Try again landing on the <h1> or the new Try again (CK-96)
 │       │   ├── GroupNew.tsx                 # `/groups/new`: headed New group; one Name field and no type control; a refused create puts focus on the field or Start group (CK-94)
 │       │   ├── GroupDetail.tsx              # `/groups/:id`: the cover card, actions, Chat card, the strip, the photos in sections; never reads the members
-│       │   ├── GroupPeople.tsx              # `/groups/:id/people`: the crumb, People, Members and their acts, requests to join, invite people (the Pending invitations list carrying `.address-list`), rename, leave — moved from the group's page unchanged; after every act's answer focus where the Focus after an answer convention's table says, each step a group labelled by its sentence, never its destructive button (CK-94); since CK-96 its four Try agains landing on their headings or the new Try again, and a failed Revoke's line on its row
+│       │   ├── GroupPeople.tsx              # `/groups/:id/people`: the crumb, People, Members and their acts, requests to join, invite people (the Pending invitations list carrying `.address-list`), past messages, rename, leave — moved from the group's page unchanged; after every act's answer focus where the Focus after an answer convention's table says, each step a group labelled by its sentence, never its destructive button (CK-94); since CK-96 its four Try agains landing on their headings or the new Try again, and a failed Revoke's line on its row
 │       │   ├── GroupGatheringNew.tsx        # `/groups/:id/gatherings/new`: reads the group and its members, then GatheringNew with inGroup; Try again landing on the form's <h1> or the new Try again (CK-96)
 │       │   ├── GroupJoin.tsx                # `/groups/join`, signed in or out: the link's landing; asking to join is a press, never an opening; after an answer focus on Ask to join or the new screen's <h1>, Try again landing on the screen's <h1> (CK-96)
 │       │   ├── GroupInvitationAccept.tsx    # `/groups/invitations/accept`: opening accepts when sent to the caller, else the step; Try again
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
 │       │   ├── Settings.tsx                 # `/settings`: profile, Your plan where offered, sign-in email, passkeys, the delete card (asks for the link); focus
 │       │   ├── Plan.tsx                     # `/plan` where plans are offered, else the catch-all's screen: the plan, usage, the other plans, Checkout's wait
-│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 9 — the Hub draft at 3998a01 word for word (the Gotcha)
-│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 9 — the Hub draft at 3998a01 word for word, tables with header cells
+│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 10 — the Hub draft at be6beb2 word for word (the Gotcha)
+│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 10 — the Hub draft at be6beb2 word for word, tables with header cells
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
 │       │   ├── AccountDeletion.tsx          # `/account-deletion`: the link's page; the fragment read once and dropped, a preview, deletion on the press alone
 │       │   ├── AccountDeleted.tsx           # `/account-deleted`: ends the session once rendered, on the deletion's one-shot signal alone
@@ -3659,6 +3691,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── group-invitation-accept.test.tsx # the emailed group invitation's landing
 │       │   ├── group-join.test.tsx          # the link's landing: nothing sent before the press
 │       │   ├── group-people.test.tsx        # the People page by role: members, requests, invites, rename, leave — the group page's pins moved — the crumb, the order; a step found by its sentence (CK-94)
+│       │   ├── past-messages.test.tsx      # past messages, real route table: the card by seat, its step, refusals and focus; Approve's sentence; a chat under its reader
 │       │   ├── group-photos.test.tsx        # a group's photos in sections through the real route table: the head, the order, the join, the two heads, the count line, the preview, lazy mints, See all, the viewer's set and its refusals, viewing only, the history, the states, two groups, the reads
 │       │   ├── groups.test.tsx              # the Groups tab before Gatherings, the featured card and More groups, starting a group
 │       │   ├── invitation-other-address.test.tsx # the step on both landings, real route table: its words, Accept as, a failed Accept, Sign out, focus
@@ -3732,7 +3765,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── media.py             # uploads, reads, downloads, words, review, bins, dismiss; a group's photos; _visible_media the one audience; never imports ingest
 │   │   │   ├── co_hosts.py          # co-hosts: the host makes and removes them, a co-host steps down, the organisers read the list; a group's gathering's co-host a member (not_a_member)
 │   │   │   ├── covers.py            # covers: set, clear and upload (the organisers), confirm and read an upload (the uploader alone), the cover URL (the subject's read audience); the photograph FOR SHARE, then the subject's lock; no logger
-│   │   │   ├── groups.py            # groups: create, read, rename, members, co-admins, leave, remove, hand over; all on the person spine
+│   │   │   ├── groups.py            # groups: create, read, rename, members, co-admins, leave, remove, hand over, past messages; all on the person spine
 │   │   │   ├── group_links.py       # the group's link (derived, never stored), joining through it, approving and declining requests
 │   │   │   ├── group_invitations.py # emailed group invitations; acceptance admits directly, asking first when sent to another address
 │   │   │   ├── calendar.py          # the calendar: every date in a range of every gathering the caller hosts, co-hosts or is invited to, and one group's; the invited tier exactly; one statement; published_count through _visible_media, never photo_count; no logger
@@ -3750,7 +3783,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── destruction.py # mark_for_destruction (clears covers and words) and both sweeps; never imports ingest, processing, storage, botocore
 │   │   │   ├── download_limit.py # each person's download links in the last hour: in memory alone, 1,000; check and record one step; no logger
 │   │   │   ├── email.py       # the two-mode email adapter, a coroutine; the provider's call in a worker thread; is_reserved_address: a reserved address prints
-│   │   │   ├── group_chat.py  # a group's chat container (made under the group's row lock), the join and setting lines; models, sqlalchemy
+│   │   │   ├── group_chat.py  # a group's chat container (made under the group's row lock), the lines a chat writes itself; models, sqlalchemy
 │   │   │   ├── group_links.py # whether a group's link is live: one test for the link routes and sign-up; never logs, never stores a token
 │   │   │   ├── groups.py      # the person-spine group writes: the deletion leg's succession, a group gathering's invitation and place rows; joining clears from_outside
 │   │   │   ├── ingest.py      # worker-only: the claim service, the publish transaction (the backup first), the destruction ladder, the backup pass
@@ -3780,7 +3813,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
 │   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction stamps), PostReaction, ChatReadPosition (a place)
 │   │       └── next_step.py    # the next-step suggestion tables
-│   ├── alembic/             # migrations; head 0044, applied by the API's pre-deploy step alone
+│   ├── alembic/             # migrations; head 0045, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
 │   │   ├── env.py         # the async env, its engine hiding parameters; fileConfig keeps app loggers enabled; no include_object hook
 │   │   ├── script.py.mako # a new migration's template
@@ -3828,9 +3861,10 @@ covey-keep/            # the code root (this repo)
 │   │       ├── 0041_account_deletion_requests.py # account_deletion_requests: a person's id, a token's hash and three times (CK-109)
 │   │       ├── 0042_account_invitations_and_the_group_link_on_a_sign_in.py # account_invitations; magic_link_tokens.group_link_id (CK-111)
 │   │       ├── 0043_media_backed_up_at.py # media.backed_up_at: when a photo's backup was written, nothing backfilled (CK-114)
-│   │       └── 0044_a_sign_in_code_on_the_sign_in_record.py # magic_link_tokens.code_hash and code_attempts, nothing backfilled (CK-115)
+│   │       ├── 0044_a_sign_in_code_on_the_sign_in_record.py # magic_link_tokens.code_hash and code_attempts, nothing backfilled (CK-115)
+│   │       └── 0045_a_groups_past_messages_opened_to_its_members.py # groups.chat_history_opened_at and _by_person_id, two post_kind labels (CK-116)
 │   ├── scripts/             # operator scripts, run from backend/
-│   │   ├── verify_schema.py         # the read-only verifier: head 0044, 528 assertions; run after every migration on Render
+│   │   ├── verify_schema.py         # the read-only verifier: head 0045, 535 assertions; run after every migration on Render
 │   │   ├── invite_first_account.py  # the first account's invitation: one row on a y, refused once a real account exists; run once at the cutover
 │   │   ├── restore_from_backup.py   # the photo backup's check and restore, in a worker's Shell: --check changes nothing; --apply asks once
 │   │   ├── verify_email_delivery.py # sends one message, no link, to an inbox the operator types; run from the Render Web Shell after a key or DNS change
@@ -3856,6 +3890,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_chat.py                  # the chat: who reads each kind and from when, sending, the poll's lookback, removing and the hold, the limit
 │       ├── test_chat_0039.py             # 0039's round trip and INFO line; the verifier's nine shape and eight data lines, each red on its plant
 │       ├── test_chat_container.py        # the group's chat container: made with the group or on first use, one under a race, refused elsewhere
+│       ├── test_chat_history.py          # past messages: the admin's PUT, each window open and closed, what is new, the lines, the races, 0045, the verifier
 │       ├── test_chat_reactions.py        # reactions: the seven kinds, who may, idempotent, item and poll, a memorial's; removal and deletion
 │       ├── test_chat_reading.py          # how far a person has read: the mark, open and after, what counts, chats/new by seat, every path that ends a reading
 │       ├── test_chat_schema.py           # migration 0038's round trip and its INFO line; the verifier's chat lines, each red on its plant
