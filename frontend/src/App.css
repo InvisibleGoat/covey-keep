@@ -2422,7 +2422,7 @@ body.viewer-open {
   color: var(--pg-text);
 }
 
-/* Three matted prints, as if laid on a table. */
+/* Three matted prints, as if laid on a table, in the app's own mat. */
 .auth-art {
   position: relative;
   width: 100%;
@@ -2433,9 +2433,9 @@ body.viewer-open {
 .print {
   position: absolute;
   margin: 0;
-  padding: 6px;
+  padding: var(--mat);
   border: 1px solid var(--pg-surface-edge);
-  border-radius: 6px;
+  border-radius: 8px;
   background: var(--pg-surface);
   box-shadow: var(--ck-lift);
 }
@@ -2444,7 +2444,7 @@ body.viewer-open {
   width: 100%;
   height: 100%;
   object-fit: cover;
-  border-radius: 3px;
+  border-radius: calc(8px - var(--mat));
 }
 
 .print.p1 {
@@ -2486,11 +2486,6 @@ body.viewer-open {
     justify-self: center;
     max-width: 620px;
     height: min(460px, 58dvh);
-  }
-
-  .auth-split .print {
-    padding: 10px;
-    border-radius: 8px;
   }
 
   .auth-split .auth-brand {

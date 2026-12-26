@@ -92,6 +92,10 @@ test('the mat (CK-106): 4px, and the pictures inside it at the card’s corner l
     expect(ruleOf(selector), selector).toContain(inner)
   }
   expect(css.split(inner)).toHaveLength(5)
+  // The sign-in prints wear the same mat at every width (Steven, 2026-12-26).
+  expect(ruleOf('.print')).toContain('padding: var(--mat);')
+  expect(ruleOf('.print img')).toContain('border-radius: calc(8px - var(--mat));')
+  expect(css).not.toContain('.auth-split .print {')
   // The thumbnail's ring and its button keep the photo radius.
   expect(ruleOf('.media-thumb')).toContain('border-radius: var(--r-photo);')
   expect(ruleOf('.auth-screen .media-thumb-button')).toContain('border-radius: var(--r-photo);')
@@ -375,7 +379,7 @@ test('the sign-in lockup: the heading is still the product name, and every image
   for (const image of images) expect(image.getAttribute('alt')).toBe('')
   expect(container.querySelector('.auth-art')?.getAttribute('aria-hidden')).toBe('true')
   expect(screen.queryAllByRole('img')).toHaveLength(0)
-  // The prints, in order, the middle one Steven's of 2026-12-24 (CK-115.1).
+  // The prints, in order, the middle one Steven's of 2026-12-26 (CK-116.1).
   expect(Array.from(container.querySelectorAll('.print img')).map((img) => img.getAttribute('src'))).toEqual([
     '/img/string-lights-print.webp',
     '/img/holiday-table-print.webp',
