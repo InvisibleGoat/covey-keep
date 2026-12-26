@@ -78,9 +78,12 @@ LATER = "later@example.com"  # joins after the words were written
 
 # THE PINS MOVED at CK-104, with their reason: an item carries its reactions
 # (`[]` on a line and on a held message), and a poll who is typing.
-ITEM_KEYS = {"id", "kind", "created_at", "author", "body", "removed", "reactions"}
-READ_KEYS = {"items", "older", "as_of", "may_moderate"}
-POLL_KEYS = {"items", "removed", "truncated", "as_of", "may_moderate", "typing"}
+# And at CK-117, with theirs: an item says which place it is from and whether
+# the caller may take it out; every answer says what the timeline rests on.
+ITEM_KEYS = {"id", "kind", "created_at", "author", "body", "removed", "reactions", "place", "may_remove"}
+SAID_KEYS = {"view", "main_chat", "photos"}
+READ_KEYS = {"items", "older", "as_of", "may_moderate"} | SAID_KEYS
+POLL_KEYS = {"items", "removed", "truncated", "as_of", "may_moderate", "typing"} | SAID_KEYS
 
 
 def _now() -> datetime:

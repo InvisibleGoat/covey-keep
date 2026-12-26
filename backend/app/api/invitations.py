@@ -117,6 +117,7 @@ from app.models import (
     Person,
 )
 from app.security import hash_token
+from app.services.chat_timeline import hidden_now, note_shown_again
 from app.services.email import send_email
 from app.services.retention import purge_stale
 from app.text import Text
@@ -772,6 +773,7 @@ async def _accept_into_group_gathering(
         await db.commit()
         return {"status": "already_accepted", "gathering_id": str(gathering_id)}
     member = await db.scalar(select(member_of(person_id, group_id)))
+    was_hidden = await hidden_now(db, gathering_id)
     had_place = (
         await db.execute(
             delete(GatheringMemberPlace).where(
@@ -793,6 +795,7 @@ async def _accept_into_group_gathering(
             index_where=GatheringInvitation.person_id.is_not(None),
         )
     )
+    await note_shown_again(db, gathering_id, was_hidden)
     await db.commit()
     return {"status": "accepted", "gathering_id": str(gathering_id)}
 

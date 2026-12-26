@@ -366,6 +366,15 @@ class Gathering(Base):
     outside_invitations_by_person_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey("people.id"), nullable=True, deferred=True, deferred_raiseload=True
     )
+    # 0046 (CK-117) — when this gathering last stopped being hidden from
+    # someone; NULL if it never was. Read for one thing: a message from before
+    # it was a link in the group's chat, so passing it there was not reading
+    # it (services/chat_timeline.py). In no body, and never an edit of the
+    # gathering. Deferred, as the setting above is: nothing that loads a whole
+    # gathering needs it.
+    shown_again_at: Mapped[Optional[datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True, deferred=True, deferred_raiseload=True
+    )
     # 0010 (CK-16) — stamped on every successful PATCH, the people.updated_at
     # precedent: the column arrives with the phase that makes the row mutable.
     updated_at: Mapped[Optional[datetime]] = mapped_column(

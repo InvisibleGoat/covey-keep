@@ -20,6 +20,12 @@
 // as the loaded end nears (Sentinel), each entry seen told to the hook as the
 // reading place, who is typing in the header, and a live message's reactions
 // — one panel open at a time in the thread, never beside a step.
+//
+// THE TIMELINE (CK-117): what stands in the thread is a row (lib/timeline.ts):
+// a message, with its place's name above it where it is another place's; a
+// hidden place's link; or someone's photos, which open the photo viewer over
+// the chat. A chat opened at one message lights it for a moment and gives it
+// focus; one opened to answer gives the box focus.
 import {
   Fragment,
   useCallback,
@@ -51,9 +57,11 @@ import {
   GO_TO_NEWEST_NEW,
   groupChatLine,
   groupNotice,
+  isLink,
   isMessage,
   lineWords,
   localDay,
+  mainChatNotice,
   messageLabel,
   MESSAGES,
   NEW_MESSAGES,
@@ -72,7 +80,6 @@ import {
   stillToSend,
   TRY_AGAIN,
   typingLine,
-  type ChatItem,
   type ChatPlace,
   type ReactionKind,
   type SendRefusal,
@@ -80,14 +87,16 @@ import {
 import type { CoverBody } from '../lib/covers'
 import { effectiveZone } from '../lib/datetime'
 import { groupLine, outsideFlags } from '../lib/outsideInvitations'
+import { rowsOf, type PhotoEntry, type Row } from '../lib/timeline'
 import { ChatArrivalContext } from './chatArrival'
-import { ChatLine, ChatMessage, ChatStep, HeldRow, type ReactPress, type WhoState } from './ChatEntry'
+import { ChatLine, ChatMessage, ChatStep, HeldRow, PlaceLink, type ReactPress, type WhoState } from './ChatEntry'
+import { ChatPhotos, ChatPhotoViewer } from './ChatPhotos'
 import { Cover } from './Cover'
 import { EmojiButton } from './EmojiPanel'
 import { Icon } from './Icons'
 import { useChat, type Chat, type ChatSubject } from './useChat'
 import { useChatRows } from './useChatRows'
-import { useFocusRequest, type FocusSource } from './useFocusRequest'
+import { mayTakeFocus, useFocusRequest, type FocusSource } from './useFocusRequest'
 import { useThreadScroll } from './useThreadScroll'
 import { hasKeyboard } from './keyboard'
 import { useVisualViewport } from './useVisualViewport'
@@ -96,6 +105,8 @@ import { useVisualViewport } from './useVisualViewport'
 const SAID_ONE_BY_ONE = 3
 // The box grows to this and then scrolls in itself.
 const BOX_MAX = 140
+// How long the message a chat was opened at stays lit.
+const LIT_MS = 2600
 
 // What the header and the notice say. `group` is the group a line may name:
 // the chat's own, or the gathering's for its members alone; `open` whether a
@@ -141,8 +152,17 @@ function describe(subject: ChatSubject): Described {
   }
 }
 
-export function ChatView({ place }: { place: ChatPlace }) {
-  const chat = useChat(place)
+export function ChatView({
+  place,
+  at = null,
+  reply = false,
+}: {
+  place: ChatPlace
+  // The message to open at, and whether to open with the box ready.
+  at?: string | null
+  reply?: boolean
+}) {
+  const chat = useChat(place, at)
   const { status, subject } = chat
   const visible = useVisualViewport()
   const described = subject === null ? null : describe(subject)
@@ -209,7 +229,7 @@ export function ChatView({ place }: { place: ChatPlace }) {
           <Link to={groups ? '/groups' : '/gatherings'}>{groups ? 'Back to your groups' : 'Back to your gatherings'}</Link>
         </>
       )}
-      {open && <OpenChat chat={chat} subject={subject} described={described} heading={heading} />}
+      {open && <OpenChat chat={chat} subject={subject} described={described} heading={heading} reply={reply} />}
     </main>
   )
 }
@@ -248,31 +268,40 @@ function OpenChat({
   subject,
   described,
   heading,
+  reply,
 }: {
   chat: Chat
   subject: ChatSubject
   described: Described
   heading: RefObject<HTMLHeadingElement | null>
+  reply: boolean
 }) {
+  // As it was opened: the photo viewer's own history entry carries another state.
+  const [ready] = useState(reply)
   const { person } = useAuth()
   const zone = effectiveZone(person?.timezone)
   const me = person?.display_name ?? null
-  const { entries, older, earlier, newer, later, mayModerate, now, remove, showEarlier, showLater, typing } = chat
+  const { entries, older, earlier, newer, later, mayModerate, now, photos, remove, showEarlier, showLater, typing } = chat
   const { name, line, notice, group, open: pastOpen, to, id, cover } = described
 
   const byId = useMemo(() => new Map(entries.map((item) => [item.id, item])), [entries])
   // What this build can say: a setting line with no group to name draws
   // nothing, and takes no day line with it.
   const drawn = useMemo(
-    () => entries.filter((item) => isMessage(item) || lineWords(item, group) !== null),
-    [entries, group],
+    () =>
+      rowsOf(
+        entries.filter((item) => isMessage(item) || isLink(item) || lineWords(item, group) !== null),
+        photos,
+        zone,
+      ),
+    [entries, photos, group, zone],
   )
   const firstOfDay = useMemo(() => firstOfEachDay(drawn, zone), [drawn, zone])
-  // The entry the New messages line stands above: the one it names, or the
+  // The row the New messages line stands above: the one it names, or the
   // first after it where that one isn't drawn.
   const unreadAt = chat.line
   const lineAbove = useMemo(
-    () => (unreadAt === null ? null : (drawn.find((item) => compareEntries(item, unreadAt) >= 0)?.id ?? null)),
+    () => (unreadAt === null ? null : (drawn.find((row) => compareEntries(row, unreadAt) >= 0)?.id ?? null)),
     [drawn, unreadAt],
   )
 
@@ -293,6 +322,7 @@ function OpenChat({
       toNewest: chat.toNewest,
       newer,
       reached: chat.reached,
+      landed: chat.landed,
     },
     rows.row.get,
     chat.markSeen,
@@ -309,6 +339,42 @@ function OpenChat({
     },
     [requestFocus],
   )
+
+  // --- the message it was opened at (CK-117): lit for a moment, and focus on
+  // it, unless the box is to be ready.
+
+  const { landed } = chat
+  const [lit, setLit] = useState(landed)
+  useEffect(() => {
+    if (landed === null) return
+    const target = rows.row.get(landed)
+    if (!ready && target !== null && mayTakeFocus(null)) {
+      target.tabIndex = -1
+      target.focus({ preventScroll: true })
+    }
+    const timer = setTimeout(() => setLit(null), LIT_MS)
+    return () => clearTimeout(timer)
+  }, [landed, ready, rows])
+
+  // --- the photos (CK-117): the entry whose viewer is open, over the chat
+
+  const [viewing, setViewing] = useState<{ entry: PhotoEntry; mediaId: string; opener: HTMLElement } | null>(null)
+  const onPhoto = useCallback(
+    (entry: PhotoEntry, mediaId: string, opener: HTMLElement) => setViewing({ entry, mediaId, opener }),
+    [],
+  )
+  // Focus goes back to the picture pressed once the page is no longer inert,
+  // or to the thread where it has gone.
+  const photoOpener = useRef<HTMLElement | null>(null)
+  useEffect(() => {
+    if (viewing !== null) {
+      photoOpener.current = viewing.opener
+      return
+    }
+    const opener = photoOpener.current
+    photoOpener.current = null
+    if (opener !== null) (opener.isConnected ? opener : thread.current)?.focus({ preventScroll: true })
+  }, [viewing])
 
   // --- a held message, shown
 
@@ -562,6 +628,53 @@ function OpenChat({
     )
   }, [earlier, moveFocus])
 
+  function drawEntry({ item, named }: Row & { kind: 'entry' }) {
+    return item.removed !== null ? (
+      <HeldRow
+        item={item}
+        zone={zone}
+        now={now}
+        shown={shown.has(item.id)}
+        rows={rows}
+        onToggle={onToggle}
+      />
+    ) : isMessage(item) ? (
+      <ChatMessage
+        item={item}
+        zone={zone}
+        act={actOn(item, mayModerate)}
+        named={named}
+        lit={lit === item.id}
+        rows={rows}
+        onAct={onAct}
+        open={panel === item.id}
+        busy={waiting.has(item.id)}
+        line={rxLine?.id === item.id ? rxLine.line : null}
+        who={panel === item.id && who?.id === item.id ? who.state : undefined}
+        me={me}
+        onReactOpen={onReactOpen}
+        onReact={onReact}
+        onPanelKey={onPanelKey}
+      >
+        {step !== null && stepAct !== null && step.id === item.id && (
+          <ChatStep
+            item={item}
+            act={stepAct}
+            busy={step.phase !== 'asking'}
+            line={step.line}
+            stepRef={stepGroup}
+            redRef={redButton}
+            hadFocus={hadFocus}
+            onConfirm={() => void confirm(item.id)}
+            onKeep={() => keep(item.id)}
+          />
+        )}
+      </ChatMessage>
+    ) : (
+      <ChatLine words={lineWords(item, group, pastOpen) ?? ''} rowRef={rows.row.ref(item.id)} />
+    )
+  }
+
   return (
     <>
       <header className="chatbar">
@@ -589,6 +702,9 @@ function OpenChat({
           }}
         >
           <p className="notice">{notice}</p>
+          {chat.mainChat !== null && group !== null && (
+            <p className="notice">{mainChatNotice(group, chat.mainChat)}</p>
+          )}
           {older && (
             <div ref={earlierPlace} className="earlier">
               <button
@@ -614,55 +730,27 @@ function OpenChat({
           {drawn.length === 0 && !older && <p className="nothing">{NO_MESSAGES}</p>}
           {drawn.length > 0 && (
             <ul ref={list} className="msgs">
-              {drawn.map((item) => (
-                <Fragment key={item.id}>
-                  {lineAbove === item.id && (
+              {drawn.map((row) => (
+                <Fragment key={row.id}>
+                  {lineAbove === row.id && (
                     <li ref={newLine} className="newline">
                       {NEW_MESSAGES}
                     </li>
                   )}
-                  {firstOfDay.has(item.id) && <li className="dayline">{dayLine(item.created_at, zone, now)}</li>}
-                  {item.removed !== null ? (
-                    <HeldRow
-                      item={item}
+                  {firstOfDay.has(row.id) && <li className="dayline">{dayLine(row.created_at, zone, now)}</li>}
+                  {row.kind === 'link' || row.kind === 'photosLink' ? (
+                    <PlaceLink row={row} rowRef={rows.row.ref(row.id)} />
+                  ) : row.kind === 'photos' ? (
+                    <ChatPhotos
+                      entry={row.entry}
+                      named={row.named}
+                      name={row.entry.place?.name ?? name}
                       zone={zone}
-                      now={now}
-                      shown={shown.has(item.id)}
-                      rows={rows}
-                      onToggle={onToggle}
+                      rowRef={rows.row.ref(row.id)}
+                      onOpen={onPhoto}
                     />
-                  ) : isMessage(item) ? (
-                    <ChatMessage
-                      item={item}
-                      zone={zone}
-                      act={actOn(item, mayModerate)}
-                      rows={rows}
-                      onAct={onAct}
-                      open={panel === item.id}
-                      busy={waiting.has(item.id)}
-                      line={rxLine?.id === item.id ? rxLine.line : null}
-                      who={panel === item.id && who?.id === item.id ? who.state : undefined}
-                      me={me}
-                      onReactOpen={onReactOpen}
-                      onReact={onReact}
-                      onPanelKey={onPanelKey}
-                    >
-                      {step !== null && stepAct !== null && step.id === item.id && (
-                        <ChatStep
-                          item={item}
-                          act={stepAct}
-                          busy={step.phase !== 'asking'}
-                          line={step.line}
-                          stepRef={stepGroup}
-                          redRef={redButton}
-                          hadFocus={hadFocus}
-                          onConfirm={() => void confirm(item.id)}
-                          onKeep={() => keep(item.id)}
-                        />
-                      )}
-                    </ChatMessage>
                   ) : (
-                    <ChatLine words={lineWords(item, group, pastOpen) ?? ''} rowRef={rows.row.ref(item.id)} />
+                    drawEntry(row)
                   )}
                 </Fragment>
               ))}
@@ -713,8 +801,19 @@ function OpenChat({
           forgetLost={chat.forgetLost}
           settled={chat.settled}
           typed={chat.typed}
+          ready={ready}
         />
       </div>
+      {viewing !== null && (
+        <ChatPhotoViewer
+          entry={viewing.entry}
+          gatheringId={viewing.entry.place?.id ?? id}
+          title={viewing.entry.place?.name ?? name}
+          mediaId={viewing.mediaId}
+          zone={zone}
+          onClose={() => setViewing(null)}
+        />
+      )}
     </>
   )
 }
@@ -745,7 +844,7 @@ function Sentinel({ thread, onNear }: { thread: RefObject<HTMLElement | null>; o
   return <div ref={element} className="sentinel" aria-hidden="true" />
 }
 
-function firstOfEachDay(items: ChatItem[], zone: string): ReadonlySet<string> {
+function firstOfEachDay(items: readonly { id: string; created_at: string }[], zone: string): ReadonlySet<string> {
   const first = new Set<string>()
   let last: string | null = null
   for (const item of items) {
@@ -777,12 +876,15 @@ function Composer({
   forgetLost,
   settled,
   typed,
+  ready,
 }: {
   name: string
   send: Chat['send']
   forgetLost: Chat['forgetLost']
   settled: Chat['settled']
   typed: Chat['typed']
+  // Opened to answer: the box has focus from the start.
+  ready: boolean
 }) {
   const [words, setWords] = useState('')
   const [sending, setSending] = useState(false)
@@ -801,6 +903,9 @@ function Composer({
     box.current?.setSelectionRange(caret.current, caret.current)
     caret.current = null
   }, [words])
+  useEffect(() => {
+    if (ready) box.current?.focus({ preventScroll: true })
+  }, [ready])
   useEffect(() => {
     const onResize = () => fit(box.current)
     window.addEventListener('resize', onResize)

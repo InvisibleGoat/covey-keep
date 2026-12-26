@@ -22,9 +22,14 @@
 // seen and later than what the person had reached when it opened, or a gap
 // below), and each entry seen — its foot inside the view,
 // or the whole view filled by it, with the tab visible.
+//
+// SINCE CK-117 what stands in the thread is a ROW (lib/timeline.ts): a
+// message, a hidden place's link, or someone's photos. A link in view is
+// reached as its newest message; photos reach nothing and carry no dot. A
+// chat opened at one message opens with it a third of the way down.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
-import { compareEntries, type ChatItem } from '../lib/chat'
-import type { Position } from './useChat'
+import { compareEntries, type Position } from '../lib/chat'
+import { isNewsFromSomeoneElse, reachedBy, type Row } from '../lib/timeline'
 
 // The newest is in view while its foot is within this of the view's foot.
 const NEAR = 48
@@ -32,7 +37,7 @@ const NEAR = 48
 const ROUNDING = 0.5
 
 export interface Drawn {
-  entries: ChatItem[]
+  entries: Row[]
   // How many first reads have landed: the thread places itself on each.
   opened: number
   // Moves with the caller's own send, `sent` its message.
@@ -44,6 +49,8 @@ export interface Drawn {
   newer: boolean
   // What the person had reached when the chat opened: never new to them.
   reached: Position | null
+  // The message it was opened at (CK-117), or null.
+  landed: string | null
 }
 
 export interface ThreadView {
@@ -62,10 +69,6 @@ interface Place {
 }
 
 const QUIET: ThreadView = { jump: false, dot: false }
-
-function fromSomeoneElse(item: ChatItem): boolean {
-  return item.kind === 'message' && item.removed === null && !item.author.is_self
-}
 
 function tabVisible(): boolean {
   return typeof document === 'undefined' || document.visibilityState !== 'hidden'
@@ -123,7 +126,7 @@ export function useThreadScroll(
       if (!footIn && below === entries.length) below = n
       if (looking && (footIn || (box.top <= top + ROUNDING && box.bottom >= bottom - ROUNDING))) {
         seenIds.current.add(id)
-        newestSeen = id
+        newestSeen = reachedBy(entries[n]) ?? newestSeen
       }
     }
     if (below === entries.length) below = n
@@ -144,7 +147,7 @@ export function useThreadScroll(
           .slice(below)
           .some(
             (item) =>
-              fromSomeoneElse(item) &&
+              isNewsFromSomeoneElse(item) &&
               !seenIds.current.has(item.id) &&
               (now.reached === null || compareEntries(item, now.reached) > 0),
           ),
@@ -184,9 +187,17 @@ export function useThreadScroll(
     const element = thread.current
     const mark = newLine.current
     if (element === null) return
+    const { landed } = latest.current
+    const target = place.current !== null || landed === null ? null : row(landed)
+    if (target !== null) {
+      const box = target.getBoundingClientRect()
+      const above = Math.max(0, (element.clientHeight - box.height) / 3)
+      element.scrollTop += box.top - element.getBoundingClientRect().top - above
+      return
+    }
     if (mark === null) return toFoot()
     element.scrollTop += mark.getBoundingClientRect().top - element.getBoundingClientRect().top
-  }, [thread, newLine, toFoot])
+  }, [thread, newLine, row, toFoot])
 
   // The caller's own message: the whole of it where it fits, its foot at the
   // view's foot; its top at the view's top where it is taller than the view.

@@ -4,6 +4,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { clearToken, setToken } from './session'
 import {
+  actOn,
   backTo,
   canDraw,
   cardNews,
@@ -27,9 +28,12 @@ import {
   groupNotice,
   heldWords,
   HIDE_IT,
+  isLink,
   KEEP_IT,
   lineWords,
   linkPieces,
+  linkWords,
+  mainChatNotice,
   mergeChat,
   messageLabel,
   MESSAGES,
@@ -41,6 +45,7 @@ import {
   newMessages,
   ONLY_MEMBERS,
   OPEN_CHAT,
+  placeLabel,
   PREVIEW_FAILED,
   previewTime,
   readEarlier,
@@ -50,6 +55,7 @@ import {
   removeLine,
   removeMessage,
   removeSentence,
+  replyIn,
   SEND,
   sendLine,
   sendMessage,
@@ -58,6 +64,7 @@ import {
   spoken,
   stillToSend,
   unreadWords,
+  VIEW,
   type ChatItem,
   type ChatList,
 } from './chat'
@@ -1247,5 +1254,74 @@ describe('the Chat card’s line (CK-106)', () => {
       expect(cardNews(page([]), storeNew, LA, at)).toEqual({ fresh: false, lead: 'No messages yet.', newest: '' })
       expect(cardNews(page(lines), storeNew, LA, at)).toEqual({ fresh: false, lead: 'No messages yet.', newest: '' })
     }
+  })
+})
+
+describe('a group’s chat as its timeline (CK-117)', () => {
+  const PLACE = { id: 'x-1', name: 'Christmas Eve' }
+  const msg = (id: string, over: Partial<ChatItem> = {}): ChatItem => ({
+    id,
+    kind: 'message',
+    created_at: '2026-11-24T17:05:00Z',
+    author: { display_name: 'Leo Brandt', is_self: false },
+    body: `words of ${id}`,
+    removed: null,
+    ...over,
+  })
+  const link = (id: string, fresh: boolean, created_at = '2026-11-24T18:00:00Z') =>
+    msg(id, { kind: 'link', author: { display_name: '', is_self: false }, body: null, created_at, place: PLACE, new: fresh })
+  const page = (items: ChatItem[], over: Record<string, unknown> = {}) => ({
+    items,
+    older: null,
+    as_of: '2026-11-24T20:00:00Z',
+    may_moderate: false,
+    ...over,
+  })
+  const news = (items: ChatItem[], over: Record<string, unknown> = {}, isNew = false) =>
+    cardNews(page(items, over), isNew, 'UTC', Date.parse('2026-11-24T20:00:00Z'))
+
+  it('says the words as they are', () => {
+    expect(placeLabel('Christmas Eve')).toBe('In Christmas Eve. Open its chat.')
+    expect(replyIn('Christmas Eve')).toBe('Reply in Christmas Eve')
+    expect(VIEW).toBe('View')
+    expect(linkWords('Dad’s 60th', 1, 1)).toBe('New message in Dad’s 60th, a hidden gathering')
+    expect(linkWords('Dad’s 60th', 3, 3)).toBe('3 new messages in Dad’s 60th, a hidden gathering')
+    expect(linkWords('Dad’s 60th', 5, 2)).toBe('2 new messages in Dad’s 60th, a hidden gathering')
+    expect(linkWords('Dad’s 60th', 1, 0)).toBe('1 message in Dad’s 60th, a hidden gathering')
+    expect(linkWords('Dad’s 60th', 5, 0)).toBe('5 messages in Dad’s 60th, a hidden gathering')
+    expect(mainChatNotice('The Marlowe Family', 'full')).toBe(
+      "Messages here also show in The Marlowe Family's chat, to the people who can read them here.",
+    )
+    expect(mainChatNotice('The Lees', 'link')).toBe(
+      "This gathering is hidden from someone. The Lees' chat shows only a link to it.",
+    )
+  })
+
+  it('a link is drawn, and only with its place', () => {
+    expect(isLink(link('a', true))).toBe(true)
+    expect(canDraw(link('a', true))).toBe(true)
+    expect(canDraw({ ...link('a', true), place: null })).toBe(false)
+  })
+
+  it('what may be done to one is said for each, and once for all by an older API', () => {
+    expect(actOn(msg('a', { may_remove: false }), true)).toBeNull()
+    expect(actOn(msg('a', { may_remove: true }), false)).toBe('remove')
+    expect(actOn(msg('a'), true)).toBe('remove')
+    expect(actOn(msg('a'), false)).toBeNull()
+    expect(actOn(msg('a', { may_remove: true, author: { display_name: 'Ann Mercer', is_self: true } }), false)).toBe('delete')
+    expect(actOn(link('a', true), true)).toBeNull()
+  })
+
+  it('an arrival from another place says where, and a link nothing of what was said', () => {
+    expect(spoken(msg('a', { place: PLACE }), null)).toBe('In Christmas Eve. Leo Brandt: words of a')
+    expect(spoken(link('a', true), null)).toBe('New message in Christmas Eve, a hidden gathering')
+  })
+
+  it('the Chat card counts no link and names nobody where one is the newest', () => {
+    expect(news([msg('a'), link('b', true)], { unread: 0 })).toEqual({ fresh: false, lead: NO_NEW_MESSAGES, newest: '' })
+    expect(news([msg('a'), link('b', true)], { unread: 1 })).toEqual({ fresh: true, lead: '1 new message', newest: '' })
+    // One older than the newest message says nothing at all.
+    expect(news([link('b', true, '2026-11-24T16:00:00Z'), msg('a')], { unread: 0 }).newest).toMatch(/Leo Brandt/)
+    expect(news([link('b', true)], { unread: 0 })).toEqual({ fresh: false, lead: NO_NEW_MESSAGES, newest: '' })
   })
 })

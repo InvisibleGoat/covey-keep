@@ -694,8 +694,9 @@ CODELESS_LABEL = "no tries are counted on a sign-in record that has no code"
 
 def test_the_verifier_counts_seven_lines_more():
     assert len(SHAPE) + 3 == NEW_LINES
-    # CK-116's seven on past messages (tests/test_chat_history.py) since: 535.
-    assert VERIFIER_TOTAL == 521 + NEW_LINES + 7 == 535
+    # Since: CK-116's seven on past messages (tests/test_chat_history.py), 535,
+    # and CK-117's ten on the timeline (tests/test_chat_timeline.py), 545.
+    assert VERIFIER_TOTAL == 521 + NEW_LINES + 7 + 10 == 545
 
 
 def _tally(red: tuple[str, ...] = ()) -> str:

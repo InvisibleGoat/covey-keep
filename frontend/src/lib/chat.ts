@@ -14,6 +14,12 @@
 // live copy of itself, and a check never adding something older than what is
 // loaded.
 //
+// A GROUP'S CHAT IS ITS TIMELINE (CK-117): beside its own, the messages of
+// every place of the group whose chat the reader can read, each saying which
+// (`place`); a hidden place's as a link, with no words, no writer and no
+// reaction in the answer. Whether one can be removed is said for each item.
+// How they and the photos stand together is lib/timeline.ts's.
+//
 // NOTHING IS STORED ON THE DEVICE and nothing is logged: no words, no name and
 // no chat's id leave the page's own memory.
 import { authFetch } from './api'
@@ -56,6 +62,28 @@ export interface ChatItem {
   // count null in a memorial's chat. Absent from a line, a held message and
   // an older API's answer — and then no chip and no React is drawn.
   reactions?: Reaction[] | null
+  // CK-117, each optional because an older API answers without it. The place
+  // of the group this is from, null for the chat's own; whether the caller may
+  // take it out; and on a link, whether it is new to them in its own chat.
+  place?: ItemPlace | null
+  may_remove?: boolean
+  new?: boolean
+}
+
+// A chat with a door of its own that belongs to a group: today a gathering's.
+export interface ItemPlace {
+  id: string
+  name: string
+}
+
+// What every read says beside its items since CK-117: an opaque word for the
+// places of the group the caller can read and which of them are hidden, null
+// in a place's own chat; how the group's chat shows this place, for its
+// members alone; and an opaque word for the photos beside the messages.
+export interface ChatSaid {
+  view?: string | null
+  main_chat?: 'full' | 'link' | null
+  photos?: string
 }
 
 // The seven kinds, Like first and then the server's own order.
@@ -76,8 +104,10 @@ export interface WhoReacted {
 // The first read, each page back and each page on, oldest first. `newer`,
 // `first_unread`, `unread` and `typing` are CK-104's, and optional because an
 // older API answers without them.
-export interface ChatPage {
+export interface ChatPage extends ChatSaid {
   items: ChatItem[]
+  // The message asked for, where the page was opened at one (CK-117).
+  at?: string | null
   older: string | null
   newer?: string | null
   first_unread?: string | null
@@ -88,7 +118,7 @@ export interface ChatPage {
 }
 
 // A check: what is new or changed since, and the ids that left.
-export interface ChatChanges {
+export interface ChatChanges extends ChatSaid {
   items: ChatItem[]
   removed: string[]
   truncated: boolean
@@ -111,7 +141,7 @@ export const CHAT_HOLD_MS = 30 * 86_400_000
 
 // --- the merge -----------------------------------------------------------------
 
-type Position = { created_at: string; id: string }
+export type Position = { created_at: string; id: string }
 
 export interface ChatList {
   byId: ReadonlyMap<string, ChatItem>
@@ -180,7 +210,7 @@ export function compareEntries(a: Position, b: Position): number {
   )
 }
 
-function oldestOf(items: ChatItem[]): Position | null {
+export function oldestOf(items: ChatItem[]): Position | null {
   return items.reduce<ChatItem | null>(
     (oldest, item) => (oldest === null || compareEntries(item, oldest) < 0 ? item : oldest),
     null,
@@ -301,30 +331,36 @@ export function isSettingLine(item: ChatItem): boolean {
 export function isHistoryLine(item: ChatItem): boolean {
   return item.kind === HISTORY_OPENED || item.kind === HISTORY_CLOSED
 }
+// A hidden place's message, in the group's chat: where, when, and no more.
+export function isLink(item: ChatItem): item is ChatItem & { place: ItemPlace } {
+  return item.kind === 'link' && item.place != null
+}
 export function canDraw(item: ChatItem): boolean {
-  return isMessage(item) || item.kind === 'joined' || isSettingLine(item) || isHistoryLine(item)
+  return isMessage(item) || isLink(item) || item.kind === 'joined' || isSettingLine(item) || isHistoryLine(item)
 }
 
 // The word a message carries in the chat: Delete on the reader's own, Remove
 // on anyone else's for whoever runs it, none otherwise — never on a line, and
-// never on a held message. `may_moderate` is the server's, on each answer.
+// never on a held message. Since CK-117 the server says it for each item: a
+// gathering's message in the group's chat is its host's and co-hosts' to
+// remove, whoever runs the group. An older API says it once for the answer.
 export type Act = 'delete' | 'remove'
 
 export function actOn(item: ChatItem, mayModerate: boolean): Act | null {
   if (!isMessage(item) || item.removed !== null) return null
   if (item.author.is_self) return 'delete'
-  return mayModerate ? 'remove' : null
+  return (item.may_remove ?? mayModerate) ? 'remove' : null
 }
 
 // --- the calls -----------------------------------------------------------------
 
 export type ChatAnswer<T> = { status: 'ok'; value: T } | { status: 'notFound' } | { status: 'failed' }
 
-function chatPath(place: ChatPlace): string {
+export function chatPath(place: ChatPlace): string {
   return place.kind === 'group' ? `/groups/${place.id}/chat` : `/gatherings/${place.id}/chat`
 }
 
-async function readAnswer<T>(
+export async function readAnswer<T>(
   path: string,
   notFound: (status: number) => boolean,
   init?: RequestInit,
@@ -347,9 +383,9 @@ export function readNewest(place: ChatPlace, limit?: number): Promise<ChatAnswer
   return readAnswer<ChatPage>(`${chatPath(place)}${query}`, (status) => status === 404 || status === 422)
 }
 
-export function readEarlier(place: ChatPlace, before: string): Promise<ChatAnswer<ChatPage>> {
+export function readEarlier(place: ChatPlace, before: string, limit?: number): Promise<ChatAnswer<ChatPage>> {
   return readAnswer<ChatPage>(
-    `${chatPath(place)}?before=${encodeURIComponent(before)}`,
+    `${chatPath(place)}?before=${encodeURIComponent(before)}${limit === undefined ? '' : `&limit=${limit}`}`,
     (status) => status === 404,
   )
 }
@@ -358,6 +394,12 @@ export function readEarlier(place: ChatPlace, before: string): Promise<ChatAnswe
 // reached and what stands before it, or the newest page where there is none.
 export function readOpen(place: ChatPlace): Promise<ChatAnswer<ChatPage>> {
   return readAnswer<ChatPage>(`${chatPath(place)}?open=true`, (status) => status === 404 || status === 422)
+}
+
+// The page around one message (CK-117), or as `readOpen` where it isn't shown
+// here.
+export function readAt(place: ChatPlace, id: string): Promise<ChatAnswer<ChatPage>> {
+  return readAnswer<ChatPage>(`${chatPath(place)}?at=${encodeURIComponent(id)}`, (status) => status === 404)
 }
 
 // The page after a cursor, toward the newest.
@@ -690,7 +732,40 @@ export function daysLeftWords(removedAt: string, now: number): string | null {
 // they are, or a line's own.
 export function spoken(item: ChatItem, group: string | null, open = false): string | null {
   if (item.removed !== null) return null
-  return isMessage(item) ? `${atStart(item.author.display_name)}: ${item.body ?? ''}` : lineWords(item, group, open)
+  if (isLink(item)) return linkWords(item.place.name, 1, item.new === true ? 1 : 0)
+  if (!isMessage(item)) return lineWords(item, group, open)
+  const words = `${atStart(item.author.display_name)}: ${item.body ?? ''}`
+  return item.place ? `In ${item.place.name}. ${words}` : words
+}
+
+// --- the words: CK-117's kickoff, approved by Steven on 2026-12-26 ----------------
+
+export const VIEW = 'View'
+
+// The line above a place's message, read out: the name alone is drawn.
+export function placeLabel(name: string): string {
+  return `In ${name}. Open its chat.`
+}
+export function replyIn(name: string): string {
+  return `Reply in ${name}`
+}
+
+// A hidden place's messages: how many are new to the reader where any is, and
+// how many there are once they are read there.
+export function linkCount(count: number, fresh: number): string {
+  if (fresh > 0) return fresh === 1 ? 'New message' : `${fresh} new messages`
+  return count === 1 ? '1 message' : `${count} messages`
+}
+export function linkWords(name: string, count: number, fresh: number): string {
+  return `${linkCount(count, fresh)} in ${name}, a hidden gathering`
+}
+
+// At the top of a group's gathering's chat, for the group's members alone: how
+// the group's chat shows it.
+export function mainChatNotice(group: string, how: 'full' | 'link'): string {
+  return how === 'full'
+    ? `Messages here also show in ${possessive(group)} chat, to the people who can read them here.`
+    : `This gathering is hidden from someone. ${possessive(group)} chat shows only a link to it.`
 }
 
 // --- the words: CK-105's kickoff, approved by Steven on 2026-11-26 ----------------
@@ -850,6 +925,8 @@ export function newestWords(author: ChatItem['author'], time: string): string {
 // the read has one; no live message at all; the store's word with no number; the
 // quiet line. The newest is the newest live message in the page — never a line,
 // never a held one — and is known only while nothing newer is past the page.
+// A hidden place's link names nobody (CK-117): where one is the newest, so
+// does the line.
 export interface CardNews {
   fresh: boolean
   lead: string
@@ -863,11 +940,13 @@ function unreadOf(page: { unread?: unknown }): number {
 
 export function cardNews(page: ChatPage, storeNew: boolean, zone: string, now: number): CardNews {
   const live = page.items.filter((item) => item.removed === null && isMessage(item))
-  const last = newerOf(page) === null ? live.at(-1) : undefined
+  const links = page.items.filter(isLink)
+  const covered = links.some((link) => live.length === 0 || compareEntries(link, live[live.length - 1]) > 0)
+  const last = newerOf(page) === null && !covered ? live.at(-1) : undefined
   const newest = last === undefined ? '' : newestWords(last.author, previewTime(last.created_at, zone, now))
   const count = unreadOf(page)
   if (count > 0) return { fresh: true, lead: unreadWords(count), newest }
-  if (live.length === 0) return { fresh: false, lead: NO_MESSAGES, newest: '' }
+  if (live.length === 0 && links.length === 0) return { fresh: false, lead: NO_MESSAGES, newest: '' }
   if (storeNew) return { fresh: true, lead: NEW_MESSAGES, newest }
   return { fresh: false, lead: NO_NEW_MESSAGES, newest }
 }

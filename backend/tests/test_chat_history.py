@@ -556,9 +556,10 @@ async def test_a_press_that_waited_out_a_hand_over_is_the_groups_404_and_writes_
 
 def test_a_membership_is_compared_with_a_post_in_one_place_alone():
     """`Membership.created_at` is named beside a post in api/chat.py's two
-    definitions and nowhere else in the app: the reading window, and what is
-    new. A third would be a place that never hears of an open chat, or one
-    that calls the past new."""
+    definitions, in the timeline's one, and nowhere else in the app: the
+    reading window, what is new, and since CK-117 whether the group's chat
+    could have shown a gathering's message as it was passed. Another would be
+    a place that never hears of an open chat, or one that calls the past new."""
     found = set()
     for path in APP.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -571,7 +572,11 @@ def test_a_membership_is_compared_with_a_post_in_one_place_alone():
             beside_a_post = path.name == "chat.py" or any(owner == "Post" for owner, _ in named)
             if ("Membership", "created_at") in named and beside_a_post:
                 found.add(f"{path.name}::{function.name}")
-    assert found == {"chat.py::_window_of", "chat.py::_since_joining"}
+    assert found == {
+        "chat.py::_window_of",
+        "chat.py::_since_joining",
+        "chat_timeline.py::read_in_the_groups_chat",
+    }
 
 
 async def test_nothing_about_it_is_logged(client, capsys, db_session_factory, caplog):
@@ -631,7 +636,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
         await _set(client, cast.admin, cast.group_id, on)
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0045",
+        "head": "0046",
         "columns": {
             "chat_history_opened_at YES timestamp with time zone",
             "chat_history_opened_by_person_id YES uuid",
@@ -660,7 +665,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
 
 
 def test_the_verifier_counts_seven_lines_more():
-    assert VERIFIER_TOTAL == 528 + NEW_LINES == 535
+    assert VERIFIER_TOTAL == 528 + NEW_LINES + 10 == 545
 
 
 async def test_the_verifiers_lines_pass_and_each_fails_on_its_plant(client, capsys, db_session_factory):

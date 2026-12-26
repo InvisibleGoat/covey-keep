@@ -259,8 +259,9 @@ def test_the_script_takes_nothing_on_the_command_line_and_names_no_logger():
 def test_the_verifier_counts_eight_lines_more():
     # And since: CK-114's five on the photo backup (tests/test_backup.py), 521,
     # and CK-115's seven on the sign-in code (tests/test_sign_in_codes.py), 528;
-    # CK-116's seven on past messages (tests/test_chat_history.py), 535.
-    assert VERIFIER_TOTAL == 508 + NEW_LINES + 5 + 7 + 7 == 535
+    # CK-116's seven on past messages (tests/test_chat_history.py), 535; CK-117's
+    # ten on the timeline (tests/test_chat_timeline.py), 545.
+    assert VERIFIER_TOTAL == 508 + NEW_LINES + 5 + 7 + 7 + 10 == 545
 
 
 def _assert_green() -> str:

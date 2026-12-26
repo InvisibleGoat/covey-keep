@@ -2,7 +2,7 @@ from datetime import datetime
 from typing import Optional
 from uuid import UUID
 
-from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, Index, SmallInteger, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, created_at_col, uuid_pk
@@ -45,6 +45,9 @@ class Post(Base):
             "AND (removed_at IS NULL) = (removed_by_person_id IS NULL)",
             name="removed_iff_removed",
         ),
+        CheckConstraint(
+            "hidden_when_sent IS NULL OR kind = 'message'", name="hidden_stamp_on_a_message"
+        ),
         # The read, newest first, and paging (the chat's one statement).
         Index("ix_posts_gathering_id_created_at_id", "gathering_id", "created_at", "id"),
         # The rate limit's count: one person's messages in the last minute.
@@ -82,7 +85,27 @@ class Post(Base):
     reactions_updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # Whether its gathering was hidden from anyone as this message was sent
+    # (CK-117, migration 0046; services/chat_timeline.py), written by the send
+    # under a lock on the gathering's row and never changed after. It is about
+    # the message and not a person, and is in no body. NULL is a message from
+    # before the group's chat was its timeline, or a line, and never shows in
+    # the group's chat from another place.
+    hidden_when_sent: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
     created_at: Mapped[datetime] = created_at_col()
+
+
+class ChatTimeline(Base):
+    """The moment a group's chat began to show what its gatherings hold
+    (CK-117, migration 0046): one row, written by the migration and read for
+    the photos, whose rows carry no stamp of their own. Older ones stay on
+    their gathering's page. No row means no photo shows, never all of them."""
+
+    __tablename__ = "chat_timeline"
+    __table_args__ = (CheckConstraint("id = 1", name="one_row"),)
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, autoincrement=False)
+    starts_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
 
 
 class PostReaction(Base):

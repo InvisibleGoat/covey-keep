@@ -82,9 +82,10 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # eight on the first account's invitations (tests/test_first_account.py) to 516;
 # CK-114's five on the photo backup (tests/test_backup.py) to 521; CK-115's
 # seven on the sign-in code (tests/test_sign_in_codes.py) to 528; CK-116's
-# seven on past messages (tests/test_chat_history.py) to 535.
+# seven on past messages (tests/test_chat_history.py) to 535; CK-117's ten on
+# the timeline (tests/test_chat_timeline.py) to 545.
 assert 458 + NEW_LINES == 484
-assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 + 7 == 535
+assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 + 7 + 10 == 545
 
 
 async def _sql(db_session_factory, sql: str, params: dict | None = None) -> None:
@@ -173,7 +174,7 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
     # being 0040, at CK-109, the head being 0041, and at CK-111, 0042.
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0045",
+        "head": "0046",
         "columns": {"kind:NO", "body:YES", "removed_by_person_id:YES"},
         "post_kind": 1,
         "label": 1,
@@ -190,6 +191,7 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
             "ck_posts_body_iff_message",
             "ck_posts_body_length",
             "ck_posts_removed_iff_removed",
+            "ck_posts_hidden_stamp_on_a_message",  # CK-117's, at the head
         },
     }
 

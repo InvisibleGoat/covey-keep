@@ -180,7 +180,7 @@ BOTH_INDEXES = {"ix_gatherings_keeper_account_id", "ix_groups_keeper_account_id"
 # `magic_link_tokens.code_hash` and `code_attempts`, and touches neither;
 # 0045, CK-116, adds `groups.chat_history_opened_at` and who opened it, with
 # their CHECK, and two labels on `post_kind`, and touches neither.)
-HEAD = "0045"
+HEAD = "0046"
 
 
 async def test_0024_round_trip_backfills_the_count_and_the_downgrade_is_genuine(

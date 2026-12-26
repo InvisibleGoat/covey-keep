@@ -37,6 +37,18 @@
 // while the tab is hidden, a failed one dropped, and one still owed sent with
 // keepalive as the tab is hidden or the page goes. Nothing on opening: what
 // stands above the line is reached already.
+//
+// THE PLACES A GROUP'S CHAT SHOWS (CK-117): every answer carries `view`, one
+// opaque word for which of the group's places the caller can read here and
+// which of them are hidden. When it moves, what is loaded is read again whole —
+// from the newest back past where it began — and swapped in one render with
+// the photos beside it, so nothing they may no longer read stays, and what is
+// still theirs stays where it was on the screen.
+//
+// THE PHOTOS (CK-117) are read by range beside the messages loaded, and taken
+// whole in place of what was there: when a check's `photos` word moves, and
+// when the range does. Only those inside the range are ever shown. A read that
+// fails is asked again after the next check.
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   canDraw,
@@ -50,13 +62,16 @@ import {
   HISTORY_CLOSED,
   HISTORY_OPENED,
   isHistoryLine,
+  isLink,
   isSettingLine,
   MARK_GAP_MS,
   markRead,
   mergeChat,
   newerOf,
+  oldestOf,
   placeKey,
   readAfter,
+  readAt,
   readChatGathering,
   readEarlier,
   readNewest,
@@ -67,29 +82,46 @@ import {
   steadyTyping,
   TYPING_FRESH_MS,
   typingOf,
+  type ChatAnswer,
   type ChatChange,
   type ChatItem,
   type ChatList,
   type ChatPage,
   type ChatPlace,
+  type ChatSaid,
+  type Position,
   type ReactionKind,
   type SendRefusal,
 } from '../lib/chat'
 import { clearOpenChat } from '../lib/chatsNew'
 import { viewOf, type GatheringWithOccurrences } from '../lib/gatherings'
 import { readGroup, type Group } from '../lib/groups'
+import {
+  photosWithin,
+  readChatPhotos,
+  type PhotoAnswer,
+  type PhotoAnswerItem,
+  type PhotoRange,
+} from '../lib/timeline'
 
 export type ChatSubject =
   | { kind: 'group'; group: Group }
   | { kind: 'gathering'; gathering: GatheringWithOccurrences }
 
-export type Position = { created_at: string; id: string }
+// A page of a reading again: the most one answer holds.
+const AGAIN_PAGE = 100
 
 export interface ChatSnapshot {
   key: string
   status: 'loading' | 'loaded' | 'failed' | 'notFound'
   subject: ChatSubject | null
   entries: ChatItem[]
+  // The photos beside them, inside what is loaded (CK-117).
+  photos: PhotoAnswerItem[]
+  // The message the chat was opened at, where it was asked for one and has it.
+  landed: string | null
+  // How the group's chat shows this place, for the group's members alone.
+  mainChat: 'full' | 'link' | null
   // Whether there is a page before what is loaded, and how asking for it goes.
   older: boolean
   earlier: 'idle' | 'loading' | 'failed'
@@ -151,6 +183,9 @@ function blank(place: ChatPlace): ChatSnapshot {
     status: 'loading',
     subject: null,
     entries: [],
+    photos: [],
+    landed: null,
+    mainChat: null,
     older: false,
     earlier: 'idle',
     newer: false,
@@ -178,9 +213,9 @@ type First =
 // The first read. A group's: the group and its chat, together. A gathering's:
 // the gathering first, and the chat only where the view is the full one — in
 // the photos-only view nothing is asked, and there is no chat at this address.
-async function readFirst(place: ChatPlace): Promise<First> {
+async function readFirst(place: ChatPlace, at: string | null): Promise<First> {
   if (place.kind === 'group') {
-    const [group, chat] = await Promise.all([readGroup(place.id), readOpen(place)])
+    const [group, chat] = await Promise.all([readGroup(place.id), readOpenedAt(place, at)])
     if (group.status === 'notFound' || chat.status === 'notFound') return { status: 'notFound' }
     if (group.status !== 'loaded' || chat.status !== 'ok') return { status: 'failed' }
     return { status: 'ok', subject: { kind: 'group', group: group.value }, page: chat.value }
@@ -188,9 +223,42 @@ async function readFirst(place: ChatPlace): Promise<First> {
   const gathering = await readChatGathering(place.id)
   if (gathering.status !== 'ok') return gathering
   if (!viewOf(gathering.value.caller_view).full) return { status: 'notFound' }
-  const chat = await readOpen(place)
+  const chat = await readOpenedAt(place, at)
   if (chat.status !== 'ok') return chat
   return { status: 'ok', subject: { kind: 'gathering', gathering: gathering.value }, page: chat.value }
+}
+
+// At one message where the address names one (CK-117), and as ever where it
+// doesn't, or names nothing that can be asked for.
+async function readOpenedAt(place: ChatPlace, at: string | null): Promise<ChatAnswer<ChatPage>> {
+  if (at !== null) {
+    const answer = await readAt(place, at)
+    if (answer.status !== 'failed') return answer
+  }
+  return readOpen(place)
+}
+
+function viewIn(body: ChatSaid): string | null {
+  return typeof body.view === 'string' ? body.view : null
+}
+function wordIn(body: ChatSaid): string | null {
+  return typeof body.photos === 'string' ? body.photos : null
+}
+function mainChatIn(body: ChatSaid): ChatSnapshot['mainChat'] {
+  return body.main_chat === 'full' || body.main_chat === 'link' ? body.main_chat : null
+}
+function landedIn(page: ChatPage): string | null {
+  return typeof page.at === 'string' && page.items.some((item) => item.id === page.at) ? page.at : null
+}
+
+// What is loaded, from its beginning to its end; no end at the side where
+// there is nothing more.
+function rangeOf(list: ChatList): PhotoRange {
+  const entries = list.newer === null ? [] : entriesOf(list)
+  return {
+    from: list.older === null ? null : (list.from?.created_at ?? null),
+    to: entries[entries.length - 1]?.created_at ?? null,
+  }
 }
 
 // Where the line stands on a first read, as the server answered.
@@ -226,7 +294,11 @@ function sameNames(a: string[], b: string[]): boolean {
   return a.length === b.length && a.every((name, at) => name === b[at])
 }
 
-export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => void): ChatSession {
+export function openChat(
+  place: ChatPlace,
+  publish: (snapshot: ChatSnapshot) => void,
+  at: string | null = null,
+): ChatSession {
   let closed = false
   let snapshot = blank(place)
   let list = EMPTY_CHAT
@@ -251,6 +323,17 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   let olderOwed = false
   let groupOwed = false
   let groupReads = 0
+  // The places shown here, as the last answer taken said (`view`), and whether
+  // what is loaded is still to be read again since they changed.
+  let view: string | null = null
+  let againOwed = false
+  // The photos: the newest word for them, null from an API that has none;
+  // those held, and the range and word they were read for; whether a read of
+  // them is out.
+  let word: string | null = null
+  let held: PhotoAnswerItem[] = []
+  let heldFor = ''
+  let photosOut = false
   // What the caller sent while a fresh first read was on its way.
   let sentSince: ChatItem[] | null = null
   let lost: { words: string; before: ReadonlySet<string>; found: boolean; settling: boolean } | null = null
@@ -289,11 +372,48 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   function show(patch: Partial<ChatSnapshot> = {}) {
     emit({
       entries: entriesOf(list).filter(canDraw),
+      photos: photosWithin(held, rangeOf(list)),
       older: list.older !== null,
       newer: list.newer !== null,
       ...patch,
     })
     settleLost()
+    void followPhotos()
+  }
+
+  function askedFor(range: PhotoRange, of: string | null): string {
+    return `${view} ${of} ${range.from} ${range.to}`
+  }
+
+  // The photos of what is loaded, read where they are not those held. One read
+  // at a time; one asked for before the list was replaced is let go.
+  async function followPhotos(): Promise<void> {
+    if (word === null || photosOut || moved()) return
+    const range = rangeOf(list)
+    if (heldFor === askedFor(range, word)) return
+    const asked = generation
+    photosOut = true
+    const answer = await readChatPhotos(place, range)
+    photosOut = false
+    if (moved()) return
+    if (asked !== generation) return followPhotos()
+    if (answer.status !== 'ok') return
+    hold(answer.value, range)
+    show()
+  }
+
+  function hold(photos: PhotoAnswer, range: PhotoRange) {
+    word = photos.photos
+    held = photos.entries
+    heldFor = askedFor(range, word)
+  }
+
+  // The photos beside a page about to be shown, so both are drawn at once;
+  // null where there is no word for them, or they couldn't be read.
+  async function photosFor(next: ChatList, of: string | null): Promise<PhotoAnswer | null> {
+    if (of === null) return null
+    const answer = await readChatPhotos(place, rangeOf(next))
+    return answer.status === 'ok' ? answer.value : null
   }
 
   function setTyping(names: string[]) {
@@ -308,6 +428,8 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     const { words, before, settling } = lost
     for (const item of list.byId.values()) {
       if (!item.author.is_self || item.body !== words || item.removed !== null || before.has(item.id)) continue
+      // Said in another place, and only shown here.
+      if (item.place) continue
       lost.found = true
       lost = null
       // While the send itself waits, it ends as any send does; after, the box
@@ -321,13 +443,14 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   function over() {
     clearTimer()
     list = EMPTY_CHAT
+    held = []
     lost = null
     inView = null
     emit({ ...blank(place), status: 'notFound' })
   }
 
   async function first() {
-    const answer = await readFirst(place)
+    const answer = await readFirst(place, at)
     if (closed) return
     if (answer.status === 'notFound') return over()
     if (answer.status === 'failed') return emit({ status: 'failed' })
@@ -335,7 +458,13 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     asOf = page.as_of
     generation += 1
     const line = lineOf(page)
-    list = mergeChat(EMPTY_CHAT, { type: 'first', items: page.items, older: page.older, newer: newerOf(page) })
+    const opening = mergeChat(EMPTY_CHAT, { type: 'first', items: page.items, older: page.older, newer: newerOf(page) })
+    const photos = await photosFor(opening, wordIn(page))
+    if (closed) return
+    view = viewIn(page)
+    word = wordIn(page)
+    list = opening
+    if (photos !== null) hold(photos, rangeOf(opening))
     marked = later(marked, beforeLine(list, line))
     show({
       status: 'loaded',
@@ -343,6 +472,8 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       mayModerate: page.may_moderate,
       line,
       reached: reachedAt(list, line),
+      landed: landedIn(page),
+      mainChat: mainChatIn(page),
       opened: snapshot.opened + 1,
       typing: steadyTyping([], typingOf(page)),
       now: Date.now(),
@@ -376,8 +507,8 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     owed = false
     const served = waiting
     waiting = []
-    let outcome = freshOwed ? await fresh() : await check()
-    while (outcome === 'ok' && freshOwed && !moved()) outcome = await fresh()
+    let outcome = freshOwed ? await fresh() : againOwed ? await again() : await check()
+    while (outcome === 'ok' && (freshOwed || againOwed) && !moved()) outcome = freshOwed ? await fresh() : await again()
     if (outcome === 'ok' && olderOwed && !moved()) outcome = await findOlder()
     inFlight = false
     for (const serve of served) serve()
@@ -424,6 +555,12 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       groupOwed = true
       return 'ok'
     }
+    if (viewIn(value) !== view) {
+      againOwed = true
+      return 'ok'
+    }
+    word = wordIn(value)
+    if (mainChatIn(value) !== snapshot.mainChat) emit({ mainChat: mainChatIn(value) })
     const known = list.byId
     asOf = value.as_of
     const keep = new Set([...reactedAt].filter(([, at]) => at >= begun).map(([id]) => id))
@@ -436,6 +573,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     })
     if (value.items.length === 0 && value.removed.length === 0 && next.byId.size === list.byId.size) {
       emit({ now: Date.now() })
+      void followPhotos()
       return 'ok'
     }
     const brought = value.items.filter((item) => !known.has(item.id) && next.byId.get(item.id) === item)
@@ -444,6 +582,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     const line = newHistoryLine(value.items)
     const closes = line !== null && line.kind !== HISTORY_OPENED
     list = closes ? mergeChat(next, { type: 'closed', line }) : next
+    if (closes) held = photosWithin(held, { from: line.created_at, to: null })
     if (line !== null) followHistory(line)
     show({
       now: Date.now(),
@@ -515,6 +654,7 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     for (;;) {
       if (moved() || asked !== generation) return 'ok'
       if (answer.status !== 'ok') return answer.status
+      if (placesMoved(answer.value)) return 'ok'
       const { items, older } = answer.value
       const before = items.filter((item) => oldest === undefined || compareEntries(item, oldest) < 0)
       if (before.length > 0 || older === null) {
@@ -524,6 +664,68 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       }
       answer = await readEarlier(place, older)
     }
+  }
+
+  // The places shown here have changed since what is loaded was read: it is
+  // read again, and the answer that said so is not taken.
+  function placesMoved(value: ChatSaid): boolean {
+    if (viewIn(value) === view) return false
+    againOwed = true
+    return true
+  }
+
+  // Everything loaded, read again: the pages from the newest back past where
+  // it began, a gap below filled on the way. A change in the middle of it
+  // begins it again.
+  async function again(): Promise<Landed> {
+    const asked = generation
+    const until = list.from
+    sentSince = []
+    const stop = <T>(outcome: T): T => {
+      sentSince = null
+      return outcome
+    }
+    let answer = await readNewest(place, AGAIN_PAGE)
+    let newest: ChatPage | null = null
+    let items: ChatItem[] = []
+    let older: string | null = null
+    for (;;) {
+      if (moved() || asked !== generation) return stop('ok')
+      if (answer.status !== 'ok') return stop(answer.status)
+      const page: ChatPage = answer.value
+      if (page.may_moderate !== snapshot.mayModerate) {
+        runsChanged(page.may_moderate)
+        return stop('ok')
+      }
+      if (newest !== null && viewIn(page) !== viewIn(newest)) {
+        newest = null
+        items = []
+        answer = await readNewest(place, AGAIN_PAGE)
+        continue
+      }
+      newest ??= page
+      items = [...items, ...page.items]
+      older = page.older
+      const oldest = oldestOf(page.items)
+      if (older === null || (until !== null && oldest !== null && compareEntries(oldest, until) <= 0)) break
+      answer = await readEarlier(place, older, AGAIN_PAGE)
+    }
+    const next = mergeChat(list, { type: 'first', items, older, newer: null })
+    const photos = await photosFor(next, wordIn(newest))
+    if (moved() || asked !== generation) return stop('ok')
+    againOwed = false
+    generation += 1
+    view = viewIn(newest)
+    word = wordIn(newest)
+    asOf = newest.as_of
+    list = mergeChat(list, { type: 'first', items, older, newer: null })
+    held = []
+    if (photos !== null) hold(photos, rangeOf(list))
+    for (const item of sentSince ?? []) list = mergeChat(list, { type: 'sent', item })
+    sentSince = null
+    show({ earlier: 'idle', later: 'idle', opened: snapshot.opened + 1, mainChat: mainChatIn(newest), now: Date.now() })
+    if (newHistoryLine(items) !== null) readGroupAgain()
+    return 'ok'
   }
 
   async function fresh(): Promise<Landed> {
@@ -538,12 +740,23 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     freshOwed = false
     closing = false
     olderOwed = false
+    againOwed = false
     generation += 1
+    view = viewIn(value)
+    word = wordIn(value)
     asOf = value.as_of
     const known = list.byId
     const line = lineOf(value)
     list = mergeChat(list, { type: 'first', items: value.items, older: value.older, newer: newerOf(value), forgetLeft })
-    show({ earlier: 'idle', later: 'idle', line, reached: reachedAt(list, line), opened: snapshot.opened + 1, now: Date.now() })
+    show({
+      earlier: 'idle',
+      later: 'idle',
+      line,
+      reached: reachedAt(list, line),
+      opened: snapshot.opened + 1,
+      mainChat: mainChatIn(value),
+      now: Date.now(),
+    })
     marked = later(marked, beforeLine(list, line))
     forgetLeft = false
     for (const item of meanwhile) {
@@ -566,7 +779,9 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
   }
 
   function announce(brought: ChatItem[]) {
-    const items = brought.filter((item) => !item.author.is_self && item.removed === null && canDraw(item))
+    const items = brought.filter(
+      (item) => item.removed === null && canDraw(item) && (isLink(item) ? item.new === true : !item.author.is_self),
+    )
     if (items.length === 0) return
     emit({ arrived: { batch: (snapshot.arrived?.batch ?? 0) + 1, items: [...items] } })
   }
@@ -603,6 +818,11 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
       void checkNow()
       return
     }
+    if (placesMoved(answer.value)) {
+      emit({ earlier: 'idle' })
+      void checkNow()
+      return
+    }
     change(
       { type: 'earlier', items: answer.value.items, older: answer.value.older },
       { earlier: 'idle', now: Date.now() },
@@ -621,6 +841,11 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     if (answer.status === 'failed') return emit({ later: 'failed' })
     if (answer.value.may_moderate !== snapshot.mayModerate) {
       runsChanged(answer.value.may_moderate)
+      void checkNow()
+      return
+    }
+    if (placesMoved(answer.value)) {
+      emit({ later: 'idle' })
       void checkNow()
       return
     }
@@ -648,6 +873,9 @@ export function openChat(place: ChatPlace, publish: (snapshot: ChatSnapshot) => 
     generation += 1
     closing = false
     olderOwed = false
+    againOwed = false
+    view = viewIn(value)
+    word = wordIn(value)
     change(
       { type: 'first', items: value.items, older: value.older, newer: null },
       { earlier: 'idle', later: 'idle', line: null, now: Date.now() },
@@ -842,20 +1070,21 @@ export interface Chat extends ChatSnapshot {
 
 const OVER: SendResult = { status: 'over' }
 
-export function useChat(place: ChatPlace): Chat {
+// `at`: the message the address asks it to open at.
+export function useChat(place: ChatPlace, at: string | null = null): Chat {
   const { kind, id } = place
   const key = placeKey(place)
   const [held, setHeld] = useState<ChatSnapshot | null>(null)
   const session = useRef<ChatSession | null>(null)
 
   useEffect(() => {
-    const opened = openChat({ kind, id }, setHeld)
+    const opened = openChat({ kind, id }, setHeld, at)
     session.current = opened
     return () => {
       opened.close()
       if (session.current === opened) session.current = null
     }
-  }, [kind, id])
+  }, [kind, id, at])
 
   const retry = useCallback(() => session.current?.retry(), [])
   const showEarlier = useCallback(() => session.current?.showEarlier(), [])

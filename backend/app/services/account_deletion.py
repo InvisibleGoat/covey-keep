@@ -43,6 +43,7 @@ from app.models import (
 )
 from app.services import billing
 from app.services.chat_reading import forget_in_every_chat
+from app.services.chat_timeline import note_shown_again_by_leaving
 from app.services.groups import lapse_group_roles
 from app.services.keeping import lapse_kept_statuses
 
@@ -142,6 +143,9 @@ async def delete_account(
     # Deleted, not retained: a reaction has no words to keep, and its name
     # is gone; the messages themselves stay, under *a former member*.
     await forget_in_every_chat(db, person.id)
+    # A gathering hidden from this person alone is hidden from nobody now
+    # (CK-117): the group's chat shows what is said there from here on.
+    await note_shown_again_by_leaving(db, person.id)
     # The billing rows (CK-73): Stripe's customer is already gone
     # (close_billing), so the ids here name nothing and the rows describe
     # nobody — deleted, not retained (no billing row survives an account's

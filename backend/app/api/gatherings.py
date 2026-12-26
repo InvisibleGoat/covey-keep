@@ -197,6 +197,7 @@ from app.models import (
 )
 from app.services import publication
 from app.services.chat_reading import end_chat_access
+from app.services.chat_timeline import hidden_now, note_shown_again
 from app.services.group_chat import setting_line
 from app.text import AwareInstant, Text
 from app.services.groups import invite_group_members, place_group_members
@@ -2198,6 +2199,7 @@ async def put_place(
             ],
         )
     now = datetime.now(timezone.utc)
+    was_hidden = await hidden_now(db, gathering.id)
     # THE WRITES CANNOT CONFLICT, SO NOTHING HERE IS CAUGHT (CK-77.1). Two
     # organisers moving the same member at once used to meet the primary key
     # or the partial unique at the DELETE below — autoflush carries a
@@ -2286,6 +2288,10 @@ async def put_place(
         # Once chosen, chosen: any move away from invited says the host
         # chose, and nothing sets it back.
         gathering.invitees_chosen = True
+    # Whether it is hidden from anyone is what the group's chat shows of it
+    # (CK-117): a send holds this same row, so a message is stamped with what
+    # is so either before this or after it.
+    await note_shown_again(db, gathering.id, was_hidden)
     await db.commit()
     entry = (
         await db.execute(_places_statement(gathering).where(Membership.id == membership.id))

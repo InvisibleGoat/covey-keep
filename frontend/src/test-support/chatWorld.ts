@@ -19,6 +19,7 @@ import { AuthProvider } from '../auth/AuthContext'
 import type { ChatItem, HeldBody } from '../lib/chat'
 import { clearCoverPictures } from '../lib/covers'
 import { clearToken, setToken } from '../lib/session'
+import { photosWithin, type PhotoAnswerItem } from '../lib/timeline'
 import { chatItem, pathOf } from './chat'
 import type { Gate } from './focus'
 
@@ -27,6 +28,9 @@ import type { Gate } from './focus'
 export const NOW = Date.parse('2026-11-24T15:00:00Z')
 const runnerZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 export const ZONE = runnerZone === 'Pacific/Honolulu' ? 'Pacific/Kiritimati' : 'Pacific/Honolulu'
+
+// Where a picture's presigned address points.
+export const STORE = 'https://pictures.invalid'
 
 export const ME = 'Ann Mercer'
 export const LEO = 'Leo Brandt'
@@ -44,6 +48,13 @@ export interface ChatState {
   typing?: string[]
   // The server's clock, where a test sets it; else a microsecond on each read.
   asOf?: string
+  // CK-117, each sent only where a test sets it, so a chat without them is an
+  // older API's: the places shown, how the group's chat shows this one, and the
+  // photos' word with the photos themselves.
+  view?: string | null
+  mainChat?: 'full' | 'link' | null
+  photosWord?: string
+  photos?: PhotoAnswerItem[]
 }
 
 type Kind = 'like' | 'heart' | 'laugh' | 'surprise' | 'sad' | 'thumbs_up' | 'celebrate'
@@ -331,7 +342,10 @@ function answer(
     return notFound()
   }
 
-  const chatPath = /^\/(groups|gatherings)\/([^/]+)\/chat(\/read)?$/.exec(p)
+  const pictureUrl = /^\/media\/([^/]+)\/url$/.exec(p)
+  if (pictureUrl && method === 'GET') return json(200, { url: `${STORE}/${pictureUrl[1]}?signed=yes` })
+
+  const chatPath = /^\/(groups|gatherings)\/([^/]+)\/chat(\/read|\/photos)?$/.exec(p)
   if (chatPath) {
     const kind = chatPath[1] === 'groups' ? 'group' : 'gathering'
     const known = kind === 'group' ? world.groups[chatPath[2]] : world.gatherings[chatPath[2]]
@@ -339,6 +353,16 @@ function answer(
     const chat = chatOf(`${kind}:${chatPath[2]}`)
     // The reading place: moved forward by the server, answered with nothing.
     if (chatPath[3] === '/read') return method === 'PUT' ? new Response(null, { status: 204 }) : notFound()
+    if (chatPath[3] === '/photos') {
+      if (method !== 'GET' || chat.photosWord === undefined) return notFound()
+      const range = { from: params.get('from'), to: params.get('to') }
+      return json(200, { entries: photosWithin(chat.photos ?? [], range), photos: chat.photosWord })
+    }
+    const said117 = {
+      ...(chat.view === undefined ? {} : { view: chat.view }),
+      ...(chat.mainChat === undefined ? {} : { main_chat: chat.mainChat }),
+      ...(chat.photosWord === undefined ? {} : { photos: chat.photosWord }),
+    }
     world.asOf += 1
     const as_of = chat.asOf ?? `2026-11-24T15:00:00.${String(world.asOf).padStart(6, '0')}+00:00`
     if (method === 'POST') {
@@ -363,6 +387,7 @@ function answer(
         as_of,
         may_moderate: chat.moderate,
         typing: chat.typing ?? [],
+        ...said117,
       })
     }
     const limit = Number(params.get('limit') ?? chat.page)
@@ -376,11 +401,17 @@ function answer(
         newer: end < shown.length ? String(end) : null,
         as_of,
         may_moderate: chat.moderate,
+        ...said117,
       })
     }
-    const opening = params.get('open') === 'true'
-    if (opening && chat.firstUnread != null) {
-      const at = shown.findIndex((item) => item.id === chat.firstUnread)
+    // At one message (CK-117): the open read's answer, around it; as the open
+    // read itself where it isn't shown here.
+    const asks = params.get('at')
+    const named = asks !== null && shown.some((item) => item.id === asks) ? asks : null
+    const opening = params.get('open') === 'true' || asks !== null
+    const target = named ?? chat.firstUnread
+    if (opening && target != null) {
+      const at = shown.findIndex((item) => item.id === target)
       if (at !== -1) {
         const start = Math.max(0, at - Math.min(20, limit - 1))
         const end = Math.min(shown.length, start + limit)
@@ -391,10 +422,12 @@ function answer(
           items: shown.slice(start, end),
           older: start > 0 ? String(start) : null,
           newer: end < shown.length ? String(end) : null,
-          first_unread: chat.firstUnread,
+          first_unread: chat.firstUnread ?? null,
+          at: named,
           unread: Math.min(100, unread),
           as_of,
           may_moderate: chat.moderate,
+          ...said117,
         })
       }
     }
@@ -405,8 +438,9 @@ function answer(
       older: start > 0 ? String(start) : null,
       as_of,
       may_moderate: chat.moderate,
+      ...said117,
     }
-    return json(200, opening ? { ...page, first_unread: null, unread: 0, newer: null } : page)
+    return json(200, opening ? { ...page, at: null, first_unread: null, unread: 0, newer: null } : page)
   }
 
   const removePath = /^\/messages\/([^/]+)\/remove$/.exec(p)
@@ -469,6 +503,9 @@ export function stubServer() {
     const headers = new Headers(init.headers)
     const since = headers.get('x-chat-since')
     const typing = headers.get('x-chat-typing')
+    // A picture, from where its one-time address points: bytes, and never logged
+    // as asked of the API.
+    if (String(input).startsWith(STORE)) return new Response(new Uint8Array([1, 2, 3]), { status: 200 })
     const address = pathOf(input)
     const path = `${address}${since === null ? '' : ` since=${since}`}${typing === null ? '' : ` typing=${typing}`}`
     const method = init.method ?? 'GET'
@@ -599,7 +636,7 @@ export interface Geometry {
 
 export function stubGeometry(tall: (li: HTMLLIElement) => number = () => 100): Geometry {
   const isThread = (element: Element) => element.classList.contains('thread')
-  const rows = (threadElement: Element) => [...threadElement.querySelectorAll('li')]
+  const rows = (threadElement: Element) => [...threadElement.querySelectorAll<HTMLLIElement>('.msgs > li')]
   const height = (threadElement: Element) => 100 + rows(threadElement).reduce((sum, li) => sum + tall(li), 0)
   let top = 0
   let view = 400

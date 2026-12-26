@@ -144,6 +144,31 @@ test('the midpoint rule: a day reaches 1px toward the next, and Map 4.5px toward
   expect(declared('.occurrence-where a::after').bottom).toBe(`max(-4.5px, ${REACH})`)
 })
 
+test('the midpoint rule in the chat (CK-117): a name reaches up and the row under it down, and the way to reply down', () => {
+  const name = declared('.placename a::after')
+  expect([name.content, name.position]).toEqual(["''", 'absolute'])
+  // 36 tall as drawn, and 8 more above it.
+  expect(declared('.placename a')['min-height']).toBe('36px')
+  expect([name.top, name.bottom]).toEqual(['-8px', '0'])
+  const word = declared('.placename + .mhead :is(.rxadd, .act)::after')
+  expect([word.top, word.bottom]).toEqual(['0', 'calc(100% - 44px)'])
+  const reply = declared('.replyin::after')
+  expect([reply.content, reply.position]).toEqual(["''", 'absolute'])
+  expect(declared('.replyin')['min-height']).toBe('36px')
+  // A line of its own beneath the bubble, however short the bubble is.
+  expect([declared('.replyin').display, declared('.replyin').width]).toEqual(['flex', 'fit-content'])
+  // A chip, 30 tall, reaches 7 beneath itself, and this starts where it ends.
+  expect(declared('.rxchip')['min-height']).toBe('30px')
+  expect(declared('.replyin').margin).toBe('7px 0 2px')
+  expect([reply.top, reply.bottom]).toEqual(['0', '-8px'])
+  for (const side of ['left', 'right']) {
+    expect(name[side]).toBe(REACH)
+    expect(reply[side]).toBe(REACH)
+  }
+  const where = all.find((rule) => rule.selectors.some((s) => /^:where\(.*\)$/.test(s) && splitList(s.slice(7, -1)).includes('.replyin')))
+  expect(where && splitList(where.selectors[0].slice(7, -1))).toContain('.placename a')
+})
+
 test("the notice's link stays above its label's touch area", () => {
   const link = declared('.tos-row a')
   expect(link.position).toBe('relative')

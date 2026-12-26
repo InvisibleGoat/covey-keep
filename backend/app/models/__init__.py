@@ -57,7 +57,7 @@ from app.models.media import Media, MediaDerivative, MediaTag
 from app.models.membership import Membership
 from app.models.next_step import NextStepAcceptance, NextStepDismissal, NextStepTrigger
 from app.models.organization import Organization
-from app.models.post import ChatReadPosition, Post, PostReaction
+from app.models.post import ChatReadPosition, ChatTimeline, Post, PostReaction
 from app.models.rsvp import RSVP, RSVPCompanion
 
 __all__ = [
@@ -70,6 +70,7 @@ __all__ = [
     "BillingProvider",
     "CapabilityProfile",
     "ChatReadPosition",
+    "ChatTimeline",
     "ConsentRecord",
     "CoverImage",
     "AccountDeletionRequest",

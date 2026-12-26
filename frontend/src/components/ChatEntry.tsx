@@ -13,7 +13,14 @@
 //
 // A HELD MESSAGE'S WORDS ARE NOT IN THE PAGE UNTIL THE PRESS: the row draws
 // them only while it is shown, and nothing else here draws one at all.
+//
+// ANOTHER PLACE'S MESSAGE, in its group's chat (CK-117), is drawn as any other
+// with one line above it, the place's name, which opens that place's chat at
+// this message; React works on it here, and the way to answer it there stands
+// beneath it. A hidden place's messages are one line that says how many and
+// where, and no more: the answer holds nothing else to draw.
 import { memo, useId, useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
+import { Link } from 'react-router-dom'
 import {
   atStart,
   chipLabel,
@@ -27,6 +34,7 @@ import {
   isFormerMember,
   KEEP_IT,
   linkPieces,
+  placeLabel,
   REACTION_EMOJI,
   REACTION_KINDS,
   reactionName,
@@ -35,18 +43,22 @@ import {
   REMOVE,
   removeLabel,
   removeSentence,
+  replyIn,
   SHOW_IT,
+  VIEW,
   WHO_FAILED,
   WHO_REACTED,
   whoNames,
   YOU,
   type Act,
   type ChatItem,
+  type ItemPlace,
   type ReactionKind,
   type WhoReacted,
 } from '../lib/chat'
 import { formatTime } from '../lib/datetime'
 import { initials } from '../lib/groups'
+import { leadOf, type Row } from '../lib/timeline'
 import { Icon, LikeMark } from './Icons'
 import type { ChatRows } from './useChatRows'
 
@@ -66,6 +78,31 @@ export function Words({ words }: { words: string }) {
   )
 }
 
+// A place's chat, at one message where one is named.
+function placeChat(place: ItemPlace, at?: string): string {
+  return `/gatherings/${place.id}/chat${at === undefined ? '' : `?at=${encodeURIComponent(at)}`}`
+}
+
+// The one line above what another place's people said or added. `opens` is
+// false for someone who can't read that place's chat: the name, and no way in.
+export function PlaceName({ place, at, opens = true }: { place: ItemPlace; at?: string; opens?: boolean }) {
+  const words = (
+    <>
+      <Icon name="calendar" />
+      <span>{place.name}</span>
+    </>
+  )
+  if (!opens) return <p className="placename">{words}</p>
+  return (
+    <p className="placename">
+      <Link to={placeChat(place, at)} aria-label={placeLabel(place.name)}>
+        {words}
+        <span aria-hidden="true">›</span>
+      </Link>
+    </p>
+  )
+}
+
 // A message: whose it is, when, the words — your own at the right, with no
 // avatar. `time` is the caller's: the time alone in the chat, the day with it
 // in a card where it was not today.
@@ -74,23 +111,30 @@ export function MessageParts({
   time,
   rowRef,
   act,
+  above,
+  lit = false,
   children,
 }: {
   item: ChatItem
   time: string
   rowRef?: (element: HTMLLIElement | null) => void
   act?: ReactNode
+  // What stands over its head: the name of the place it is from.
+  above?: ReactNode
+  // The message the chat was opened at, for a moment.
+  lit?: boolean
   children?: ReactNode
 }) {
   const { display_name: name, is_self: own } = item.author
   return (
-    <li ref={rowRef} className={own ? 'msg me' : 'msg'}>
+    <li ref={rowRef} className={`msg${own ? ' me' : ''}${item.place ? ' from' : ''}${lit ? ' lit' : ''}`}>
       {!own && (
         <span className="avatar" aria-hidden="true">
           {isFormerMember(name) ? '' : initials(name)}
         </span>
       )}
       <div>
+        {above}
         <div className="mhead">
           <span className="by">{own ? YOU : atStart(name)}</span>
           <time dateTime={item.created_at}>{time}</time>
@@ -137,6 +181,8 @@ export const ChatMessage = memo(function ChatMessage({
   line = null,
   who,
   me = null,
+  named = false,
+  lit = false,
   onReactOpen,
   onReact,
   onPanelKey,
@@ -157,6 +203,9 @@ export const ChatMessage = memo(function ChatMessage({
   // The caller's own display name, taken once out of the names of a kind
   // that is theirs.
   me?: string | null
+  // Its place's name stands above it: the first of several in a row.
+  named?: boolean
+  lit?: boolean
   onReactOpen?: (id: string) => void
   onReact?: ReactPress
   onPanelKey?: (id: string, event: KeyboardEvent) => void
@@ -171,6 +220,8 @@ export const ChatMessage = memo(function ChatMessage({
       item={item}
       time={formatTime(item.created_at, zone)}
       rowRef={rows.row.ref(item.id)}
+      above={named && item.place ? <PlaceName place={item.place} at={item.id} /> : undefined}
+      lit={lit}
       act={
         <>
           {reacts && (
@@ -257,6 +308,11 @@ export const ChatMessage = memo(function ChatMessage({
           {line}
         </p>
       )}
+      {item.place && (
+        <Link className="replyin" to={placeChat(item.place, item.id)} state={{ reply: true }}>
+          {replyIn(item.place.name)}
+        </Link>
+      )}
       {children}
     </MessageParts>
   )
@@ -313,6 +369,28 @@ export function ChatStep({
         </p>
       )}
     </div>
+  )
+}
+
+// A hidden place's messages, or its photos: a line with the number where it has
+// one, the place's name, and the way in.
+export function PlaceLink({
+  row,
+  rowRef,
+}: {
+  row: Row & { kind: 'link' | 'photosLink' }
+  rowRef?: (element: HTMLLIElement | null) => void
+}) {
+  const line = useId()
+  return (
+    <li ref={rowRef} className="heldrow placerow">
+      <span id={line}>
+        <b>{leadOf(row)}</b> in <b>{row.place.name}</b>, a hidden gathering
+      </span>
+      <Link className="act" to={placeChat(row.place)} aria-describedby={line}>
+        {VIEW}
+      </Link>
+    </li>
   )
 }
 

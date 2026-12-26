@@ -40,6 +40,25 @@ rule). Everyone else loses a removed message at once.
 A SETTING LINE is drawn only for a caller who is a member of the gathering's
 group now — never an outsider, in any read or poll.
 
+A GROUP'S CHAT IS ITS TIMELINE (CK-117): beside its own items, the live
+messages of every place of the group whose own chat this reader can read, in
+the one order of time (services/chat_timeline.py has the rules). The same row,
+never a copy, so what is done to it in one chat is done in both. A place the
+reader can't read leaves no trace: no item, link, number, cursor, or word of
+the answer that would differ if it did not exist. A HIDDEN place's message is
+a LINK, `kind: "link"`: its place, its instant and whether it is new there,
+and never its words, its writer or a reaction, which the statement itself
+leaves behind. A held message, a line and who is typing stay in their own
+chat. `may_remove` is said for each item: a place's own people remove there,
+and a group's admin does not for being admin. The photos beside the messages
+are api/chat_photos.py's, by range and never through a cursor.
+
+WHAT A CHECK SAYS WHEN THE TIMELINE ITSELF HAS CHANGED: `view`, one opaque
+word over the places the caller can read and which are hidden, and `photos`,
+one over the photos they can see. Each is read BEFORE the items, so an answer
+never carries a newer word than its items: a change between the two is told
+at the next check.
+
 EVERY READ IS ONE STATEMENT after the door's reads (pinned by the statement
 counter) — opening at the first unread is two — and a poll's names of who is
 typing one more, made only when someone is: the people's names and the
@@ -60,7 +79,11 @@ is one upsert that only moves forward, taken under a share lock on the row
 that lets its person read, so none outlives their way in
 (services/chat_reading.py).
 
-UNREAD is one definition (`_unread`): a live message somebody else wrote.
+UNREAD is one definition (`_unread`): a live message somebody else wrote. A
+place's message shown in the group's chat is read once for both (CK-117): it
+is unread in each only while it is past the caller's reading place in both,
+the group's counting only for what they could already read there as they
+passed. A link is new in its own chat alone.
 WHO IS TYPING is held in memory and nowhere else (services/chat_typing.py),
 and a poll says it in a header, so no address and no access line does.
 NOBODY'S POSITION IS IN ANYONE ELSE'S ANSWER: there is no "seen by".
@@ -83,14 +106,19 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
 from pydantic import AfterValidator, AwareDatetime, BaseModel, ConfigDict, StrictBool, StringConstraints
 from sqlalchemy import (
+    ARRAY,
     JSON,
+    Uuid,
     and_,
+    case,
     delete,
     exists,
+    false,
     func,
     insert,
     literal,
     not_,
+    null,
     or_,
     select,
     true,
@@ -102,6 +130,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from app.api.chat_photos import photo_entries, photos_word
 from app.api.deps import AuthContext, get_auth_context, get_db
 from app.api.gatherings import (
     _field_422,
@@ -126,8 +155,21 @@ from app.models import (
 from app.models.enums import POST_REACTION_KIND, GatheringType, PostKind, PostReactionKind, PublicationState
 from app.services import chat_typing
 from app.services.chat_reading import mark_read
+from app.services.chat_timeline import (
+    among,
+    hidden_now,
+    hidden_places,
+    hold_place,
+    in_full,
+    is_hidden,
+    lets_in,
+    read_in_the_groups_chat,
+    readable_places,
+    view_of,
+)
 from app.services.group_chat import container_for, find_container
 from app.services.retention import REMOVED_BIN
+from app.text import AwareInstant
 
 router = APIRouter(prefix="", tags=["chat"])
 
@@ -156,6 +198,10 @@ MAX_BODY = 4000
 # poll's reach back (CHAT_LOOKBACK) and the hold's (REMOVED_BIN) both stay
 # inside what a datetime, and the database driver, can hold.
 EARLIEST_INSTANT = datetime(2000, 1, 1, tzinfo=timezone.utc)
+
+# What the group's chat shows of a hidden place's message (CK-117): never a
+# kind of post, only of an item.
+LINK = "link"
 
 SETTING_KINDS = (PostKind.OUTSIDE_INVITATIONS_ON, PostKind.OUTSIDE_INVITATIONS_OFF)
 
@@ -279,8 +325,8 @@ class _Place:
     """What a door hands the read and the send: the chat's gathering row's
     id, the caller's window (None in a gathering's chat: all of it, whenever
     they were invited), whether they run the place, whether setting lines are drawn for
-    them, the group whose chat this is (None for a gathering's), and whether
-    it is a memorial's, whose reactions carry no number."""
+    them (they are a member of the group it belongs to), the group whose chat
+    this is (None for a gathering's), and who is asking."""
 
     def __init__(
         self,
@@ -289,15 +335,16 @@ class _Place:
         moderator: bool,
         setting_lines: bool,
         *,
+        reader: Person,
         group_id: Optional[UUID] = None,
-        memorial: bool = False,
     ):
+        self.person_id = reader.id
+        self.account_id = reader.account_id
         self.gathering_id = gathering_id
         self.window = window
         self.moderator = moderator
         self.setting_lines = setting_lines
         self.group_id = group_id
-        self.memorial = memorial
 
 
 async def _group_place(db: AsyncSession, ctx: AuthContext, group_id: UUID) -> _Place:
@@ -313,7 +360,7 @@ async def _group_place(db: AsyncSession, ctx: AuthContext, group_id: UUID) -> _P
         await db.commit()
     moderator = await may_administer_group(db, group, ctx)
     # The container holds no setting line; nothing to draw.
-    return _Place(container, window, moderator, setting_lines=False, group_id=group_id)
+    return _Place(container, window, moderator, setting_lines=False, reader=ctx.person, group_id=group_id)
 
 
 async def _caller_in_group(db: AsyncSession, ctx: AuthContext, group_id: Optional[UUID]) -> bool:
@@ -331,14 +378,45 @@ async def _gathering_place(db: AsyncSession, ctx: AuthContext, gathering_id: UUI
     gathering = await _gathering_for_invited(db, ctx, gathering_id)
     moderator = await may_administer(db, gathering, ctx)
     setting_lines = await _caller_in_group(db, ctx, gathering.owning_group_id)
-    memorial = gathering.gathering_type == GatheringType.MEMORIAL
-    return _Place(gathering.id, None, moderator, setting_lines, memorial=memorial)
+    return _Place(gathering.id, None, moderator, setting_lines, reader=ctx.person)
 
 
 # --- reading -------------------------------------------------------------------------
 
 Author = aliased(Person, name="author")
 Remover = aliased(Person, name="remover")
+# The gathering a message is in, beside the chat being read.
+Here = aliased(Gathering, name="here")
+
+
+def _own(place: _Place):
+    """An item of this chat's own, and not of another place's."""
+    return Post.gathering_id == place.gathering_id
+
+
+def _is_link(place: _Place):
+    """A message this chat shows only as a link: another place's, hidden from
+    someone as it was sent, or hidden now."""
+    if place.group_id is None:
+        return false()
+    return and_(
+        not_(_own(place)),
+        or_(Post.hidden_when_sent.is_(True), among(Post.gathering_id, hidden_places(place.group_id))),
+    )
+
+
+def _reached_there(me: UUID):
+    """At or before the caller's reading place in the message's own chat."""
+    There = aliased(ChatReadPosition)
+    return exists(
+        select(There.person_id)
+        .where(
+            There.person_id == me,
+            There.gathering_id == Post.gathering_id,
+            tuple_(Post.created_at, Post.id) <= tuple_(There.through_created_at, There.through_post_id),
+        )
+        .correlate_except(There)
+    )
 
 
 def _marks(me: UUID):
@@ -373,32 +451,65 @@ def _reactions(marks: Optional[list], memorial: bool) -> list[dict]:
     ]
 
 
-def _columns(me: UUID):
+def _columns(place: _Place):
+    """What an item is made of. A link's words, writer and reactions are left
+    in the database: the statement answers NULL for each, so nothing after it
+    has them to give away."""
+    me, link = place.person_id, _is_link(place)
+
+    def unless_link(column):
+        return column if place.group_id is None else case((link, null()), else_=column)
+
     return (
         Post.id,
         Post.kind,
         Post.created_at,
-        Post.body,
         Post.publication_state,
         Post.removed_at,
-        Post.author_person_id,
         Post.removed_by_person_id,
-        Author.display_name.label("author_name"),
+        Post.gathering_id,
+        unless_link(Post.body).label("body"),
+        unless_link(Post.author_person_id).label("author_person_id"),
+        unless_link(Author.display_name).label("author_name"),
         Remover.display_name.label("remover_name"),
-        _marks(me).label("marks"),
+        unless_link(_marks(me)).label("marks"),
+        link.label("link"),
+        and_(link, Post.author_person_id.is_distinct_from(me), not_(_reached_there(me))).label("new"),
+        Here.title.label("place_name"),
+        (Here.gathering_type == GatheringType.MEMORIAL).label("memorial"),
+        # Whether the caller runs the gathering it is in, for another place's.
+        or_(
+            Here.host_account_id == place.account_id, co_hosts_gathering(place.account_id, Here.id)
+        ).label("runs_it"),
     )
 
 
 def _from(statement):
-    return statement.join(Author, Author.id == Post.author_person_id).outerjoin(
-        Remover, Remover.id == Post.removed_by_person_id
+    return (
+        statement.join(Author, Author.id == Post.author_person_id)
+        .join(Here, Here.id == Post.gathering_id)
+        .outerjoin(Remover, Remover.id == Post.removed_by_person_id)
     )
 
 
 def _in_chat(place: _Place):
     """The rows of this chat the caller may ever be told about: this chat's,
-    inside their window, and no setting line unless it is drawn for them."""
-    criteria = [Post.gathering_id == place.gathering_id]
+    inside their window, and no setting line unless it is drawn for them; and
+    in a group's, inside the same window, the messages of the places whose
+    own chat they can read, sent since the timeline began. The places are
+    asked for in this statement, so no answer rests on an older one."""
+    if place.group_id is None:
+        criteria = [_own(place)]
+    else:
+        theirs = func.array_append(
+            readable_places(place.group_id, place.person_id, place.account_id),
+            literal(place.gathering_id, Uuid),
+            type_=ARRAY(Uuid),
+        )
+        criteria = [
+            among(Post.gathering_id, theirs),
+            or_(_own(place), and_(Post.kind == PostKind.MESSAGE, Post.hidden_when_sent.is_not(None))),
+        ]
     if place.window is not None and place.window.reads_from is not None:
         criteria.append(Post.created_at >= place.window.reads_from)
     if not place.setting_lines:
@@ -408,11 +519,13 @@ def _in_chat(place: _Place):
 
 def _shown(place: _Place, now: datetime):
     """Shown now: a live row to everyone at the door; a held row to the
-    people who run the place alone, until `removed_at + REMOVED_BIN`."""
+    people who run the place alone, until `removed_at + REMOVED_BIN`, and in
+    its own chat alone."""
     live = Post.publication_state == PublicationState.LIVE
     if not place.moderator:
         return live
     held = and_(
+        _own(place),
         Post.publication_state == PublicationState.REMOVED,
         Post.removed_at > now - REMOVED_BIN,
     )
@@ -444,6 +557,24 @@ def _past_position():
 
 
 def _item(row, ctx: AuthContext, place: _Place) -> dict:
+    own = row.gathering_id == place.gathering_id
+    named = None if own else {"id": str(row.gathering_id), "name": row.place_name}
+    if row.link:
+        return {
+            "id": str(row.id),
+            "kind": LINK,
+            "created_at": row.created_at,
+            # Nobody's: a name here would say who is planning.
+            "author": {"display_name": "", "is_self": False},
+            "body": None,
+            "removed": None,
+            "reactions": [],
+            "place": named,
+            "new": row.new,
+            "may_remove": False,
+        }
+    live_message = row.kind == PostKind.MESSAGE and row.publication_state == PublicationState.LIVE
+    runs_it = place.moderator if own else row.runs_it
     removed = None
     if row.publication_state == PublicationState.REMOVED:
         removed = {
@@ -461,7 +592,11 @@ def _item(row, ctx: AuthContext, place: _Place) -> dict:
         "author": {"display_name": row.author_name, "is_self": row.author_person_id == ctx.person.id},
         "body": row.body if row.kind == PostKind.MESSAGE else None,
         "removed": removed,
-        "reactions": _reactions(row.marks, place.memorial),
+        "reactions": _reactions(row.marks, row.memorial),
+        "place": named,
+        # The caller may take this one out: its writer, or whoever runs the
+        # place it is in.
+        "may_remove": live_message and bool(runs_it or row.author_person_id == ctx.person.id),
     }
 
 
@@ -500,13 +635,14 @@ def _parse_cursor(cursor: str, field: str) -> tuple[datetime, UUID]:
 class _Asked:
     """One way of reading a chat, already checked: the newest page, the page
     back from `before`, the page on from `after`, the page at the first
-    unread (`open`), or a poll from `since` — with the caller's typing signal
-    on a poll alone."""
+    unread (`open`), the page at one message (`at`), or a poll from `since` —
+    with the caller's typing signal on a poll alone."""
 
     limit: int
     before: Optional[tuple[datetime, UUID]] = None
     after: Optional[tuple[datetime, UUID]] = None
     open: bool = False
+    at: Optional[UUID] = None
     since: Optional[datetime] = None
     typing: bool = False
 
@@ -515,13 +651,37 @@ async def _read(db: AsyncSession, ctx: AuthContext, place: _Place, asked: _Asked
     now = _now()
     shown = _shown(place, now)
     in_chat = _in_chat(place)
+    said = await _said(db, ctx, place, now)
     if asked.since is not None:
-        return await _poll(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
-    if asked.after is not None:
-        return await _onward(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
-    if asked.open:
-        return await _opened(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
-    return await _newest(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
+        read = _poll
+    elif asked.after is not None:
+        read = _onward
+    elif asked.open or asked.at is not None:
+        read = _opened
+    else:
+        read = _newest
+    return {**await read(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat), **said}
+
+
+async def _said(db: AsyncSession, ctx: AuthContext, place: _Place, now: datetime) -> dict:
+    """What every answer says beside its items, read before them (CK-117):
+    `view` and `photos`, the two words a check compares, and `main_chat`, how
+    this gathering's messages show in its group's chat — `full`, or a `link`
+    while it is hidden — for the group's members alone. A gathering's chat has
+    no `view`: it shows one place."""
+    view = main_chat = None
+    if place.group_id is not None:
+        view = await view_of(db, place.group_id, place.person_id, place.account_id)
+    elif place.setting_lines:
+        main_chat = LINK if await hidden_now(db, place.gathering_id) else "full"
+    return {"view": view, "main_chat": main_chat, "photos": await photos_word(db, ctx, _pictures(place), now)}
+
+
+def _pictures(place: _Place) -> dict:
+    """Whose photos stand beside this chat's messages, for api/chat_photos.py."""
+    if place.group_id is None:
+        return {"gathering_id": place.gathering_id}
+    return {"group_id": place.group_id, "reads_from": place.window.reads_from}
 
 
 async def _newest(
@@ -529,7 +689,7 @@ async def _newest(
 ) -> dict:
     """The newest page, or the page back from a cursor."""
     limit = asked.limit
-    statement = _from(select(*_columns(ctx.person.id))).where(in_chat, shown)
+    statement = _from(select(*_columns(place))).where(in_chat, shown)
     if asked.before is not None:
         statement = statement.where(tuple_(Post.created_at, Post.id) < tuple_(*asked.before))
     statement = statement.order_by(Post.created_at.desc(), Post.id.desc()).limit(limit + 1)
@@ -552,7 +712,7 @@ async def _onward(
     of null is the newest reached."""
     limit = asked.limit
     statement = (
-        _from(select(*_columns(ctx.person.id)))
+        _from(select(*_columns(place)))
         .where(in_chat, shown, tuple_(Post.created_at, Post.id) > tuple_(*asked.after))
         .order_by(Post.created_at, Post.id)
         .limit(limit + 1)
@@ -571,32 +731,48 @@ async def _onward(
 async def _opened(
     db: AsyncSession, ctx: AuthContext, place: _Place, asked: _Asked, *, now, shown, in_chat
 ) -> dict:
-    """The page at the first message the caller hasn't read: up to
-    BEFORE_UNREAD items before it, then on to the limit. Two statements: the
-    unread ones past the caller's place, to UNREAD_MAX (the first is where
-    the page is, and their number the count), and the page — the plain newest
-    one where there is no place or nothing is unread. Moves no position."""
+    """The page at the first message the caller hasn't read, or at the one
+    message asked for: up to BEFORE_UNREAD items before it, then on to the
+    limit. The unread ones past the caller's place, to UNREAD_MAX (the first
+    is where the page is, and their number the count), and the page — the
+    plain newest one where there is no place or nothing is unread. A message
+    asked for that isn't shown here is as if none had been (`at` null): the
+    page is the open one, and nothing says why. Moves no position."""
     me, limit = ctx.person.id, asked.limit
+    if place.group_id is not None:
+        # Shown in full, and not read in its own chat either.
+        still_new = and_(not_(_is_link(place)), not_(_reached_there(me)))
+    elif place.setting_lines:
+        still_new = not_(read_in_the_groups_chat(Here, me))
+    else:
+        still_new = true()
     unread = (
         await db.execute(
             select(Post.created_at, Post.id)
+            .join(Here, Here.id == Post.gathering_id)
             .join(
                 ChatReadPosition,
                 and_(
-                    ChatReadPosition.gathering_id == Post.gathering_id,
+                    ChatReadPosition.gathering_id == place.gathering_id,
                     ChatReadPosition.person_id == me,
                 ),
             )
-            .where(in_chat, _new_to(place), _unread(me), _past_position())
+            .where(in_chat, _new_to(place), _unread(me), _past_position(), still_new)
             .order_by(Post.created_at, Post.id)
             .limit(UNREAD_MAX)
         )
     ).all()
-    if not unread:
+    asked_for = None
+    if asked.at is not None:
+        asked_for = (
+            await db.execute(select(Post.created_at, Post.id).where(in_chat, shown, Post.id == asked.at))
+        ).one_or_none()
+    landing = asked_for or (unread[0] if unread else None)
+    if landing is None:
         page = await _newest(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
-        return {**page, "first_unread": None, "unread": 0, "newer": None}
+        return {**page, "first_unread": None, "unread": 0, "newer": None, "at": None}
 
-    first = (unread[0].created_at, unread[0].id)
+    first = (landing.created_at, landing.id)
     at, first_at = tuple_(Post.created_at, Post.id), tuple_(*first)
     ahead = min(BEFORE_UNREAD, limit - 1)
     earlier = (
@@ -615,7 +791,7 @@ async def _opened(
     )
     rows = (
         await db.execute(
-            _from(select(*_columns(me)))
+            _from(select(*_columns(place)))
             .where(Post.id.in_(union_all(select(earlier.c.id), select(later.c.id))))
             .order_by(Post.created_at, Post.id)
         )
@@ -629,15 +805,23 @@ async def _opened(
     onward = onward[:room]
     items = before + onward
     # The first of them still on the page: one removed between the two
-    # statements is on neither, and the next is the first.
+    # statements is on neither, and the next is the first. At a message asked
+    # for, the page may begin past the first of them, and then it has none.
     ids = {row.id for row in unread}
-    first_unread = next((row.id for row in onward if row.id in ids), None)
+    on_the_page = before + onward if asked_for is not None else onward
+    first_unread = next((row.id for row in on_the_page if row.id in ids), None)
+    if asked_for is not None and unread and (unread[0].created_at, unread[0].id) < (
+        on_the_page[0].created_at,
+        on_the_page[0].id,
+    ):
+        first_unread = None
     return {
         "items": [_item(row, ctx, place) for row in items],
         "older": _cursor_of(items[0].created_at, items[0].id) if more_before and items else None,
         "newer": _cursor_of(items[-1].created_at, items[-1].id) if more_onward and items else None,
         "first_unread": None if first_unread is None else str(first_unread),
         "unread": len(unread),
+        "at": None if asked_for is None else str(asked_for.id),
         "as_of": now,
         "may_moderate": place.moderator,
     }
@@ -691,29 +875,30 @@ async def _poll(
     minus the lookback — each row SHOWN is an item, each that is not is the
     id of one that left the caller's chat in the span: removed (for anyone
     who does not run the place), or past its hold (for those who do). A
-    message whose reactions changed in the span is an item again. The
-    caller's typing signal, when the poll carries one, is noted here, behind
+    message whose reactions changed in the span is an item again; a link
+    never is, since that would say someone reacted. The caller's typing
+    signal, when the poll carries one, is noted here, behind
     the poll's own door."""
     if asked.typing:
         chat_typing.store.note(place.gathering_id, ctx.person.id)
     reach = asked.since - CHAT_LOOKBACK
+    left_in_span = Post.removed_at >= reach
     if place.moderator:
-        left_in_span = Post.removed_at > reach - REMOVED_BIN
-    else:
-        left_in_span = Post.removed_at >= reach
+        # Past its hold, in this chat's own; another place's just left.
+        left_in_span = or_(left_in_span, and_(_own(place), Post.removed_at > reach - REMOVED_BIN))
     changed = or_(
         and_(
             shown,
             or_(
                 Post.created_at >= reach,
                 Post.removed_at >= reach,
-                Post.reactions_updated_at >= reach,
+                and_(Post.reactions_updated_at >= reach, not_(_is_link(place))),
             ),
         ),
         and_(not_(shown), left_in_span),
     )
     statement = (
-        _from(select(*_columns(ctx.person.id), shown.label("shown")))
+        _from(select(*_columns(place), shown.label("shown")))
         .where(in_chat, changed)
         .order_by(Post.created_at, Post.id)
         .limit(POLL_MAX + 1)
@@ -738,6 +923,7 @@ def _read_query(
     before: Optional[str] = Query(None),
     after: Optional[str] = Query(None),
     open_: bool = Query(False, alias="open"),
+    at_: Optional[UUID] = Query(None, alias="at"),
     since: Optional[AwareDatetime] = Query(None),
     limit: int = Query(DEFAULT_LIMIT, ge=1, le=MAX_LIMIT),
     x_chat_since: Optional[AwareDatetime] = Header(None),
@@ -754,6 +940,7 @@ def _read_query(
             (before is not None, ("query", "before")),
             (after is not None, ("query", "after")),
             (open_, ("query", "open")),
+            (at_ is not None, ("query", "at")),
             (since is not None, ("query", "since")),
             (x_chat_since is not None, ("header", "x-chat-since")),
         )
@@ -778,7 +965,13 @@ def _read_query(
         if at is None:
             raise _field_422("x-chat-typing", TYPING_NOT_A_POLL, where="header")
     return _Asked(
-        limit=limit, before=back, after=onward, open=open_, since=at, typing=x_chat_typing is not None
+        limit=limit,
+        before=back,
+        after=onward,
+        open=open_,
+        at=at_,
+        since=at,
+        typing=x_chat_typing is not None,
     )
 
 
@@ -804,10 +997,63 @@ async def read_gathering_chat(
     return await _read(db, ctx, place, asked)
 
 
+# --- the photos beside the messages ------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class _Range:
+    from_: Optional[datetime]
+    to: Optional[datetime]
+
+
+def _range_query(
+    # Annotated, never `= Query(...)`, which drops a type's own validators (CK-107).
+    from_: Annotated[Optional[AwareInstant], Query(alias="from")] = None,
+    to: Annotated[Optional[AwareInstant], Query()] = None,
+) -> _Range:
+    found: list[Optional[datetime]] = []
+    for given, field in ((from_, "from"), (to, "to")):
+        at = None if given is None else _in_utc(given)
+        if given is not None and at is None:
+            raise _field_422(field, BAD_SINCE, where="query")
+        found.append(at)
+    return _Range(*found)
+
+
+@router.get("/groups/{group_id}/chat/photos")
+async def read_group_chat_photos(
+    group_id: UUID,
+    span: _Range = Depends(_range_query),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(get_auth_context),
+) -> dict:
+    """The photos that stand in the group's chat between two instants, one
+    entry a run (api/chat_photos.py): read beside the messages, and taken
+    whole in place of what was held for that range. Moves no reading place."""
+    place = await _group_place(db, ctx, group_id)
+    return await photo_entries(db, ctx, _pictures(place), _now(), span.from_, span.to)
+
+
+@router.get("/gatherings/{gathering_id}/chat/photos")
+async def read_gathering_chat_photos(
+    gathering_id: UUID,
+    span: _Range = Depends(_range_query),
+    db: AsyncSession = Depends(get_db),
+    ctx: AuthContext = Depends(get_auth_context),
+) -> dict:
+    place = await _gathering_place(db, ctx, gathering_id)
+    return await photo_entries(db, ctx, _pictures(place), _now(), span.from_, span.to)
+
+
 # --- sending -------------------------------------------------------------------------
 
 
 async def _send(db: AsyncSession, ctx: AuthContext, place: _Place, body: str) -> dict:
+    """One message, into this chat's own. A gathering's keeps whether it was
+    hidden from anyone as it was sent (CK-117): the row is held first, and
+    the stamp read in the INSERT, a statement of its own after the wait, so a
+    place changed at this instant is either wholly before the message or
+    wholly after it."""
     person_id, display_name = ctx.person.id, ctx.person.display_name
     sent_lately = await db.scalar(
         select(func.count())
@@ -824,6 +1070,10 @@ async def _send(db: AsyncSession, ctx: AuthContext, place: _Place, body: str) ->
             "too_many_messages",
             "That's a lot of messages in a minute. Wait a moment, then send it again.",
         )
+    hidden = false()
+    if place.group_id is None:
+        await hold_place(db, place.gathering_id)
+        hidden = is_hidden(place.gathering_id)
     post_id, created_at = (
         await db.execute(
             insert(Post)
@@ -833,6 +1083,7 @@ async def _send(db: AsyncSession, ctx: AuthContext, place: _Place, body: str) ->
                 kind=PostKind.MESSAGE,
                 body=body,
                 publication_state=PublicationState.LIVE,
+                hidden_when_sent=select(hidden).scalar_subquery(),
             )
             .returning(Post.id, Post.created_at)
         )
@@ -848,6 +1099,8 @@ async def _send(db: AsyncSession, ctx: AuthContext, place: _Place, body: str) ->
         "body": body,
         "removed": None,
         "reactions": [],
+        "place": None,
+        "may_remove": True,
     }
 
 
@@ -952,6 +1205,9 @@ async def chats_with_something_new(
     doors' own rules: a group by the membership, from the instant it began —
     past messages open or not (CK-116) — and a gathering by the invited tier.
     One they have never opened is here if anyone else has written in it.
+    A place's message shown in full in the group's chat is new in both until
+    it is read in either, and then in neither (CK-117); a link is new in its
+    own chat alone.
     Ids alone, in one statement; no number, and no place of anyone's."""
     me, account_id = ctx.person.id, ctx.person.account_id
     Container = aliased(Gathering, name="container")
@@ -965,6 +1221,23 @@ async def chats_with_something_new(
                 or_(ChatReadPosition.person_id.is_(None), _past_position()),
             )
         )
+
+    # A place of the group, its message shown in full in the group's chat.
+    Shown = aliased(Gathering, name="shown_place")
+    unread_from_a_place = exists(
+        select(Post.id)
+        .join(Shown, Shown.id == Post.gathering_id)
+        .where(
+            Shown.owning_group_id == Membership.group_id,
+            Shown.gathering_type != GatheringType.GROUP_MEDIA,
+            lets_in(Shown, me, account_id),
+            in_full(Shown.id),
+            _since_joining(),
+            _unread(me),
+            or_(ChatReadPosition.person_id.is_(None), _past_position()),
+            not_(_reached_there(me)),
+        )
+    )
 
     def mine(gathering_id):
         return and_(
@@ -984,7 +1257,7 @@ async def chats_with_something_new(
         .outerjoin(ChatReadPosition, mine(Container.id))
         .where(
             Membership.person_id == me,
-            something_unread(Container.id, _since_joining()),
+            or_(something_unread(Container.id, _since_joining()), unread_from_a_place),
         )
     )
     gatherings = (
@@ -993,17 +1266,8 @@ async def chats_with_something_new(
         .outerjoin(ChatReadPosition, mine(Gathering.id))
         .where(
             Gathering.gathering_type != GatheringType.GROUP_MEDIA,
-            or_(
-                Gathering.host_account_id == account_id,
-                co_hosts_gathering(account_id, Gathering.id),
-                exists(
-                    select(GatheringInvitation.id).where(
-                        GatheringInvitation.gathering_id == Gathering.id,
-                        GatheringInvitation.person_id == me,
-                    )
-                ),
-            ),
-            something_unread(Gathering.id),
+            lets_in(Gathering, me, account_id),
+            something_unread(Gathering.id, not_(read_in_the_groups_chat(Gathering, me))),
         )
     )
     both = union_all(groups, gatherings).subquery()

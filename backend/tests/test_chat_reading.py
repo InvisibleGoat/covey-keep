@@ -71,8 +71,8 @@ from tests.test_groups import _create as _create_group
 from tests.test_member_places import _extra_member, _put_place
 from tests.test_outside_invitations import CO_HOST, INVITEE, OUTSIDER, _let_in, _off, _on, _world
 
-OPEN_KEYS = READ_KEYS | {"first_unread", "unread", "newer"}
-AFTER_KEYS = {"items", "newer", "as_of", "may_moderate"}
+OPEN_KEYS = READ_KEYS | {"first_unread", "unread", "newer", "at"}  # `at` since CK-117
+AFTER_KEYS = {"items", "newer", "as_of", "may_moderate", "view", "main_chat", "photos"}
 LATER = "later@example.com"
 
 
@@ -219,7 +219,9 @@ async def test_a_message_the_caller_is_not_shown_now_is_the_404_and_writes_nothi
     client, capsys, db_session_factory
 ):
     """Before their window, another chat's, held (for anyone who does not run
-    the place), destroyed, and an id that is nothing — one body."""
+    the place), destroyed, and an id that is nothing — one body. Another
+    chat's is one they can't read there: since CK-117 a gathering's message is
+    shown in the group's to whoever it invited, and to nobody else."""
     world = await _world(client, capsys, db_session_factory)
     cast, gid = world.cast, world.gathering_id
     before = (await _sent(await _gsend(client, cast.member, cast.group_id, "Before they joined")))["id"]
@@ -240,7 +242,7 @@ async def test_a_message_the_caller_is_not_shown_now_is_the_404_and_writes_nothi
         (joiner, _gmark, cast.group_id, held),
         (cast.member, _gmark, cast.group_id, held),  # its writer, who runs nothing here
         (cast.admin, _gmark, cast.group_id, past),
-        (cast.admin, _gmark, cast.group_id, elsewhere),
+        (cast.co_admin, _gmark, cast.group_id, elsewhere),  # only its photos
         (cast.member, _xmark, gid, before),
     ):
         refused = await mark(client, headers, place, through)
@@ -980,9 +982,11 @@ async def test_chats_new_lists_the_callers_own_chats_with_something_unread(clien
     in_group = (await _sent(await _gsend(client, cast.member, cast.group_id, "In the group")))["id"]
     in_gathering = (await _sent(await _xsend(client, world.co_host, gid, "In the gathering")))["id"]
     group, gathering, nothing = [cast.group_id], [gid], []
+    # THE PIN MOVED at CK-117, with its reason: what is said in the gathering
+    # shows in the group's chat to its invited members, and is new there too.
     for headers, groups, gatherings in (
         (cast.admin, group, gathering),
-        (cast.member, nothing, gathering),  # the group's message is their own
+        (cast.member, group, gathering),  # the group's message is their own; the co-host's shows there
         (world.invitee, group, gathering),
         (world.co_host, group, nothing),  # the gathering's is theirs
         (outsider, nothing, gathering),  # never a member
@@ -992,7 +996,7 @@ async def test_chats_new_lists_the_callers_own_chats_with_something_unread(clien
         assert await _new(client, headers) == {"groups": groups, "gatherings": gatherings}
 
     await _marked(await _gmark(client, cast.admin, cast.group_id, in_group))
-    assert await _new(client, cast.admin) == {"groups": [], "gatherings": gathering}
+    assert await _new(client, cast.admin) == {"groups": group, "gatherings": gathering}
     await _marked(await _xmark(client, cast.admin, gid, in_gathering))
     assert await _new(client, cast.admin) == {"groups": [], "gatherings": []}
     assert await _new(client, world.invitee) == {"groups": group, "gatherings": gathering}  # nobody else's moved

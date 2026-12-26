@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0045"
+EXPECTED_REVISION = "0046"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3854,6 +3854,51 @@ async def verify(conn, ck: Checks) -> None:
     else:
         ck.check(False, history_place, "groups.chat_history_opened_at or posts.kind missing")
         ck.check(False, history_agrees, "groups.chat_history_opened_at or posts.kind missing")
+
+    # --- The family chat is the timeline (CK-117, 0046) ------------------------
+    # Whether a message's gathering was hidden from anyone as it was sent, when
+    # a gathering was last shown again, and the instant the timeline began
+    # (database-schema decision 63). A stamp left NULL is a message from before
+    # it, which stays in its gathering's own chat.
+    print("\n-- the timeline: what was hidden, and since when (CK-117, 0046) --")
+    assert_columns(ck, columns, "posts", nullable=("hidden_when_sent",))
+    assert_columns(ck, columns, "gatherings", nullable=("shown_again_at",))
+    assert_columns(ck, columns, "chat_timeline", not_null=("id", "starts_at"))
+    for name in ("ck_posts_hidden_stamp_on_a_message", "ck_chat_timeline_one_row"):
+        ck.check(name in check_constraints, f"CHECK {name} exists", "constraint missing")
+    one_start = "chat_timeline holds exactly one row"
+    stamped_since = "no message carries a hidden stamp from before the timeline began"
+    if "chat_timeline" in tables and "hidden_when_sent" in columns["posts"]:
+        starts = await scalar(conn, "SELECT count(*) FROM chat_timeline")
+        ck.check(starts == 1, one_start, f"{starts} row(s)")
+        early = await scalar(
+            conn,
+            "SELECT count(*) FROM posts p WHERE p.hidden_when_sent IS NOT NULL "
+            "AND p.created_at < (SELECT min(starts_at) FROM chat_timeline)",
+        )
+        ck.check(early == 0, stamped_since, f"{early} message(s)")
+    else:
+        for label in (one_start, stamped_since):
+            ck.check(False, label, "chat_timeline or posts.hidden_when_sent missing")
+    # Somebody can be left out of a group's gathering alone: not of the group's
+    # own chat, and not of a gathering that belongs to nobody's group.
+    in_a_group = "g.owning_group_id IS NOT NULL AND g.gathering_type::text <> 'group_media'"
+    hid = "only a message in a group's gathering was ever hidden as it was sent"
+    again = "only a group's gathering was ever shown again"
+    if "hidden_when_sent" in columns["posts"] and "shown_again_at" in columns["gatherings"]:
+        strays = await scalar(
+            conn,
+            "SELECT count(*) FROM posts p JOIN gatherings g ON g.id = p.gathering_id "
+            f"WHERE p.hidden_when_sent AND NOT ({in_a_group})",
+        )
+        ck.check(strays == 0, hid, f"{strays} message(s) elsewhere")
+        strays = await scalar(
+            conn, f"SELECT count(*) FROM gatherings g WHERE g.shown_again_at IS NOT NULL AND NOT ({in_a_group})"
+        )
+        ck.check(strays == 0, again, f"{strays} elsewhere")
+    else:
+        for label in (hid, again):
+            ck.check(False, label, "posts.hidden_when_sent or gatherings.shown_again_at missing")
 
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")

@@ -485,7 +485,7 @@ async def test_a_poll_answers_the_same_through_the_header_as_through_the_query(c
                 assert str(answered.request.url).endswith("/chat")  # the same address at every check
     # Neither: the plain first read, as it was.
     plain = await _answer(await _gread(client, cast.admin, cast.group_id))
-    assert "older" in plain and _bodies(plain) == ["In the group"]
+    assert "older" in plain and _bodies(plain) == ["In the group", "In the gathering"]
 
 
 async def test_the_header_is_refused_as_the_query_is_and_both_at_once_are_a_422(client, capsys, db_session_factory):
