@@ -83,19 +83,19 @@ import { groupLine, outsideFlags } from '../lib/outsideInvitations'
 import { ChatArrivalContext } from './chatArrival'
 import { ChatLine, ChatMessage, ChatStep, HeldRow, type ReactPress, type WhoState } from './ChatEntry'
 import { Cover } from './Cover'
+import { EmojiButton } from './EmojiPanel'
 import { Icon } from './Icons'
 import { useChat, type Chat, type ChatSubject } from './useChat'
 import { useChatRows } from './useChatRows'
 import { useFocusRequest, type FocusSource } from './useFocusRequest'
 import { useThreadScroll } from './useThreadScroll'
+import { hasKeyboard } from './keyboard'
 import { useVisualViewport } from './useVisualViewport'
 
 // More than this many at once are said as a number.
 const SAID_ONE_BY_ONE = 3
 // The box grows to this and then scrolls in itself.
 const BOX_MAX = 140
-// Where Enter is the send key: a keyboard's device, not a phone's.
-const KEYBOARD = '(hover: hover) and (pointer: fine)'
 
 // What the header and the notice say. `group` is the group a line may name:
 // the chat's own, or the gathering's for its members alone; `open` whether a
@@ -790,7 +790,17 @@ function Composer({
   const box = useRef<HTMLTextAreaElement>(null)
   const refusalId = useId()
 
-  useLayoutEffect(() => fit(box.current), [words])
+  // The emoji panel (CK-117), and where the caret goes once a press has put
+  // one in the words.
+  const [picking, setPicking] = useState(false)
+  const caret = useRef<number | null>(null)
+
+  useLayoutEffect(() => {
+    fit(box.current)
+    if (caret.current === null) return
+    box.current?.setSelectionRange(caret.current, caret.current)
+    caret.current = null
+  }, [words])
   useEffect(() => {
     const onResize = () => fit(box.current)
     window.addEventListener('resize', onResize)
@@ -812,6 +822,7 @@ function Composer({
     // a phone's keyboard stays up. The box stays open while the send waits: one
     // that goes read-only drops the keyboard, and what is typed meanwhile.
     box.current?.focus()
+    setPicking(false)
     setSending(true)
     setRefusal(null)
     const result = await send(trimmed)
@@ -828,11 +839,29 @@ function Composer({
   // Never while an input method is composing: Safari says so by the key code
   // alone.
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
+    if (event.key === 'Escape' && picking) return setPicking(false)
     if (event.key !== 'Enter' || event.shiftKey) return
     if (event.nativeEvent.isComposing || event.keyCode === 229) return
-    if (typeof window.matchMedia !== 'function' || !window.matchMedia(KEYBOARD).matches) return
+    if (!hasKeyboard()) return
     event.preventDefault()
     void submit()
+  }
+
+  function write(next: string) {
+    setWords(next)
+    setRefusal(null)
+    forgetLost()
+    // Whether the next check says the caller is typing.
+    typed(next)
+  }
+
+  // Where the caret is, in place of what is selected, as if it had been typed.
+  function insert(emoji: string) {
+    const at = box.current
+    const from = at?.selectionStart ?? words.length
+    const to = at?.selectionEnd ?? words.length
+    caret.current = from + emoji.length
+    write(words.slice(0, from) + emoji + words.slice(to))
   }
 
   return (
@@ -845,15 +874,10 @@ function Composer({
           placeholder={messageLabel(name)}
           aria-describedby={refusal === null ? undefined : refusalId}
           value={words}
-          onChange={(event) => {
-            setWords(event.target.value)
-            setRefusal(null)
-            forgetLost()
-            // Whether the next check says the caller is typing.
-            typed(event.target.value)
-          }}
+          onChange={(event) => write(event.target.value)}
           onKeyDown={onKeyDown}
         />
+        <EmojiButton open={picking} onOpen={setPicking} onPick={insert} box={box} />
         <button
           type="submit"
           className="sendbtn"

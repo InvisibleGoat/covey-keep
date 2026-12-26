@@ -102,6 +102,8 @@ const CONTROLS = [
   '.rxchip', // a reaction's chip (CK-105): 30 tall, at least 44 wide
   '.picker button', // the picker's seven (CK-105): round, 42
   '.jump', // the button to the newest (CK-105): round, 44
+  '.emojibtn', // the emoji button (CK-117): round, 44
+  '.emojis button', // each emoji (CK-117): 44, rounded
   '.varrow', // the photo viewer's arrows: round
   '.rail-item', // the rail's tiles and its +: round
 ]

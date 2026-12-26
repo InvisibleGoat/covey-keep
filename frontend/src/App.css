@@ -4785,6 +4785,88 @@ body.menu-open {
   padding-bottom: 0.5rem;
 }
 
+/* --- the emoji button (CK-117; the look Steven approved on 2026-12-26) --- */
+
+/* The emoji button, beside Send, and its panel over the foot of the thread:
+   never in the flow, so opening it moves nothing. */
+.composer {
+  position: relative;
+}
+
+.emojibtn {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin-bottom: 1px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--ck-muted);
+  cursor: pointer;
+}
+
+.emojibtn[aria-expanded='true'] {
+  background: var(--ck-tint);
+  color: var(--ck-active-ink);
+}
+
+.emojipanel {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 0.625rem);
+  z-index: 2;
+  width: min(100%, 380px);
+  max-height: clamp(132px, calc(var(--chat-height, 100dvh) - 220px), 320px);
+  padding: 0.5rem;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--pg-surface-edge);
+  border-radius: 16px;
+  background: var(--pg-surface);
+  box-shadow: var(--ck-lift);
+  text-align: left;
+}
+
+.emojipanel p {
+  margin: 0;
+  padding: 0.375rem 0.375rem 0.125rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ck-muted);
+}
+
+.emojis {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(44px, 1fr));
+}
+
+.emojis button {
+  display: grid;
+  place-items: center;
+  min-width: 0;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emojis button:focus-visible {
+  outline-offset: -3px;
+}
+
+@media (hover: hover) {
+  .emojis button:hover {
+    background: var(--ck-tint);
+  }
+}
+
 /* The update notice covers neither the way back nor the box: beneath the
    header, and beside the way back in a window too short for both. */
 :root:has(.chat) .update-notice {
@@ -4920,7 +5002,9 @@ body.menu-open {
     .rxadd,
     .rxchip,
     .picker button,
-    .jump
+    .jump,
+    .emojibtn,
+    .emojis button
   ) {
   position: relative;
 }
@@ -4947,6 +5031,8 @@ body.menu-open {
 .rxchip::after,
 .picker button::after,
 .jump::after,
+.emojibtn::after,
+.emojis button::after,
 .varrow::after,
 .rail-item::after {
   content: '';
