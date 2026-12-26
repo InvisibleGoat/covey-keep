@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.153.1
-**Last Updated:** 2026-12-25
+**Version:** 1.153.2
+**Last Updated:** 2026-12-26
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.153.2** (2026-12-26): CK-116.1's second commit — **a holiday table is the middle picture on sign-in** — Steven's picture of 2026-12-26 in place of the AI-generated picnic. A patch, so no entry moves. `public/img/holiday-table-print.webp` (576 by 864, 52 KB, in place of `family-picnic-print.webp`'s 174 KB), its edges darkened in the file and the food left lit, so no colour is named and no style changed; `components/AuthArt.tsx` names it, and `styles/look.test.tsx`'s list with it. **2270 frontend tests in 107 files**, as before. The image's script: `D:\projects\temp\look-options\pic.py`.
 - **1.153.1** (2026-12-25): Phase CK-116.1 — **denim is the accent, on plain charcoal** — Steven's choice of 2026-12-25 from six looks drawn on the app's own screens, after a tester said the app looks made by AI (Hub `reference/frontend/theme-system.md` 2.4.0; `decisions/2026-10-31-the-design-and-how-it-is-merged.md` 1.25.0). A patch, so no entry moves. **Frontend alone; colours alone**: `styles/tokens.css` — the accent `#3D5C83` in light and `#4C709E` in dark, white words on both, with its hover, tint, active ink, empty cover and the plan hero; the dark neutrals with no blue in them, the page `#161616`; the ground glow at zero in both. The menu's `+`, the new-message line, the dot, the Like mark and the plan meter take `--ck-active-ink`, the lighter denim in dark, where the accent on a card is 3.2:1. The manifest's two colours follow the token. The quail, honey, every shape, word and stored choice as they were; **a person choosing their own theme is later** (Hub `WORKING-ON-NOW.md`, Backlog). Two tests moved in `styles/look.test.tsx`: the accent's and the page's values, and the dot's and the line's token. **2270 frontend tests in 107 files**, as before; the backend untouched. Lint and build clean.
 - **1.153.0** (2026-12-24): Phase CK-116 — **a group's past messages, opened to its members by its admin, and version 10** — Steven's approval of 2026-12-24: Q1 (a), the whole chat; Q2, the words as drafted; Q3 (a), it reaches production in one merge with CK-115 and CK-115.1 (Hub `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.13.0, §6 BUILT for the chat; `api-reference.md` 1.63.0; `database-schema.md` 2.51.0, migration 0045 and decision 62; `components.md` 1.74.0; `decisions/2026-08-31-private-alpha-scope.md` 1.16.1, version 10). Rule 1 moved the entry 1.151.0 to `CLAUDE-history.md`, which takes 1.35.0 with the version-9 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the People page, the chat and the two pages; one migration:**
   - **new:** `alembic/versions/0045_a_groups_past_messages_opened_to_its_members.py`; `PUT /groups/{id}/chat-history`; `components/PastMessages.tsx`, `lib/chatHistory.ts`; `tests/test_chat_history.py` (22), `lib/chatHistory.test.ts`, `routes/past-messages.test.tsx` (24);
@@ -3501,7 +3502,7 @@ covey-keep/            # the code root (this repo)
 │   │   └── img/        # the pictures before the app, precached; every one decorative (alt="")
 │   │       ├── covey-keep-quail-640.webp      # the full quail: the sign-in lockup and the waiting screens
 │   │       ├── covey-keep-quail-head-192.webp # the quail's head: the small brand mark
-│   │       ├── family-picnic-print.webp       # the middle sign-in print (AI-generated, nobody real), sized to its largest frame at 2×
+│   │       ├── holiday-table-print.webp       # the middle sign-in print (a holiday table, no people), its edges darkened in the file, sized to its largest frame at 2×
 │   │       ├── string-lights-print.webp       # a sign-in print (stock, no people), sized to its largest frame at 2×
 │   │       └── thanksgiving-print.webp        # a sign-in print (stock, no people), sized to its largest frame at 2×
 │   └── src/               # the application; each test sits beside its subject (*.test.ts, *.test.tsx)

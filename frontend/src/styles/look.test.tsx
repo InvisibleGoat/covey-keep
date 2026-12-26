@@ -378,7 +378,7 @@ test('the sign-in lockup: the heading is still the product name, and every image
   // The prints, in order, the middle one Steven's of 2026-12-24 (CK-115.1).
   expect(Array.from(container.querySelectorAll('.print img')).map((img) => img.getAttribute('src'))).toEqual([
     '/img/string-lights-print.webp',
-    '/img/family-picnic-print.webp',
+    '/img/holiday-table-print.webp',
     '/img/thanksgiving-print.webp',
   ])
   // Every image the screens before the app draw is decorative, at the source.

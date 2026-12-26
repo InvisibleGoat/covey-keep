@@ -13,13 +13,13 @@ import { PRODUCT_NAME } from '../brand'
 //
 // No family's photograph is shown to anyone signed out: two of the prints are
 // stock photographs with no people in them (the design chat's Unsplash set),
-// and the middle one, a picnic, is an AI-generated picture of nobody real
-// (Steven's, CK-115.1). Each file is reduced to the smallest size that covers
+// and the middle one is a holiday table with nobody at it (Steven's), its
+// edges darkened in the file so it sits with the other two. Each file is reduced to the smallest size that covers
 // its largest frame at 2×.
 
 const QUAIL_SRC = '/img/covey-keep-quail-640.webp'
 const QUAIL_HEAD_SRC = '/img/covey-keep-quail-head-192.webp'
-const PRINTS = ['string-lights', 'family-picnic', 'thanksgiving']
+const PRINTS = ['string-lights', 'holiday-table', 'thanksgiving']
 
 /** Three prints, as if laid on a table: the sign-in screen's art. */
 export function SignInPrints() {
