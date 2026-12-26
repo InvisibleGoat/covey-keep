@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.153.0
-**Last Updated:** 2026-12-24
+**Version:** 1.153.1
+**Last Updated:** 2026-12-25
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.153.1** (2026-12-25): Phase CK-116.1 — **denim is the accent, on plain charcoal** — Steven's choice of 2026-12-25 from six looks drawn on the app's own screens, after a tester said the app looks made by AI (Hub `reference/frontend/theme-system.md` 2.4.0; `decisions/2026-10-31-the-design-and-how-it-is-merged.md` 1.25.0). A patch, so no entry moves. **Frontend alone; colours alone**: `styles/tokens.css` — the accent `#3D5C83` in light and `#4C709E` in dark, white words on both, with its hover, tint, active ink, empty cover and the plan hero; the dark neutrals with no blue in them, the page `#161616`; the ground glow at zero in both. The menu's `+`, the new-message line, the dot, the Like mark and the plan meter take `--ck-active-ink`, the lighter denim in dark, where the accent on a card is 3.2:1. The manifest's two colours follow the token. The quail, honey, every shape, word and stored choice as they were; **a person choosing their own theme is later** (Hub `WORKING-ON-NOW.md`, Backlog). Two tests moved in `styles/look.test.tsx`: the accent's and the page's values, and the dot's and the line's token. **2270 frontend tests in 107 files**, as before; the backend untouched. Lint and build clean.
 - **1.153.0** (2026-12-24): Phase CK-116 — **a group's past messages, opened to its members by its admin, and version 10** — Steven's approval of 2026-12-24: Q1 (a), the whole chat; Q2, the words as drafted; Q3 (a), it reaches production in one merge with CK-115 and CK-115.1 (Hub `decisions/2026-10-23-joining-a-group-and-co-admins.md` 1.13.0, §6 BUILT for the chat; `api-reference.md` 1.63.0; `database-schema.md` 2.51.0, migration 0045 and decision 62; `components.md` 1.74.0; `decisions/2026-08-31-private-alpha-scope.md` 1.16.1, version 10). Rule 1 moved the entry 1.151.0 to `CLAUDE-history.md`, which takes 1.35.0 with the version-9 Deploys bullet beside it, moved VERBATIM before rule 2 rewrote it. **Backend, the People page, the chat and the two pages; one migration:**
   - **new:** `alembic/versions/0045_a_groups_past_messages_opened_to_its_members.py`; `PUT /groups/{id}/chat-history`; `components/PastMessages.tsx`, `lib/chatHistory.ts`; `tests/test_chat_history.py` (22), `lib/chatHistory.test.ts`, `routes/past-messages.test.tsx` (24);
   - **changed:** `api/groups.py` (the route; `chat_history_open` in every group body), `api/chat.py` (one window for reading, another for what is new), `services/group_chat.py` (`history_line`), `models/group.py`, `models/enums.py`, `verify_schema.py` (head 0045, 535: five shape and two data lines); `lib/chat.ts`, `useChat.ts`, `useThreadScroll.ts`, `ChatView.tsx` (the lines, the notice, a chat opened or closed under its reader), `lib/groups.ts`, `lib/groupJoining.ts` (Approve's sentence), `GroupPeople.tsx`; `TOS_VERSION` 10 in `app/api/deps.py` and `lib/api.ts`, `routes/Tos.tsx` and `routes/Privacy.tsx` (the drafts at Hub `be6beb2`, Privacy §11's one added sentence Steven's own approval), effective December 24, 2026, the day of the push;
@@ -1895,6 +1896,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   for the mockup's literals the app uses (the hero card's sheen, rule,
   track, tag, meter and button; the recommended badge's shadow); not
   `--ck-bezel` nor the landing page's `--ck-pledge-*` (the Gotcha below).
+  **The accent is denim on plain charcoal** (Steven, 2026-12-25), in place of
+  the mockup's teal: white words on it in both themes, and words and small
+  marks in `--ck-active-ink`; the ground glow's tokens are at zero.
   **The theme is the attribute**: `index.html` carries `data-theme="dark"`
   statically, the default since CK-115.1; light is `data-theme="light"` —
   chosen on You and stored on the device since CK-82 (the bullet below) — and
@@ -1903,11 +1907,10 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `/fonts/sourceserif.woff2` with its SIL OFL 1.1 licence beside it, for
   headings, card titles, the brand name and the plan's numbers; the body
   the system stack. **The page** (`src/styles/base.css`): the paper grain
-  (.09 in light, 0 in dark) and the ground glow from 768px, a 3px accent
-  focus outline, and motion that `prefers-reduced-motion` turns off.
+  (.09 in light, 0 in dark), a 3px accent focus outline, and motion that `prefers-reduced-motion` turns off.
   **The vocabulary** (`App.css`): every class kept — cards radius 18 and
   always lifted, pill buttons at 48px (small 40px; a submit or
-  `.btn-primary` the teal pill, every other quiet, `.danger-button` red
+  `.btn-primary` the denim pill, every other quiet, `.danger-button` red
   with its words), links in `--ck-active-ink`, fields radius 10, chips 999,
   a picture in its 4px mat at the card's corner less the mat, 14 (since
   CK-106; a 7px mat and 12 until then), a photo's thumbnail at 12; each
@@ -2073,7 +2076,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `components/Cover.tsx`** — a 42px thumbnail in the ring mat, or a page's
   cover card with the page's `<h1>` over the scrim; the layer follows the
   variant (`thumbnail`, `web`, never `archival`); no cover is the empty
-  cover (the quail on mint, *No cover photo yet* on the card); a cover that
+  cover (the quail on the accent's pale tint, *No cover photo yet* on the card); a cover that
   has not arrived, or cannot be shown, the ground alone — on the menu's
   rows, the Groups and Gatherings lists (their rows; since CK-85 their
   cards, the featured card at the web layer and a grid card at the

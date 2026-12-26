@@ -185,7 +185,7 @@
   cursor: pointer;
 }
 
-/* The primary: the teal pill with its ink — a form's submit, and anything
+/* The primary: the denim pill with its ink — a form's submit, and anything
    marked btn-primary. */
 :where(.auth-screen, .vinfo) button[type='submit']:where(:not(.link-button)),
 :where(.update-notice) button:first-of-type,
@@ -2714,7 +2714,7 @@ body.viewer-open {
   text-transform: uppercase;
 }
 
-/* The current plan on the hero: the teal pair as a deep gradient. */
+/* The current plan on the hero: the denim pair as a deep gradient. */
 .plan-current {
   max-width: none;
   gap: 0.5rem;
@@ -2766,7 +2766,7 @@ body.viewer-open {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--pg-events-accent);
+  background: var(--ck-active-ink);
 }
 
 .plan-current .plan-meter {
@@ -3176,7 +3176,7 @@ body.menu-open {
 }
 
 /* A thumbnail in its small mat: the cover, or the empty cover — the quail
-   on mint — until one is set (CK-84; the covers section, below). */
+   on the accent's pale tint — until one is set (CK-84; the covers section, below). */
 .nthumb {
   flex: none;
   width: 42px;
@@ -3405,7 +3405,7 @@ body.menu-open {
   height: 50px;
   border: 1px dashed var(--pg-surface-edge);
   border-radius: 16px;
-  color: var(--pg-events-accent);
+  color: var(--ck-active-ink);
 }
 
 .panel {
@@ -4541,7 +4541,7 @@ body.menu-open {
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--pg-events-accent);
+  background: var(--ck-active-ink);
 }
 
 /* The loaded end of a thread that stops short of the newest. */
@@ -4567,14 +4567,14 @@ body.menu-open {
   cursor: pointer;
 }
 
-/* The dot: the accent, decorative, its words for a screen reader beside it. */
+/* The dot: the accent's lighter ink, decorative, its words for a screen reader beside it. */
 .dot {
   display: inline-block;
   flex: none;
   width: 10px;
   height: 10px;
   border-radius: 999px;
-  background: var(--pg-events-accent);
+  background: var(--ck-active-ink);
 }
 
 .jump .dot {
@@ -4673,7 +4673,7 @@ body.menu-open {
   line-height: 1;
 }
 
-/* The Like mark, in the accent where the look draws it. */
+/* The Like mark, in the accent's lighter ink where the look draws it. */
 .ck-like {
   display: block;
   flex: none;
@@ -4684,7 +4684,7 @@ body.menu-open {
 .rxchip .ck-like,
 .picker .ck-like,
 .who .ck-like {
-  color: var(--pg-events-accent);
+  color: var(--ck-active-ink);
 }
 
 /* The panel: the picker, and Who reacted beneath it, as wide as the row. */

@@ -61,9 +61,12 @@ test('the tokens: every name in the light block is in the dark block and the rev
   expect(stripCss(tokensCss)).not.toMatch(/--ck-bezel|--ck-pledge/)
 })
 
-test("the tokens: the accent, the page, the text and honey are the mockup's values in both themes", () => {
-  expect([light['--pg-events-accent'], dark['--pg-events-accent']]).toEqual(['#217A79', '#3DA8A5'])
-  expect([light['--pg-bg'], dark['--pg-bg']]).toEqual(['#FEFEFC', '#141619'])
+// MOVED 2026-12-25, with its reason: denim is the accent and the dark page a
+// plain charcoal (Steven, after a tester said the teal looked made by AI); the
+// text and honey stay the mockup's.
+test('the tokens: the accent, the page, the text and honey, in both themes', () => {
+  expect([light['--pg-events-accent'], dark['--pg-events-accent']]).toEqual(['#3D5C83', '#4C709E'])
+  expect([light['--pg-bg'], dark['--pg-bg']]).toEqual(['#FEFEFC', '#161616'])
   expect([light['--pg-text'], dark['--pg-text']]).toEqual(['#363636', '#E8E8E4'])
   expect([light['--pg-events-honey'], dark['--pg-events-honey']]).toEqual(['#F2BE4E', '#E8B64A'])
   // The grain: paper by day, clean by night.
@@ -276,8 +279,11 @@ test('the chat’s second pair (CK-105): in the chat block, naming no colour and
   // The dot, the line's rule and a chip that is the caller's are the accent,
   // never honey; who is typing is the accent's ink.
   expect(css).not.toMatch(/honey/)
-  expect(css).toMatch(/\.dot \{[^}]*background: var\(--pg-events-accent\);/)
-  expect(css).toMatch(/\.newline::after \{[^}]*background: var\(--pg-events-accent\);/)
+  // MOVED 2026-12-25, with its reason: the dot and the
+  // new-message line take the accent's lighter ink,
+  // because denim itself is dim on a dark card (3.2:1).
+  expect(css).toMatch(/\.dot \{[^}]*background: var\(--ck-active-ink\);/)
+  expect(css).toMatch(/\.newline::after \{[^}]*background: var\(--ck-active-ink\);/)
   expect(css).toMatch(/\.chatbar p\.typing \{[^}]*color: var\(--ck-active-ink\);[^}]*white-space: nowrap;/)
   // React hides only where the pointer hovers, and shows on focus and while open.
   expect(css).toMatch(/@media \(hover: hover\) \{\s*\.msg \.rxadd \{\s*opacity: 0;\s*\}\s*\.msg:hover \.rxadd,\s*\.msg:focus-within \.rxadd,\s*\.msg \.rxadd\[aria-expanded='true'\] \{\s*opacity: 1;/)

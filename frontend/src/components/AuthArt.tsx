@@ -45,7 +45,7 @@ export function QuailHead() {
 }
 
 /**
- * The empty cover, the quail on mint (the mockup's `noimg`): a thumbnail —
+ * The empty cover, the quail on the accent's pale tint (the mockup's `noimg`): a thumbnail —
  * in the menu and on the list rows — wherever no cover is set (CK-82; covers
  * since CK-84). Decorative, like the rest: the row's name is the text.
  */
