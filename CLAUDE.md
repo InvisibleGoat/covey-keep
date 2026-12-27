@@ -1,11 +1,19 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.154.0
+**Version:** 1.155.0
 **Last Updated:** 2026-12-26
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.155.0** (2026-12-26): Phase CK-118 — **a photo counts as new in the chat** — Steven's approval of 2026-12-26, the design and the words as drafted (Hub `decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.11.0 §8, BUILT; `api-reference.md` 1.65.0; `components.md` 1.76.0; `database-schema.md` 2.52.1). Rule 1 moved the entry 1.153.2 to `CLAUDE-history.md`, which takes 1.37.0. **Two commits: the code (`f12cc54`), and this file, which auto mode held for Steven's own word. No migration (head 0046, 545), no route, no environment variable, no audience changed; the terms stay at version 10**, no sentence of either page made false:
+  - **CK-117's fix-up, `ca7a180`, which had no entry:** a hidden gathering's link says *, a hidden gathering* only while it is hidden from someone (`hidden_now` on the item), and its photos' link stopped saying *New photos*, which this phase brings back where it is true;
+  - **new:** `tests/test_chat_new_photos.py` (17), `routes/chat-new-photos.test.tsx`;
+  - **changed:** `api/chat_photos.py` (what is new, the runs, a photo's place), `api/chat.py`, `services/chat_timeline.py`, and two docstrings on what a reading place holds; `lib/timeline.ts`, `lib/chat.ts`, `useChat.ts`, `useThreadScroll.ts`, `ChatView.tsx`;
+  - **made faster on the way:** the rule that a gathering's message is read in the group's chat, asked once a gathering and no longer once an item; `GET /chats/new` runs in about half its time;
+  - **untouched:** `_visible_media` and who a chat shows a photo to, both terms pages, both blueprints, both locks; `WORKING-ON-NOW.md`.
+
+  **1715 backend tests** (1699 before) **and 2389 frontend tests in 112 files** (2354 in 111 before). **55 of 55 mutations caught**, 27 in the backend and 28 in the frontend, each by a named test. A browser pass against a local API at 375 and 1440 in both themes, a host's, a photos-only member's and a left-out member's chats side by side. Report: `D:\projects\temp\CK-118-report.md`.
 - **1.154.0** (2026-12-26): Phase CK-117 — **the family chat is the timeline, and an emoji button** — Steven's approval of 2026-12-26, Q1 (a) and Q2 (a), the words as drafted (Hub `decisions/2026-12-22-topics-and-the-photo-calendar.md` 1.3.0 §1, `decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.9.0 §14, `decisions/2026-10-04-a-groups-gathering-stays-in-the-group.md` 1.13.0 §4; `api-reference.md` 1.64.0; `database-schema.md` 2.52.0, migration 0046 and decision 63; `components.md` 1.75.0). Rule 1 moved the entries 1.153.1, 1.153.0, 1.152.0, 1.151.2 and 1.151.1 to `CLAUDE-history.md`, which takes 1.36.0. **Three commits: the emoji button (`6020c9c`), the timeline (`ddbc91c`), and this file, which auto mode held for Steven's own word. One migration; no route changed its audience; the terms stay at version 10**, both pages read whole against the design and no sentence made false:
   - **new:** `alembic/versions/0046_a_message_keeps_whether_its_gathering_was_hidden.py`, `services/chat_timeline.py`, `api/chat_photos.py`, `GET /groups/{id}/chat/photos` and `/gatherings/{id}/chat/photos`; `lib/timeline.ts`, `lib/emoji.ts`, `components/ChatPhotos.tsx`, `EmojiPanel.tsx`, `keyboard.ts`; `tests/test_chat_timeline.py` (45), `lib/timeline.test.ts`, `lib/emoji.test.ts`, `routes/chat-timeline.test.tsx`, `routes/chat-emoji.test.tsx`;
   - **changed:** `api/chat.py`; `api/gatherings.py` and `api/invitations.py` (when a gathering is shown again), `services/account_deletion.py`, `models/post.py`, `models/gathering.py`, `verify_schema.py` (head 0046, 545); `lib/chat.ts`, `useChat.ts`, `useThreadScroll.ts`, `ChatView.tsx`, `ChatEntry.tsx`, `routes/Chat.tsx`, `App.css`;
@@ -15,8 +23,7 @@
   **1699 backend tests** (1654 before) **and 2352 frontend tests in 111 files** (2270 in 107 before). **53 of 53 mutations caught**, 24 in the backend and 29 in the frontend, each by a named test; two were first missed, a photo's audience and a page mixed into a changed view, until a test was added or made to wait. A browser pass against a local API at 375 and 1440 in both themes, a host's, a guest's, a left-out member's and a photos-only member's chats side by side. **A migration, so the verifier is owed on each deploy**: head 0046, 545. Report: `D:\projects\temp\CK-117-report.md`.
 - **1.153.4** (2026-12-26): CK-116.1's fourth commit — **the quail is denim** — at Steven's word of 2026-12-26. A patch, so no entry moves. The nine quail files in `public/` recoloured, their names, sizes and transparency as they were: `img/covey-keep-quail-640.webp`, `img/covey-keep-quail-head-192.webp`, the three favicons, `apple-touch-icon.png` and the manifest's three. No code changed. **A phone keeps the icon it saved**: CoveyKeep on a home screen may need removing and adding again. **2270 frontend tests in 107 files**, as before. The scripts: `D:\projects\temp\look-options\denim.py` and `denim_files.py`; the Hub keeps the teal originals in `covey-keep/assets/original`.
 - **1.153.3** (2026-12-26): CK-116.1's third commit — **the sign-in pictures wear the app's own mat** — at Steven's asking of 2026-12-26. A patch, so no entry moves. `App.css`'s `.print` takes `var(--mat)`, 4px, at every width, in place of 6px and, from 900px, 10px; its corner 8px and the picture's that less the mat. Pinned in the mat's test in `styles/look.test.tsx`. **2270 frontend tests in 107 files**, as before.
-- **1.153.2** (2026-12-26): CK-116.1's second commit — **a holiday table is the middle picture on sign-in** — Steven's picture of 2026-12-26 in place of the AI-generated picnic. A patch, so no entry moves. `public/img/holiday-table-print.webp` (576 by 864, 52 KB, in place of `family-picnic-print.webp`'s 174 KB), its edges darkened in the file and the food left lit, so no colour is named and no style changed; `components/AuthArt.tsx` names it, and `styles/look.test.tsx`'s list with it. **2270 frontend tests in 107 files**, as before. The image's script: `D:\projects\temp\look-options\pic.py`.
-- *The 79 changelog entries that stood here — versions **1.153.1 down to 1.85.0** (2026-12-25 back to 2026-10-27), Phases CK-78 to CK-116, CK-113.1, CK-115.1 and CK-116.1's first commit with CK-114's and CK-115's pushes, CK-105's and CK-115's fix-ups, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, 1.149.0, 1.149.1 and 1.150.0 at 1.152.0, 1.151.0 at 1.153.0, and 1.151.1, 1.151.2, 1.152.0, 1.153.0 and 1.153.1 at 1.154.0; nothing in them was rewritten.*
+- *The 80 changelog entries that stood here — versions **1.153.2 down to 1.85.0** (2026-12-26 back to 2026-10-27), Phases CK-78 to CK-116, CK-113.1, CK-115.1 and CK-116.1's first two commits with CK-114's and CK-115's pushes, CK-105's and CK-115's fix-ups, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, 1.149.0, 1.149.1 and 1.150.0 at 1.152.0, 1.151.0 at 1.153.0, 1.151.1, 1.151.2, 1.152.0, 1.153.0 and 1.153.1 at 1.154.0, and 1.153.2 at 1.155.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -565,6 +572,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + the icons and dark by default (CK-115.1: the tab's, an iPhone's and the manifest's icons; only a stored light is light; sign-in asks the API for nothing)
                    # + past messages (CK-116: the admin's card, its step and refusals, a chat opened or closed under its reader; version 10)
                    # + the timeline and the emoji button (CK-117: a gathering's messages and photos in the group's chat, a hidden one a link, landing at a message, the panel)
+                   # + new photos in the chat (CK-118: where it opens, the line, the reading place, the button's dot, what is read out, the Chat card)
 ```
 
 ### Dev database (repo root)
@@ -3034,7 +3042,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `post_reactions` — one row a person, a message and a kind, going with its
   message by cascade — `posts.reactions_updated_at`, and
   `chat_read_positions`: a person's PLACE in one chat, the read's own
-  `(created_at, id)`, never a time and never a foreign key to the post.
+  `(created_at, id)` — a message's, or a photo's `published_at` and id —, never a
+  time and never a foreign key.
   **Reactions**: `PUT /messages/{id}/reactions` (`{"kind", "on"}`, the kind in
   the body and so in no address) leaves or takes back one of the caller's own
   on a live message they can read, idempotent both ways, one guarded statement
@@ -3049,11 +3058,12 @@ is Steven's call, not a session's: `.env` is Steven's file.
   (`{"through"}`) move the caller's own place forward and never back, to any
   item they are shown now; reading never moves it, and no answer carries
   anyone else's. `GET …/chat?open=true` is the page at the first message they
-  haven't read, with up to 20 items before it, `first_unread`, `unread` (to
+  haven't read, or the first new photo, with up to 20 items before it, `first_unread`, `unread` (to
   100, then 100 or more) and `newer`, and `?after=<newer>` goes on to the
   newest; no place, or nothing unread, is the newest page. **Unread is other
-  people's live messages alone** (Q1), a gathering's read in either chat it shows
-  in read in both (the timeline bullet). `GET /chats/new` answers the ids of the
+  people's live messages alone** (Q1), and the photos they added are new in the same
+  way and in no number, each read in either chat it shows in read in both (the
+  timeline bullet). `GET /chats/new` answers the ids of the
   caller's chats with something unread, by the two doors' own rules, in one
   statement; a chat never opened is in it if anyone else has written there.
   **A place is deleted, by one function
@@ -3109,7 +3119,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   changing while its newest is in view keeps the newest in view. **The button
   to the newest** (`.jump`, 44px, over the thread alone) shows while the last
   entry's foot is more than 48px below the view or `newer` is set, with **its
-  dot** while a live message from someone else is below the view, neither seen
+  dot** while a live message or a photo from someone else is below the view, neither seen
   nor reached when the chat opened; a press reads the newest page first across
   a gap, and focus goes to the thread. **The reading place**: an entry is seen
   when, with the tab visible, its foot has been in the view or it has filled
@@ -3153,8 +3163,9 @@ is Steven's call, not a session's: `.env` is Steven's file.
   read (`?open=true`, which moves no place): the line is *{N} new messages*
   — *1 new message*, *100 or more new messages* at the API's cap — in strong
   words where the read counts what the caller hasn't read; *New messages*,
-  no number, where the dot's store alone says so; *No new messages*
-  otherwise; *No messages yet.* with no live message; and, while the page
+  no number, where the dot's store alone says so; *New photos* where only
+  photos are new, and *and new photos* after the number where both are; *No new
+  messages* otherwise; *No messages yet.* with no live message and no photo; and, while the page
   reaches the newest, *· the newest from {name, or you}, {time}*, never a
   line the chat wrote, a held message nor a hidden gathering's link. **The dot and the line agree** once
   the read has landed; before it, or after a failure, the dot is the store's.
@@ -3308,11 +3319,19 @@ is Steven's call, not a session's: `.env` is Steven's file.
   reactions are NULL in the SQL itself** (`api/chat.py::_columns`), for the host
   too. **Photos** are entries read by range beside the page, never posts and never
   in its cursor (`api/chat_photos.py`; `GET /groups/{id}/chat/photos` and
-  `/gatherings/{id}/chat/photos`): one person's run with no gap over an hour,
+  `/gatherings/{id}/chat/photos`): one person's run with no gap over an hour and
+  nothing else THIS reader is shown between two of them — a run cut by what they
+  aren't shown would tell them it was there —, standing at its first photo,
   `_visible_media` ANDed and unchanged, from `chat_timeline.starts_at`, the
   migration's own instant. **Read in either chat is read in both, and a link
   reads nothing**: both places are asked, nothing is copied, and
-  `gatherings.shown_again_at` keeps what was a link as it was passed new. `view`
+  `gatherings.shown_again_at` keeps what was a link as it was passed new. **A photo
+  someone else added is new as a message is** (CK-118): past the reader's one place by
+  its `published_at` and id, and shown to them in full in that chat; it lights the dots,
+  a chat opens at it, a mark may name it (an entry's `through`, its newest), and it is
+  in no number. Someone who only sees a gathering's photos has them new in the group's
+  chat; a hidden gathering's light that gathering alone, their link saying `new` until
+  read there. `view`
   and `photos` on every answer are two opaque words: when `view` changes an open
   chat is read again whole, its place on screen kept. `may_remove` is said for
   each item: a gathering's message is its writer's and its host's or co-hosts' to
@@ -3321,17 +3340,21 @@ is Steven's call, not a session's: `.env` is Steven's file.
   gathering's name above its messages, once for several in a row, a link to that
   chat at that message, lit for a moment; *Reply in {gathering}*; up to four
   pictures and *+N*, the photo viewer over the chat for viewing only; a hidden
-  gathering's line with its number and *View*. **The emoji button**
+  gathering's line with its number and *View*. *New photos* above the first new row
+  where nothing below it but photos is new; *{name} added {N} photos in {gathering}*
+  read out as they arrive; a row that grew is new again until seen. **The emoji button**
   (`components/EmojiPanel.tsx`, `lib/emoji.ts`): 150 of the device's own, put at
   the caret; on a phone a press never moves focus, so the keyboard stays as it
   was. **The deploy window**: a new bundle on the old API sees none of it and asks
-  for no photos; an old bundle on the new API draws a gathering's messages with
-  no name above them and nothing for a link. A rollback of the code alone reads
+  for no photos, and on one from before CK-118 photos are new to nobody; a bundle from
+  before CK-117 on the new API draws a gathering's messages with
+  no name above them and nothing for a link, and one from before CK-118 no line above a
+  new photo and no way to read past it but a later message. A rollback of the code alone reads
   and writes as before. **A migration, so the verifier is owed on each deploy**:
   head 0046, 545. Not built: pictures in a message, the group's album, topics, a
   mute, notifications. Detail: `reference/backend/api-reference.md` 1.64.0, the
-  Chat router; `reference/frontend/components.md` 1.75.0, the timeline and emoji
-  button conventions.
+  Chat router, and 1.65.0 for new photos; `reference/frontend/components.md` 1.76.0, the
+  timeline and emoji button conventions.
 - The published terms, and asking again (CK-112; version 10 since CK-116):
   **the Terms of Service at `/tos` and the Privacy
   Policy at `/privacy`, accepted with one checkbox, and every account whose
@@ -3662,8 +3685,8 @@ covey-keep/            # the code root (this repo)
 │       │   ├── calendar.test.ts      # the days in a zone forced to differ, across a daylight-saving change and east of UTC; the days a date covers; the selection; every line as literals
 │       │   ├── chat.ts               # the chat's types, calls, merge, every approved line; a 5xx on a send a lost answer; nothing stored
 │       │   ├── chat.test.ts          # the merge in the server's order, what a send leaves in the box, the calls' codes, links, day lines, every line
-│       │   ├── timeline.ts           # a chat's rows: a run's name once, a hidden gathering's messages joined into one line, photos where they stand; the photos' read
-│       │   ├── timeline.test.ts      # the rows, the joining, new and read, a day between, the photos of a range, every line
+│       │   ├── timeline.ts           # a chat's rows: a run's name once, a hidden gathering's in one line, photos and where each row ends; the photos' read and arrivals
+│       │   ├── timeline.test.ts      # the rows, the joining, new and read, where a row ends, a day between, the photos of a range and what arrived, every line
 │       │   ├── emoji.ts              # the emoji panel's six groups, 150 of the device's own, each with its name
 │       │   ├── emoji.test.ts         # the groups and that no emoji or name is there twice
 │       │   ├── chatsNew.ts           # THE DOT'S STORE, in memory: GET /chats/new beside the menu's reads, every 60 s while visible; emptied with the session
@@ -3718,6 +3741,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── chat-ways-in.test.tsx       # the Chat card on both pages, the pill, the photos-only view's none of it, the panel's row
 │       │   ├── chat-card.test.tsx          # the slim Chat card: one open read, the line's every form, the dot agreeing with it, the second read
 │       │   ├── chat-dot.test.tsx           # the dot in both layouts and on both cards, one read beside the menu's, nowhere else, the session
+│       │   ├── chat-new-photos.test.tsx    # new photos, real route table: where a chat opens, the line, the reading place, the button's dot, what is read out, the card
 │       │   ├── chat-reactions.test.tsx     # the chips by seat and kind, a memorial's, none on a line, held row or card; React, the picker, who reacted
 │       │   ├── chat-reading.test.tsx       # where a chat opens, what holds it, the caller's send, the button and its dot, reading on, the place, typing
 │       │   ├── focus-chat.test.tsx         # focus after every act's answer in a chat, a 404 and the drawer's row, a person who moved on keeping their place
@@ -3824,7 +3848,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── group_invitations.py # emailed group invitations; acceptance admits directly, asking first when sent to another address
 │   │   │   ├── calendar.py          # the calendar: every date in a range of every gathering the caller hosts, co-hosts or is invited to, and one group's; the invited tier exactly; one statement; published_count through _visible_media, never photo_count; no logger
 │   │   │   ├── chat.py              # the chat by each door's audience, a group's its timeline: read, poll, send, remove, hold, reactions, read place, new, typing
-│   │   │   ├── chat_photos.py       # the photos beside a chat's messages, by range, one entry a run; _visible_media ANDed; chat.py serves it; no URL, no logger
+│   │   │   ├── chat_photos.py       # the photos beside a chat's messages: by range, one entry a run, and which are new; _visible_media ANDed; no URL, no logger
 │   │   │   └── billing.py           # GET /billing, checkout, portal, the Stripe webhook; never imports stripe itself
 │   │   ├── services/        # logic the routers and the worker share
 │   │   │   ├── __init__.py    # empty package marker
@@ -3867,7 +3891,7 @@ covey-keep/            # the code root (this repo)
 │   │       ├── consent.py      # ConsentRecord
 │   │       ├── attendance.py   # AttendanceRecord: who was actually there
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
-│   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction, hidden stamps), PostReaction, ChatReadPosition (a place), ChatTimeline
+│   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction, hidden stamps), PostReaction, ChatReadPosition (a message's or a photo's place), ChatTimeline
 │   │       └── next_step.py    # the next-step suggestion tables
 │   ├── alembic/             # migrations; head 0046, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
@@ -3948,6 +3972,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_chat_0039.py             # 0039's round trip and INFO line; the verifier's nine shape and eight data lines, each red on its plant
 │       ├── test_chat_container.py        # the group's chat container: made with the group or on first use, one under a race, refused elsewhere
 │       ├── test_chat_history.py          # past messages: the admin's PUT, each window open and closed, what is new, the lines, the races, 0045, the verifier
+│       ├── test_chat_new_photos.py       # new photos: by seat, read in either chat, one place for both kinds, the runs, hidden, a mark through one, the opening
 │       ├── test_chat_reactions.py        # reactions: the seven kinds, who may, idempotent, item and poll, a memorial's; removal and deletion
 │       ├── test_chat_reading.py          # how far a person has read: the mark, open and after, what counts, chats/new by seat, every path that ends a reading
 │       ├── test_chat_schema.py           # migration 0038's round trip and its INFO line; the verifier's chat lines, each red on its plant
