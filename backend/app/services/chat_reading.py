@@ -3,9 +3,9 @@
 §8; database-schema decision 55).
 
 A READING POSITION is a place and never a time: the last item a person has
-read in one chat, as the read's own order (an instant and an id). It is its
-own person's and nobody else's: no answer carries another's, and there is no
-"seen by". It only ever moves forward — `mark_read` is one upsert whose
+read in one chat, a message or a photo (CK-118), as the read's own order (an
+instant and an id). It is its own person's and nobody else's: no answer
+carries another's, and there is no "seen by". It only ever moves forward — `mark_read` is one upsert whose
 update asks that the new place is later.
 
 IT GOES WHEN THE READING DOES, so that coming back is a new window with no

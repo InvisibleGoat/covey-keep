@@ -71,7 +71,17 @@ from tests.test_groups import _create as _create_group
 from tests.test_member_places import _extra_member, _put_place
 from tests.test_outside_invitations import CO_HOST, INVITEE, OUTSIDER, _let_in, _off, _on, _world
 
-OPEN_KEYS = READ_KEYS | {"first_unread", "unread", "newer", "at"}  # `at` since CK-117
+# `at` since CK-117; the photos' news, and where the first new item stands, since CK-118.
+OPEN_KEYS = READ_KEYS | {
+    "first_unread",
+    "first_unread_at",
+    "unread",
+    "newer",
+    "at",
+    "new_messages",
+    "new_photos",
+    "newest_photo",
+}
 AFTER_KEYS = {"items", "newer", "as_of", "may_moderate", "view", "main_chat", "photos"}
 LATER = "later@example.com"
 
@@ -1084,11 +1094,11 @@ async def _counted(read) -> list[str]:
     return list(made)
 
 
-async def test_the_open_reads_statements_are_two_after_the_doors_and_after_is_one(
+async def test_the_open_reads_statements_are_three_after_the_doors_and_after_is_one(
     client, capsys, db_session_factory
 ):
-    """The first unread and the count together, then the page: two, whether
-    there is anything unread or not, and however much."""
+    """The first unread and the count together, the photos' news, then the
+    page: three, whether there is anything unread or not, and however much."""
     cast, container = await _a_group_chat(client, capsys, db_session_factory)
     read = await _at(db_session_factory, container, MEMBER, "Read", "9 days")
     plain = lambda: _gread(client, cast.admin, cast.group_id)  # noqa: E731
@@ -1104,10 +1114,10 @@ async def test_the_open_reads_statements_are_two_after_the_doors_and_after_is_on
     await _plant_many(db_session_factory, container, MEMBER, 150, start="now() - interval '8 days'")
     many = {"open": await _counted(opened), "after": await _counted(after)}
     for made in (none, nothing_unread, many):
-        assert len(made["open"]) == door + 2, made["open"]
+        assert len(made["open"]) == door + 3, made["open"]
         assert len(made["after"]) == door + 1, made["after"]
         touching = [i for i, s in enumerate(made["open"]) if re.search(r"\bposts\b", s)]
-        assert touching == [door, door + 1]
+        assert touching == [door, door + 2] and re.search(r"\bmedia\b", made["open"][door + 1])
 
 
 async def test_chats_new_is_one_statement_after_the_sign_in_read(client, capsys, db_session_factory):

@@ -18,18 +18,19 @@
 //
 // WHAT IT TELLS THE PAGE: whether the button to the newest shows (the last
 // entry's foot more than 48px below the view's foot, or a gap below), whether
-// it carries its dot (a live message from someone else below the view, never
-// seen and later than what the person had reached when it opened, or a gap
-// below), and each entry seen — its foot inside the view,
-// or the whole view filled by it, with the tab visible.
+// it carries its dot (a live message or a photo from someone else below the
+// view, never seen and later than what the person had reached when it opened, or
+// a gap below), and how far has been seen, by each entry that has — its foot
+// inside the view, or the whole view filled by it, with the tab visible.
 //
 // SINCE CK-117 what stands in the thread is a ROW (lib/timeline.ts): a
 // message, a hidden place's link, or someone's photos. A link in view is
-// reached as its newest message; photos reach nothing and carry no dot. A
-// chat opened at one message opens with it a third of the way down.
+// reached as its newest message, and photos, since CK-118, as the newest of
+// them: a row that grew is one not yet seen. A chat opened at one message opens
+// with it a third of the way down.
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react'
 import { compareEntries, type Position } from '../lib/chat'
-import { isNewsFromSomeoneElse, reachedBy, type Row } from '../lib/timeline'
+import { endOf, isNewsFromSomeoneElse, reachedBy, type Row } from '../lib/timeline'
 
 // The newest is in view while its foot is within this of the view's foot.
 const NEAR = 48
@@ -68,6 +69,11 @@ interface Place {
   inView: { id: string; top: number }[]
 }
 
+// A row as it stands now: photos that join one make it another to be seen.
+function asSeen(row: Row): string {
+  return `${row.id}:${endOf(row).id}`
+}
+
 const QUIET: ThreadView = { jump: false, dot: false }
 
 function tabVisible(): boolean {
@@ -80,7 +86,7 @@ export function useThreadScroll(
   newLine: RefObject<HTMLElement | null>,
   drawn: Drawn,
   row: (id: string) => HTMLElement | null,
-  seen: (id: string) => void,
+  seen: (through: Position) => void,
 ): ThreadView {
   const place = useRef<Place | null>(null)
   const latest = useRef(drawn)
@@ -113,7 +119,7 @@ export function useThreadScroll(
     }
     const looking = height > 0 && tabVisible()
     const inView: Place['inView'] = []
-    let newestSeen: string | null = null
+    let newestSeen: Position | null = null
     // The first entry whose foot is below the view's.
     let below = entries.length
     let n = low
@@ -125,7 +131,7 @@ export function useThreadScroll(
       const footIn = box.bottom <= bottom + ROUNDING
       if (!footIn && below === entries.length) below = n
       if (looking && (footIn || (box.top <= top + ROUNDING && box.bottom >= bottom - ROUNDING))) {
-        seenIds.current.add(id)
+        seenIds.current.add(asSeen(entries[n]))
         newestSeen = reachedBy(entries[n]) ?? newestSeen
       }
     }
@@ -148,8 +154,8 @@ export function useThreadScroll(
           .some(
             (item) =>
               isNewsFromSomeoneElse(item) &&
-              !seenIds.current.has(item.id) &&
-              (now.reached === null || compareEntries(item, now.reached) > 0),
+              !seenIds.current.has(asSeen(item)) &&
+              (now.reached === null || compareEntries(endOf(item), now.reached) > 0),
           ),
     }
     setView((was) => (was.jump === next.jump && was.dot === next.dot ? was : next))

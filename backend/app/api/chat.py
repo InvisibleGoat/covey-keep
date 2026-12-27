@@ -27,7 +27,8 @@ joined, or the whole chat while the group's admin has its past messages open
 joined, open or not — the unread count, the first unread, where the chat
 opens, and `GET /chats/new` (`_since_joining`): opening the past makes nothing
 new for anyone. `Membership.created_at` is compared with a message nowhere
-else (pinned in tests/test_chat_history.py).
+else, and with a photo in api/chat_photos.py alone (pinned in
+tests/test_chat_history.py).
 
 WHO RUNS THE PLACE (`may_moderate`, on every answer): a group's admin and
 co-admins (`may_administer_group`), a gathering's host and co-hosts
@@ -61,10 +62,10 @@ never carries a newer word than its items: a change between the two is told
 at the next check.
 
 EVERY READ IS ONE STATEMENT after the door's reads (pinned by the statement
-counter) — opening at the first unread is two — and a poll's names of who is
-typing one more, made only when someone is: the people's names and the
-removers' are joined in it, its reactions are one correlated aggregate, and
-the server computes no day. The poll reads `since` minus `CHAT_LOOKBACK`, so
+counter) — opening is three, the unread messages, the photos' news and the
+page — and a poll's names of who is typing one more, made only when someone
+is: the people's names and the removers' are joined in it, its reactions are
+one correlated aggregate, and the server computes no day. The poll reads `since` minus `CHAT_LOOKBACK`, so
 a message whose transaction began before the last read and committed after it
 is still found; the client drops repeats by id. A poll's instant comes as
 `since` or in the `X-Chat-Since` header, which keeps its address the same at
@@ -84,7 +85,9 @@ UNREAD is one definition (`_unread`): a live message somebody else wrote. A
 place's message shown in the group's chat is read once for both (CK-117): it
 is unread in each only while it is past the caller's reading place in both,
 the group's counting only for what they could already read there as they
-passed. A link is new in its own chat alone.
+passed. A link is new in its own chat alone. A PHOTO someone else added is new
+by the same rule (CK-118; api/chat_photos.py): it lights the dots, a chat opens
+at it, and the one reading place passes it, but no number counts it.
 WHO IS TYPING is held in memory and nowhere else (services/chat_typing.py),
 and a poll says it in a header, so no address and no access line does.
 NOBODY'S POSITION IS IN ANYONE ELSE'S ANSWER: there is no "seen by".
@@ -131,7 +134,14 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
-from app.api.chat_photos import photo_entries, photos_word
+from app.api.chat_photos import (
+    news_of,
+    photo_entries,
+    photos_word,
+    place_of,
+    something_new_in_the_gathering,
+    something_new_in_the_group,
+)
 from app.api.deps import AuthContext, get_auth_context, get_db
 from app.api.gatherings import (
     _field_422,
@@ -164,6 +174,9 @@ from app.services.chat_timeline import (
     in_full,
     is_hidden,
     lets_in,
+    one_gathering,
+    reached,
+    reached_there,
     read_in_the_groups_chat,
     readable_places,
     view_of,
@@ -408,16 +421,7 @@ def _is_link(place: _Place):
 
 def _reached_there(me: UUID):
     """At or before the caller's reading place in the message's own chat."""
-    There = aliased(ChatReadPosition)
-    return exists(
-        select(There.person_id)
-        .where(
-            There.person_id == me,
-            There.gathering_id == Post.gathering_id,
-            tuple_(Post.created_at, Post.id) <= tuple_(There.through_created_at, There.through_post_id),
-        )
-        .correlate_except(There)
-    )
+    return reached_there(me, Post.gathering_id, Post.created_at, Post.id)
 
 
 def _marks(me: UUID):
@@ -554,10 +558,9 @@ def _unread(me: UUID):
 
 
 def _past_position():
-    """Past the caller's own place in a chat, in the read's own order."""
-    return tuple_(Post.created_at, Post.id) > tuple_(
-        ChatReadPosition.through_created_at, ChatReadPosition.through_post_id
-    )
+    """Past the caller's own place in a chat, in the read's own order, or
+    they have none yet; beside an outer join to that place."""
+    return or_(ChatReadPosition.person_id.is_(None), not_(reached(ChatReadPosition, Post.created_at, Post.id)))
 
 
 def _item(row, ctx: AuthContext, place: _Place) -> dict:
@@ -736,11 +739,16 @@ async def _onward(
 async def _opened(
     db: AsyncSession, ctx: AuthContext, place: _Place, asked: _Asked, *, now, shown, in_chat
 ) -> dict:
-    """The page at the first message the caller hasn't read, or at the one
-    message asked for: up to BEFORE_UNREAD items before it, then on to the
-    limit. The unread ones past the caller's place, to UNREAD_MAX (the first
-    is where the page is, and their number the count), and the page — the
-    plain newest one where there is no place or nothing is unread. A message
+    """The page at the first message or photo the caller hasn't read, or at
+    the one message asked for: up to BEFORE_UNREAD items before it, then on to
+    the limit. The unread messages past the caller's place, to UNREAD_MAX
+    (their number is the count, and no photo is in it), the photos' news
+    beside them, and the page — the plain newest one where there is no place
+    or nothing is unread. `first_unread` is the earliest of the two kinds, by
+    its id and, in `first_unread_at`, its instant, since a photo is no item of
+    the page. `new_messages` and `new_photos` say whether there is any at all,
+    as the dots do, with a place or without. `newest_photo` is when the newest
+    one was added and by whom, or by nobody where it is a link. A message
     asked for that isn't shown here is as if none had been (`at` null): the
     page is the open one, and nothing says why. Moves no position."""
     me, limit = ctx.person.id, asked.limit
@@ -748,14 +756,13 @@ async def _opened(
         # Shown in full, and not read in its own chat either.
         still_new = and_(not_(_is_link(place)), not_(_reached_there(me)))
     elif place.setting_lines:
-        still_new = not_(read_in_the_groups_chat(Here, me))
+        still_new = not_(read_in_the_groups_chat(one_gathering(place.gathering_id), me))
     else:
         still_new = true()
     unread = (
         await db.execute(
-            select(Post.created_at, Post.id)
-            .join(Here, Here.id == Post.gathering_id)
-            .join(
+            select(Post.created_at, Post.id, ChatReadPosition.person_id.is_not(None).label("placed"))
+            .outerjoin(
                 ChatReadPosition,
                 and_(
                     ChatReadPosition.gathering_id == place.gathering_id,
@@ -767,17 +774,35 @@ async def _opened(
             .limit(UNREAD_MAX)
         )
     ).all()
+    photos = await news_of(
+        db,
+        ctx,
+        _pictures(place),
+        now,
+        chat_id=place.gathering_id,
+        since=None if place.window is None else place.window.joined,
+        read_in_the_group=place.setting_lines,
+    )
+    news = {
+        "new_messages": bool(unread),
+        "new_photos": photos.any_new,
+        "newest_photo": photos.newest,
+    }
+    if unread and not unread[0].placed:
+        unread = []  # no place yet: nothing to open at, and no number
+    new_from = [(row.created_at, row.id) for row in unread[:1]]
+    if photos.first is not None:
+        new_from.append(photos.first)
     asked_for = None
     if asked.at is not None:
         asked_for = (
             await db.execute(select(Post.created_at, Post.id).where(in_chat, shown, Post.id == asked.at))
         ).one_or_none()
-    landing = asked_for or (unread[0] if unread else None)
-    if landing is None:
+    if asked_for is None and not new_from:
         page = await _newest(db, ctx, place, asked, now=now, shown=shown, in_chat=in_chat)
-        return {**page, "first_unread": None, "unread": 0, "newer": None, "at": None}
+        return {**page, "first_unread": None, "first_unread_at": None, "unread": 0, "newer": None, "at": None, **news}
 
-    first = (landing.created_at, landing.id)
+    first = (asked_for.created_at, asked_for.id) if asked_for is not None else min(new_from)
     at, first_at = tuple_(Post.created_at, Post.id), tuple_(*first)
     ahead = min(BEFORE_UNREAD, limit - 1)
     earlier = (
@@ -809,23 +834,30 @@ async def _opened(
     more_onward = len(onward) > room
     onward = onward[:room]
     items = before + onward
-    # The first of them still on the page: one removed between the two
+    # Where the page stands from and to: open ended where nothing is past it.
+    # With no item past the landing, a photo, the page is the ones before it.
+    older = None
+    if more_before:
+        older = (items[0].created_at, items[0].id) if before else first
+    newer = (items[-1].created_at, items[-1].id) if more_onward else None
+    # The first new one still on the page: a message removed between the two
     # statements is on neither, and the next is the first. At a message asked
     # for, the page may begin past the first of them, and then it has none.
     ids = {row.id for row in unread}
-    on_the_page = before + onward if asked_for is not None else onward
-    first_unread = next((row.id for row in on_the_page if row.id in ids), None)
-    if asked_for is not None and unread and (unread[0].created_at, unread[0].id) < (
-        on_the_page[0].created_at,
-        on_the_page[0].id,
-    ):
+    on_the_page = [(row.created_at, row.id) for row in items if row.id in ids][:1]
+    if photos.first is not None and (newer is None or photos.first <= newer):
+        on_the_page.append(photos.first)
+    first_unread = min(on_the_page, default=None)
+    if older is not None and new_from and min(new_from) < older:
         first_unread = None
     return {
         "items": [_item(row, ctx, place) for row in items],
-        "older": _cursor_of(items[0].created_at, items[0].id) if more_before and items else None,
-        "newer": _cursor_of(items[-1].created_at, items[-1].id) if more_onward and items else None,
-        "first_unread": None if first_unread is None else str(first_unread),
+        "older": None if older is None else _cursor_of(*older),
+        "newer": None if newer is None else _cursor_of(*newer),
+        "first_unread": None if first_unread is None else str(first_unread[1]),
+        "first_unread_at": None if first_unread is None else first_unread[0],
         "unread": len(unread),
+        **news,
         "at": None if asked_for is None else str(asked_for.id),
         "as_of": now,
         "may_moderate": place.moderator,
@@ -1025,6 +1057,14 @@ def _range_query(
     return _Range(*found)
 
 
+async def _photos(db: AsyncSession, ctx: AuthContext, place: _Place, span: _Range) -> dict:
+    """The entries of a range, their runs ended by whatever else this chat
+    shows this reader, and by nothing it doesn't."""
+    now = _now()
+    beside = select(Post.id, Post.created_at.label("at")).where(_in_chat(place), _shown(place, now))
+    return await photo_entries(db, ctx, _pictures(place), now, span.from_, span.to, beside)
+
+
 @router.get("/groups/{group_id}/chat/photos")
 async def read_group_chat_photos(
     group_id: UUID,
@@ -1036,7 +1076,7 @@ async def read_group_chat_photos(
     entry a run (api/chat_photos.py): read beside the messages, and taken
     whole in place of what was held for that range. Moves no reading place."""
     place = await _group_place(db, ctx, group_id)
-    return await photo_entries(db, ctx, _pictures(place), _now(), span.from_, span.to)
+    return await _photos(db, ctx, place, span)
 
 
 @router.get("/gatherings/{gathering_id}/chat/photos")
@@ -1047,7 +1087,7 @@ async def read_gathering_chat_photos(
     ctx: AuthContext = Depends(get_auth_context),
 ) -> dict:
     place = await _gathering_place(db, ctx, gathering_id)
-    return await photo_entries(db, ctx, _pictures(place), _now(), span.from_, span.to)
+    return await _photos(db, ctx, place, span)
 
 
 # --- sending -------------------------------------------------------------------------
@@ -1149,7 +1189,8 @@ async def _still_here(db: AsyncSession, person_id: UUID) -> None:
 
 async def _mark(db: AsyncSession, ctx: AuthContext, place: _Place, through: UUID) -> None:
     """The caller has read this chat through this item — any item they are
-    shown now, a line or a held message included; anything else is the 404.
+    shown now, a line or a held message included, or a photo it shows them in
+    full; anything else is the 404, a hidden gathering's photo too.
     THE ROW THAT LETS THEM READ is held first (the membership; the gathering,
     whose lock every act that moves a place takes), and asked again under it,
     so a position never outlives its person's way in. Forward only: a place
@@ -1167,9 +1208,12 @@ async def _mark(db: AsyncSession, ctx: AuthContext, place: _Place, through: UUID
         )
         if gathering is None or not await _in_invited_tier(db, gathering, ctx):
             raise _gathering_not_found()
+    now = _now()
     at = await db.scalar(
-        select(Post.created_at).where(Post.id == through, _in_chat(place), _shown(place, _now()))
+        select(Post.created_at).where(Post.id == through, _in_chat(place), _shown(place, now))
     )
+    if at is None:
+        at = await place_of(db, ctx, _pictures(place), now, through)
     if at is None:
         raise _no_such_message()
     await mark_read(db, person_id, place.gathering_id, at, through)
@@ -1212,10 +1256,13 @@ async def chats_with_something_new(
     One they have never opened is here if anyone else has written in it.
     A place's message shown in full in the group's chat is new in both until
     it is read in either, and then in neither (CK-117); a link is new in its
-    own chat alone.
+    own chat alone. A photo is new by the same rules (CK-118): one a member
+    only sees the photos of lights the group's chat for them, and nothing else.
     Ids alone, in one statement; no number, and no place of anyone's."""
-    me, account_id = ctx.person.id, ctx.person.account_id
+    me, account_id, now = ctx.person.id, ctx.person.account_id, _now()
     Container = aliased(Gathering, name="container")
+    # Named apart: a photo's own criteria name `gatherings` for themselves.
+    Mine = aliased(Gathering, name="mine")
 
     def something_unread(gathering_id, *window):
         return exists(
@@ -1223,7 +1270,7 @@ async def chats_with_something_new(
                 Post.gathering_id == gathering_id,
                 *window,
                 _unread(me),
-                or_(ChatReadPosition.person_id.is_(None), _past_position()),
+                _past_position(),
             )
         )
 
@@ -1239,7 +1286,7 @@ async def chats_with_something_new(
             in_full(Shown.id),
             _since_joining(),
             _unread(me),
-            or_(ChatReadPosition.person_id.is_(None), _past_position()),
+            _past_position(),
             not_(_reached_there(me)),
         )
     )
@@ -1262,17 +1309,24 @@ async def chats_with_something_new(
         .outerjoin(ChatReadPosition, mine(Container.id))
         .where(
             Membership.person_id == me,
-            or_(something_unread(Container.id, _since_joining()), unread_from_a_place),
+            or_(
+                something_unread(Container.id, _since_joining()),
+                unread_from_a_place,
+                something_new_in_the_group(ctx, now),
+            ),
         )
     )
     gatherings = (
-        select(literal("gathering").label("place"), Gathering.id.label("id"))
-        .select_from(Gathering)
-        .outerjoin(ChatReadPosition, mine(Gathering.id))
+        select(literal("gathering").label("place"), Mine.id.label("id"))
+        .select_from(Mine)
+        .outerjoin(ChatReadPosition, mine(Mine.id))
         .where(
-            Gathering.gathering_type != GatheringType.GROUP_MEDIA,
-            lets_in(Gathering, me, account_id),
-            something_unread(Gathering.id, not_(read_in_the_groups_chat(Gathering, me))),
+            Mine.gathering_type != GatheringType.GROUP_MEDIA,
+            lets_in(Mine, me, account_id),
+            or_(
+                something_unread(Mine.id, not_(read_in_the_groups_chat(Mine, me))),
+                something_new_in_the_gathering(ctx, now, Mine),
+            ),
         )
     )
     both = union_all(groups, gatherings).subquery()

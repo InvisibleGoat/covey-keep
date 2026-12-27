@@ -65,6 +65,7 @@ import {
   messageLabel,
   MESSAGES,
   NEW_MESSAGES,
+  NEW_PHOTOS,
   newMessages,
   NEWER_FAILED,
   NO_CHAT_HERE,
@@ -87,7 +88,7 @@ import {
 import type { CoverBody } from '../lib/covers'
 import { effectiveZone } from '../lib/datetime'
 import { groupLine, outsideFlags } from '../lib/outsideInvitations'
-import { rowsOf, type PhotoEntry, type Row } from '../lib/timeline'
+import { endOf, rowsOf, spokenPhotos, type PhotoEntry, type Row } from '../lib/timeline'
 import { ChatArrivalContext } from './chatArrival'
 import { ChatLine, ChatMessage, ChatStep, HeldRow, PlaceLink, type ReactPress, type WhoState } from './ChatEntry'
 import { ChatPhotos, ChatPhotoViewer } from './ChatPhotos'
@@ -235,15 +236,17 @@ export function ChatView({
 }
 
 // The one live region, in the page from the first render: what the last check
-// brought from other people. A message that leaves goes from it too.
+// brought from other people: its messages, then the photos they added. One that
+// leaves goes from it too.
 function Told({ chat, group, pastOpen }: { chat: Chat; group: string | null; pastOpen: boolean }) {
-  const { arrived, entries } = chat
+  const { arrived, entries, photos } = chat
   if (arrived === null) return <div className="visually-hidden" aria-live="polite" />
   const live = new Set(entries.filter((item) => item.removed === null).map((item) => item.id))
   const lines = arrived.items.flatMap((item) => {
     const words = spoken(item, group, pastOpen)
     return words === null ? [] : [{ id: item.id, words }]
   })
+  const added = (arrived.photos ?? []).filter((one) => photos.some((entry) => entry.id === one.entry.id))
   return (
     <div className="visually-hidden" aria-live="polite">
       {lines.length > SAID_ONE_BY_ONE ? (
@@ -251,6 +254,9 @@ function Told({ chat, group, pastOpen }: { chat: Chat; group: string | null; pas
       ) : (
         lines.filter((line) => live.has(line.id)).map((line) => <p key={`${arrived.batch}:${line.id}`}>{line.words}</p>)
       )}
+      {added.map((one) => (
+        <p key={`${arrived.batch}:${one.entry.id}`}>{spokenPhotos(one)}</p>
+      ))}
     </div>
   )
 }
@@ -298,10 +304,11 @@ function OpenChat({
   )
   const firstOfDay = useMemo(() => firstOfEachDay(drawn, zone), [drawn, zone])
   // The row the New messages line stands above: the one it names, or the
-  // first after it where that one isn't drawn.
+  // first after it where that one isn't drawn. A row of photos holds the one it
+  // names among them.
   const unreadAt = chat.line
   const lineAbove = useMemo(
-    () => (unreadAt === null ? null : (drawn.find((row) => compareEntries(row, unreadAt) >= 0)?.id ?? null)),
+    () => (unreadAt === null ? null : (drawn.find((row) => compareEntries(endOf(row), unreadAt) >= 0)?.id ?? null)),
     [drawn, unreadAt],
   )
 
@@ -734,7 +741,7 @@ function OpenChat({
                 <Fragment key={row.id}>
                   {lineAbove === row.id && (
                     <li ref={newLine} className="newline">
-                      {NEW_MESSAGES}
+                      {chat.photosAlone ? NEW_PHOTOS : NEW_MESSAGES}
                     </li>
                   )}
                   {firstOfDay.has(row.id) && <li className="dayline">{dayLine(row.created_at, zone, now)}</li>}

@@ -134,6 +134,12 @@ async function openGathering(page = chatPage([]), body = gathering()) {
 }
 
 const ids = () => chat.entries.map((item) => item.id)
+// MOVED AT CK-118, with its reason: what was seen is told by where it stands,
+// since a photo's place is no entry's.
+const placeOf = (id: string) => {
+  const { created_at } = chat.entries.find((item) => item.id === id)!
+  return { created_at, id }
+}
 const at = (id: string, time: string, over: Partial<ChatItem> = {}) =>
   chatItem(id, { created_at: `2026-11-24T${time}+00:00`, ...over })
 const mine = (id: string, time: string, body: string) =>
@@ -1020,21 +1026,21 @@ describe('the second pair: the mark', () => {
     await openGroup(three())
     await advance(5000)
     expect(marks()).toEqual([])
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks().map((call) => [call.path, call.body])).toEqual([['/groups/g-1/chat/read', { through: 'b' }]])
     await marks()[0].answer(204)
     await advance(1000)
-    await act(async () => chat.markSeen('a'))
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('a')))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toHaveLength(1)
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     expect(marks().map((call) => call.body)).toEqual([{ through: 'b' }, { through: 'c' }])
   })
 
   it('is sent at most once a second, and never two at once', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('a')))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toHaveLength(1)
     await advance(3000)
     expect(marks()).toHaveLength(1)
@@ -1042,7 +1048,7 @@ describe('the second pair: the mark', () => {
     // More than a second since the last went: the one owed goes at once.
     expect(marks().map((call) => call.body)).toEqual([{ through: 'a' }, { through: 'b' }])
     await marks()[1].answer(204)
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     expect(marks()).toHaveLength(2)
     await advance(999)
     expect(marks()).toHaveLength(2)
@@ -1052,19 +1058,19 @@ describe('the second pair: the mark', () => {
 
   it('drops a failed mark, and sends again for the next entry seen', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].fail()
     await advance(5000)
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     expect(marks()).toHaveLength(1)
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks().map((call) => call.body)).toEqual([{ through: 'a' }, { through: 'b' }])
   })
 
   it('sends nothing for what is seen while the tab is hidden', async () => {
     await openGroup(three())
     await setHidden(true)
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     await advance(5000)
     await setHidden(false)
     await advance(5000)
@@ -1073,9 +1079,9 @@ describe('the second pair: the mark', () => {
 
   it('sends one still owed with keepalive as the page goes, and nothing where none is owed', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toHaveLength(1)
     view.unmount()
     expect(marks().map((call) => [call.body, call.keepalive])).toEqual([
@@ -1084,7 +1090,7 @@ describe('the second pair: the mark', () => {
     ])
     asked = []
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
     view.unmount()
     expect(marks()).toHaveLength(1)
@@ -1094,9 +1100,9 @@ describe('the second pair: the mark', () => {
   // app closed from the switcher never unmounts), so one still owed goes then.
   it('sends one still owed at once with keepalive as the tab is hidden, inside the second’s gap', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toHaveLength(1)
     await setHidden(true)
     expect(marks().map((call) => [call.body, call.keepalive])).toEqual([
@@ -1106,7 +1112,7 @@ describe('the second pair: the mark', () => {
     expect(marks()[1].at - marks()[0].at).toBeLessThan(MARK_GAP_MS)
     await marks()[1].answer(204)
     // Nothing for what comes into view while hidden, the gap opening or not.
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     await advance(5000)
     expect(marks()).toHaveLength(2)
   })
@@ -1116,7 +1122,7 @@ describe('the second pair: the mark', () => {
     await setHidden(true)
     await setHidden(false)
     expect(marks()).toEqual([])
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
     await setHidden(true)
     await advance(5000)
@@ -1125,12 +1131,12 @@ describe('the second pair: the mark', () => {
 
   it('sends nothing more as the tab is hidden while one is out, and the owed one with keepalive once it lands', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('a')))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toHaveLength(1)
     await setHidden(true)
     expect(marks()).toHaveLength(1)
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     await marks()[0].answer(204)
     expect(marks().map((call) => [call.body, call.keepalive])).toEqual([
       [{ through: 'a' }, false],
@@ -1143,15 +1149,15 @@ describe('the second pair: the mark', () => {
 
   it('keeps its pace once the tab is back: a second from the last one sent', async () => {
     await openGroup(three())
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
     await advance(500)
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     await setHidden(true)
     await marks()[1].answer(204)
     await setHidden(false)
     expect(marks()).toHaveLength(2)
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     expect(marks()).toHaveLength(2)
     await advance(999)
     expect(marks()).toHaveLength(2)
@@ -1165,9 +1171,9 @@ describe('the second pair: the mark', () => {
 
   it('counts what stands above the line as read already', async () => {
     await openGroup(chatPage(three().items, { first_unread: 'c', unread: 1 }))
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(marks()).toEqual([])
-    await act(async () => chat.markSeen('c'))
+    await act(async () => chat.markSeen(placeOf('c')))
     expect(marks().map((call) => call.body)).toEqual([{ through: 'c' }])
   })
 
@@ -1175,13 +1181,13 @@ describe('the second pair: the mark', () => {
     askChatsNew()
     await last(/^\/chats\/new$/).answer(200, { groups: ['g-1'], gatherings: [] })
     await openGroup(chatPage([at('a', '14:00:01.000000')], { first_unread: 'a', unread: 2, newer: 'n1' }))
-    await act(async () => chat.markSeen('a'))
+    await act(async () => chat.markSeen(placeOf('a')))
     await marks()[0].answer(204)
     expect(isNew(chatsNewNow(), GROUP)).toBe(true)
     await act(async () => chat.showLater())
     await last(AFTER).answer(200, { items: [at('b', '14:00:02.000000')], newer: null, as_of: AS_OF, may_moderate: false })
     await advance(1000)
-    await act(async () => chat.markSeen('b'))
+    await act(async () => chat.markSeen(placeOf('b')))
     expect(isNew(chatsNewNow(), GROUP)).toBe(true)
     await marks()[1].answer(204)
     expect(isNew(chatsNewNow(), GROUP)).toBe(false)
@@ -1376,14 +1382,14 @@ describe('past messages', () => {
   it('closing: nothing is marked read until the chat has been read again', async () => {
     await openWith(true, chatPage([at('a', '14:00:01.000000'), at('unread', '14:00:02.000000')]))
     await checkBrings([closed('z', '15:00:01.000000')])
-    await act(async () => chat.markSeen('z'))
+    await act(async () => chat.markSeen(placeOf('z')))
     await advance(MARK_GAP_MS)
     expect(asked.filter((call) => call.method === 'PUT')).toEqual([])
     await last(FRESH).answer(
       200,
       chatPage([at('unread', '14:00:02.000000'), closed('z', '15:00:01.000000')], { first_unread: 'unread', unread: 1 }),
     )
-    await act(async () => chat.markSeen('unread'))
+    await act(async () => chat.markSeen(placeOf('unread')))
     expect(last(/read$/, 'PUT').body).toEqual({ through: 'unread' })
   })
 

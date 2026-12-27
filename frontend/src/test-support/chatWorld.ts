@@ -16,7 +16,7 @@ import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'r
 import { expect, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthContext'
-import type { ChatItem, HeldBody } from '../lib/chat'
+import { compareEntries, type ChatItem, type HeldBody } from '../lib/chat'
 import { clearCoverPictures } from '../lib/covers'
 import { clearToken, setToken } from '../lib/session'
 import { photosWithin, type PhotoAnswerItem } from '../lib/timeline'
@@ -55,6 +55,14 @@ export interface ChatState {
   mainChat?: 'full' | 'link' | null
   photosWord?: string
   photos?: PhotoAnswerItem[]
+  // CK-118, sent on an open read where a test sets it: what the photos say as
+  // the chat is opened. `first` is the first new one, where it is before any new
+  // message; the server's own word on the rest.
+  photoNews?: {
+    first?: { id: string; at: string }
+    fresh: boolean
+    newest?: { at: string; author: { display_name: string; is_self: boolean } | null } | null
+  }
 }
 
 type Kind = 'like' | 'heart' | 'laugh' | 'surprise' | 'sad' | 'thumbs_up' | 'celebrate'
@@ -410,21 +418,49 @@ function answer(
     const named = asks !== null && shown.some((item) => item.id === asks) ? asks : null
     const opening = params.get('open') === 'true' || asks !== null
     const target = named ?? chat.firstUnread
+    const { photoNews } = chat
+    const unreadFrom = chat.firstUnread == null ? -1 : shown.findIndex((item) => item.id === chat.firstUnread)
+    const news = (unread: number) =>
+      photoNews === undefined
+        ? {}
+        : { new_messages: unread > 0, new_photos: photoNews.fresh, newest_photo: photoNews.newest ?? null }
+    // Opened at a photo (CK-118): the page is the one around where it stands.
+    if (opening && named === null && photoNews?.first !== undefined) {
+      const { id, at } = photoNews.first
+      const past = shown.findIndex((item) => compareEntries(item, { created_at: at, id }) > 0)
+      const from = past === -1 ? shown.length : past
+      const start = Math.max(0, from - Math.min(20, limit - 1))
+      const end = Math.min(shown.length, start + limit)
+      const unread = unreadFrom === -1 ? 0 : countUnread(shown.slice(unreadFrom))
+      return json(200, {
+        items: shown.slice(start, end),
+        older: start > 0 ? String(start) : null,
+        newer: end < shown.length ? String(end) : null,
+        first_unread: id,
+        first_unread_at: at,
+        at: null,
+        unread,
+        as_of,
+        may_moderate: chat.moderate,
+        ...news(unread),
+        ...said117,
+      })
+    }
     if (opening && target != null) {
       const at = shown.findIndex((item) => item.id === target)
       if (at !== -1) {
         const start = Math.max(0, at - Math.min(20, limit - 1))
         const end = Math.min(shown.length, start + limit)
-        const unread = shown
-          .slice(at)
-          .filter((item) => item.kind === 'message' && item.removed === null && !item.author.is_self).length
+        const unread = countUnread(shown.slice(at))
         return json(200, {
           items: shown.slice(start, end),
           older: start > 0 ? String(start) : null,
           newer: end < shown.length ? String(end) : null,
           first_unread: chat.firstUnread ?? null,
+          ...(photoNews !== undefined && { first_unread_at: shown[unreadFrom]?.created_at ?? null }),
           at: named,
-          unread: Math.min(100, unread),
+          unread,
+          ...news(unread),
           as_of,
           may_moderate: chat.moderate,
           ...said117,
@@ -440,7 +476,20 @@ function answer(
       may_moderate: chat.moderate,
       ...said117,
     }
-    return json(200, opening ? { ...page, at: null, first_unread: null, unread: 0, newer: null } : page)
+    return json(
+      200,
+      opening
+        ? {
+            ...page,
+            at: null,
+            first_unread: null,
+            ...(photoNews !== undefined && { first_unread_at: null }),
+            unread: 0,
+            newer: null,
+            ...news(0),
+          }
+        : page,
+    )
   }
 
   const removePath = /^\/messages\/([^/]+)\/remove$/.exec(p)
@@ -486,6 +535,14 @@ function answer(
     if (gathering[2] === '/co-hosts') return json(200, { co_hosts: [] })
   }
   return notFound()
+}
+
+// Other people's live messages from there on, as the server counts them.
+function countUnread(items: ChatItem[]): number {
+  return Math.min(
+    100,
+    items.filter((item) => item.kind === 'message' && item.removed === null && !item.author.is_self).length,
+  )
 }
 
 function listItem(body: Body): Body {

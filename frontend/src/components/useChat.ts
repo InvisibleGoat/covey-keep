@@ -32,11 +32,12 @@
 // so the pages are walked back to the first that holds something older. Either
 // way the group is read again, and the notice follows.
 //
-// THE READING PLACE (CK-105): the newest entry its person has had in view,
-// sent at most once a second and never two at once, never for what is in view
-// while the tab is hidden, a failed one dropped, and one still owed sent with
-// keepalive as the tab is hidden or the page goes. Nothing on opening: what
-// stands above the line is reached already.
+// THE READING PLACE (CK-105): the newest thing its person has had in view — a
+// message or, since CK-118, a photo, by the newest of its row's — sent at most
+// once a second and never two at once, never for what is in view while the tab
+// is hidden, a failed one dropped, and one still owed sent with keepalive as
+// the tab is hidden or the page goes. Nothing on opening: what stands above the
+// line is reached already.
 //
 // THE PLACES A GROUP'S CHAT SHOWS (CK-117): every answer carries `view`, one
 // opaque word for which of the group's places the caller can read here and
@@ -46,9 +47,12 @@
 // still theirs stays where it was on the screen.
 //
 // THE PHOTOS (CK-117) are read by range beside the messages loaded, and taken
-// whole in place of what was there: when a check's `photos` word moves, and
-// when the range does. Only those inside the range are ever shown. A read that
-// fails is asked again after the next check.
+// whole in place of what was there: when a check's `photos` word moves, when
+// the range does, and when a message lands between two photos of one row, which
+// the server then gives as two. Only those inside the range are ever shown. A
+// read that fails is asked again after the next check. What other people added
+// since the last read is said to a screen reader with the messages of the check
+// that told of it (CK-118).
 import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   canDraw,
@@ -97,11 +101,16 @@ import { clearOpenChat } from '../lib/chatsNew'
 import { viewOf, type GatheringWithOccurrences } from '../lib/gatherings'
 import { readGroup, type Group } from '../lib/groups'
 import {
+  isSomeoneElsesMessage,
+  newestPhoto,
+  photosBrought,
   photosWithin,
   readChatPhotos,
+  standsInside,
   type PhotoAnswer,
   type PhotoAnswerItem,
   type PhotoRange,
+  type PhotosArrived,
 } from '../lib/timeline'
 
 export type ChatSubject =
@@ -128,9 +137,11 @@ export interface ChatSnapshot {
   // Whether what is loaded stops short of the newest, and how reading on goes.
   newer: boolean
   later: 'idle' | 'loading' | 'failed'
-  // Where the New messages line stands: above this entry. It stays for the
-  // page's life; a fresh first read draws it, or none, as it answers.
+  // Where the New messages line stands: above the row that holds this. It stays
+  // for the page's life; a fresh first read draws it, or none, as it answers.
   line: Position | null
+  // Whether nothing below the line but photos is new (CK-118).
+  photosAlone: boolean
   // What the person had reached when the last first read landed: the entry
   // above the line, or with no line the newest it brought. Nothing at or
   // above it is new to them, so the button's dot never counts it.
@@ -142,7 +153,7 @@ export interface ChatSnapshot {
   // Who else is typing, steadied, as the last check said.
   typing: string[]
   // What the last check that brought something from other people brought.
-  arrived: { batch: number; items: ChatItem[] } | null
+  arrived: { batch: number; items: ChatItem[]; photos?: PhotosArrived[] } | null
   // Moves when the thread must go to its newest: the caller's own send.
   newest: number
   // The caller's last message sent, so its top can be brought into view.
@@ -174,7 +185,7 @@ export interface ChatSession {
   react: (id: string, kind: ReactionKind, on: boolean) => Promise<ReactResult>
   goToNewest: () => Promise<NewestResult>
   typed: (words: string) => void
-  markSeen: (id: string) => void
+  markSeen: (through: Position) => void
 }
 
 function blank(place: ChatPlace): ChatSnapshot {
@@ -191,6 +202,7 @@ function blank(place: ChatPlace): ChatSnapshot {
     newer: false,
     later: 'idle',
     line: null,
+    photosAlone: false,
     reached: null,
     opened: 0,
     mayModerate: false,
@@ -261,11 +273,10 @@ function rangeOf(list: ChatList): PhotoRange {
   }
 }
 
-// Where the line stands on a first read, as the server answered.
-function lineOf(page: ChatPage): Position | null {
-  const id = firstUnreadOf(page)
-  const item = id === null ? undefined : page.items.find((one) => one.id === id)
-  return item === undefined ? null : { created_at: item.created_at, id: item.id }
+// Whether only photos are new past the line: no message counted, by an API that
+// counts photos at all.
+function photosAloneIn(page: ChatPage): boolean {
+  return page.new_photos === true && page.new_messages !== true
 }
 
 // The entry before the line, which the person has reached already.
@@ -276,12 +287,16 @@ function beforeLine(list: ChatList, line: Position | null): Position | null {
   return last === undefined ? null : { created_at: last.created_at, id: last.id }
 }
 
-// What a first read leaves reached: above its line, or all of it with none.
-function reachedAt(list: ChatList, line: Position | null): Position | null {
-  if (line !== null) return beforeLine(list, line)
+// The newest thing loaded, a message or a photo; null where there is none.
+function newestOf(list: ChatList, photos: PhotoAnswerItem[]): Position | null {
   const entries = entriesOf(list)
   const last = entries[entries.length - 1]
-  return last === undefined ? null : { created_at: last.created_at, id: last.id }
+  return later(last === undefined ? null : { created_at: last.created_at, id: last.id }, newestPhoto(photos))
+}
+
+// What a first read leaves reached: above its line, or all of it with none.
+function reachedAt(list: ChatList, photos: PhotoAnswerItem[], line: Position | null): Position | null {
+  return line === null ? newestOf(list, photosWithin(photos, rangeOf(list))) : beforeLine(list, line)
 }
 
 function later(a: Position | null, b: Position | null): Position | null {
@@ -334,6 +349,10 @@ export function openChat(
   let held: PhotoAnswerItem[] = []
   let heldFor = ''
   let photosOut = false
+  // The server's instant when they were last read, after which one is an
+  // arrival; and the number of the check whose messages were last said.
+  let heardAt = ''
+  let saidBy = 0
   // What the caller sent while a fresh first read was on its way.
   let sentSince: ChatItem[] | null = null
   let lost: { words: string; before: ReadonlySet<string>; found: boolean; settling: boolean } | null = null
@@ -398,14 +417,27 @@ export function openChat(
     if (moved()) return
     if (asked !== generation) return followPhotos()
     if (answer.status !== 'ok') return
+    const brought = photosBrought(held, photosWithin(answer.value.entries, rangeOf(list)), heardAt)
     hold(answer.value, range)
+    heardAt = asOf
     show()
+    announcePhotos(brought)
   }
 
   function hold(photos: PhotoAnswer, range: PhotoRange) {
     word = photos.photos
     held = photos.entries
     heldFor = askedFor(range, word)
+  }
+
+  // Said with the messages of the check that told of them, where it had any:
+  // those stay as they were said.
+  function announcePhotos(photos: PhotosArrived[]) {
+    if (photos.length === 0) return
+    const { arrived } = snapshot
+    const together = arrived !== null && saidBy === checksBegun && arrived.photos === undefined
+    if (together) return emit({ arrived: { ...arrived, photos } })
+    emit({ arrived: { batch: (arrived?.batch ?? 0) + 1, items: [], photos } })
   }
 
   // The photos beside a page about to be shown, so both are drawn at once;
@@ -456,8 +488,9 @@ export function openChat(
     if (answer.status === 'failed') return emit({ status: 'failed' })
     const { page } = answer
     asOf = page.as_of
+    heardAt = asOf
     generation += 1
-    const line = lineOf(page)
+    const line = firstUnreadOf(page)
     const opening = mergeChat(EMPTY_CHAT, { type: 'first', items: page.items, older: page.older, newer: newerOf(page) })
     const photos = await photosFor(opening, wordIn(page))
     if (closed) return
@@ -471,7 +504,8 @@ export function openChat(
       subject: answer.subject,
       mayModerate: page.may_moderate,
       line,
-      reached: reachedAt(list, line),
+      photosAlone: photosAloneIn(page),
+      reached: reachedAt(list, held, line),
       landed: landedIn(page),
       mainChat: mainChatIn(page),
       opened: snapshot.opened + 1,
@@ -584,14 +618,20 @@ export function openChat(
     list = closes ? mergeChat(next, { type: 'closed', line }) : next
     if (closes) held = photosWithin(held, { from: line.created_at, to: null })
     if (line !== null) followHistory(line)
+    if (brought.some((item) => standsInside(held, item))) heldFor = ''
     show({
       now: Date.now(),
+      ...(brought.some((item) => isSomeoneElsesMessage(item) && isBelowLine(item)) && { photosAlone: false }),
       ...(line !== null && { subject: withHistory(line) }),
       ...(closes && { earlier: 'idle', later: 'idle' }),
     })
     announce(brought)
     followSetting(brought)
     return 'ok'
+  }
+
+  function isBelowLine(item: ChatItem): boolean {
+    return snapshot.line !== null && compareEntries(item, snapshot.line) > 0
   }
 
   // The latest line about past messages not yet acted on, all of them now
@@ -718,6 +758,7 @@ export function openChat(
     view = viewIn(newest)
     word = wordIn(newest)
     asOf = newest.as_of
+    heardAt = asOf
     list = mergeChat(list, { type: 'first', items, older, newer: null })
     held = []
     if (photos !== null) hold(photos, rangeOf(list))
@@ -745,14 +786,16 @@ export function openChat(
     view = viewIn(value)
     word = wordIn(value)
     asOf = value.as_of
+    heardAt = asOf
     const known = list.byId
-    const line = lineOf(value)
+    const line = firstUnreadOf(value)
     list = mergeChat(list, { type: 'first', items: value.items, older: value.older, newer: newerOf(value), forgetLeft })
     show({
       earlier: 'idle',
       later: 'idle',
       line,
-      reached: reachedAt(list, line),
+      photosAlone: photosAloneIn(value),
+      reached: reachedAt(list, held, line),
       opened: snapshot.opened + 1,
       mainChat: mainChatIn(value),
       now: Date.now(),
@@ -783,6 +826,7 @@ export function openChat(
       (item) => item.removed === null && canDraw(item) && (isLink(item) ? item.new === true : !item.author.is_self),
     )
     if (items.length === 0) return
+    saidBy = checksBegun
     emit({ arrived: { batch: (snapshot.arrived?.batch ?? 0) + 1, items: [...items] } })
   }
 
@@ -956,15 +1000,13 @@ export function openChat(
     typingAt = words.trim() === '' ? null : Date.now()
   }
 
-  // The newest entry the person has had in view. A second's gap is kept by a
-  // timer, so nothing but time opens it. Not while past messages have closed
-  // and the chat is still to be read again: the line stands alone in the view
-  // then, above nothing the person has reached.
-  function markSeen(id: string) {
+  // How far the person has had in view, a message or a photo. A second's gap is
+  // kept by a timer, so nothing but time opens it. Not while past messages have
+  // closed and the chat is still to be read again: the line stands alone in the
+  // view then, above nothing the person has reached.
+  function markSeen(through: Position) {
     if (moved() || document.hidden || closing) return
-    const item = list.byId.get(id)
-    if (item === undefined) return
-    inView = later(inView, { created_at: item.created_at, id: item.id })
+    inView = later(inView, through)
     sendMark()
   }
 
@@ -998,13 +1040,12 @@ export function openChat(
     })
   }
 
-  // The newest entry loaded is reached and nothing newer is left: the dot for
-  // this chat goes now.
+  // The newest thing loaded, a message or a photo, is reached and nothing newer
+  // is left: the dot for this chat goes now.
   function clearIfNewest(through: Position) {
     if (list.newer !== null) return
-    const entries = entriesOf(list)
-    const newest = entries[entries.length - 1]
-    if (newest === undefined || compareEntries(through, newest) >= 0) clearOpenChat(place)
+    const newest = newestOf(list, held)
+    if (newest === null || compareEntries(through, newest) >= 0) clearOpenChat(place)
   }
 
   // On the tab's return, at once; straight after one left in flight. As it is
@@ -1065,7 +1106,7 @@ export interface Chat extends ChatSnapshot {
   react: (id: string, kind: ReactionKind, on: boolean) => Promise<ReactResult>
   goToNewest: () => Promise<NewestResult>
   typed: (words: string) => void
-  markSeen: (id: string) => void
+  markSeen: (through: Position) => void
 }
 
 const OVER: SendResult = { status: 'over' }
@@ -1099,7 +1140,7 @@ export function useChat(place: ChatPlace, at: string | null = null): Chat {
   )
   const goToNewest = useCallback(async (): Promise<NewestResult> => session.current?.goToNewest() ?? 'over', [])
   const typed = useCallback((words: string) => session.current?.typed(words), [])
-  const markSeen = useCallback((item: string) => session.current?.markSeen(item), [])
+  const markSeen = useCallback((through: Position) => session.current?.markSeen(through), [])
 
   // A snapshot for another place counts as loading.
   const shown = held !== null && held.key === key ? held : blank(place)

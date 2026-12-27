@@ -7,11 +7,14 @@ import { chatItem } from '../test-support/chat'
 import type { ChatItem, ItemPlace } from './chat'
 import {
   addedWords,
+  endOf,
   isNewsFromSomeoneElse,
   leadOf,
+  photosBrought,
   photosWithin,
   reachedBy,
   rowsOf,
+  spokenPhotos,
   type PhotoAnswerItem,
   type PhotoEntry,
   type PhotoLink,
@@ -45,7 +48,21 @@ const photos = (id: string, minute: number, place: ItemPlace | null = DINNER): P
   photo_ids: [id],
   photos: [],
 })
-const photosLink = (id: string, minute: number, place = DINNER): PhotoLink => ({ id, kind: 'photos_link', at: at(minute), place })
+// As the API says it since CK-118: the newest of the run, up to which it is read.
+const run = (id: string, minute: number, until: number, over: Partial<PhotoEntry> = {}): PhotoEntry => ({
+  ...photos(id, minute),
+  count: 2,
+  photo_ids: [id, `${id}-last`],
+  through: { id: `${id}-last`, at: at(until) },
+  ...over,
+})
+const photosLink = (id: string, minute: number, place = DINNER, fresh?: boolean): PhotoLink => ({
+  id,
+  kind: 'photos_link',
+  at: at(minute),
+  place,
+  ...(fresh !== undefined && { new: fresh }),
+})
 
 const drawn = (items: ChatItem[], beside: PhotoAnswerItem[] = []) => rowsOf(items, beside, 'UTC')
 const shape = (rows: Row[]) =>
@@ -126,6 +143,16 @@ describe('the rows', () => {
     expect(shape(drawn([], [photosLink('p', 1), photosLink('q', 2)]))).toEqual(['photosLink Dinner'])
   })
 
+  test('one line for a hidden place’s photos says they are new where any of it is', () => {
+    const says = (...fresh: (boolean | undefined)[]) =>
+      drawn([], fresh.map((one, n) => photosLink(`p${n}`, n, DINNER, one)))
+    expect(says(false, true)).toMatchObject([{ kind: 'photosLink', id: 'p0', fresh: true }])
+    expect(says(true, false)).toMatchObject([{ kind: 'photosLink', id: 'p0', fresh: true }])
+    expect(says(false, false)).toMatchObject([{ kind: 'photosLink', fresh: false }])
+    // An older API's says nothing of it, and nothing is claimed.
+    expect(says(undefined)).toMatchObject([{ kind: 'photosLink', fresh: false }])
+  })
+
   test('an entry this build doesn’t know is not drawn as anything', () => {
     const odd = { ...photosLink('p', 1), kind: 'albums' } as unknown as PhotoAnswerItem
     expect(drawn([own('a', 0)], [odd]).map((row) => row.id)).toEqual(['a'])
@@ -133,18 +160,35 @@ describe('the rows', () => {
 })
 
 describe('what a row says its reader has reached', () => {
-  test('a message itself, a link its newest message, photos nothing', () => {
-    const [message, hidden, pictures, hiddenPictures] = drawn(
-      [own('a', 1), link('b', 2), link('c', 3)],
-      [photos('p', 4), photosLink('q', 5)],
-    )
-    expect([message, hidden, pictures, hiddenPictures].map(reachedBy)).toEqual(['a', 'c', null, null])
+  test('a message itself, a link its newest message, someone’s photos the newest of them, a hidden place’s nothing', () => {
+    const rows = drawn([own('a', 1), link('b', 2), link('c', 3)], [run('p', 4, 6), photosLink('q', 7, DINNER, true)])
+    expect(rows.map(reachedBy)).toEqual([
+      { id: 'a', created_at: at(1) },
+      { id: 'c', created_at: at(3) },
+      { id: 'p-last', created_at: at(6) },
+      null,
+    ])
+    // An older API doesn't say which is the newest, and would refuse it.
+    expect(drawn([], [photos('p', 4)]).map(reachedBy)).toEqual([null])
   })
 
-  test('only someone else’s live message is news below the view: no link and no photos', () => {
-    const self = chatItem('m', { created_at: at(0), author: { display_name: 'Ann Mercer', is_self: true } })
-    const rows = drawn([self, own('a', 1), link('b', 2)], [photos('p', 4)])
-    expect(rows.map(isNewsFromSomeoneElse)).toEqual([false, true, false, false])
+  test('someone else’s live message is news below the view, and so are their photos: no link, and none of one’s own', () => {
+    const me = { display_name: 'Ann Mercer', is_self: true }
+    const rows = drawn(
+      [chatItem('m', { created_at: at(0), author: me }), own('a', 1), link('b', 2)],
+      [run('p', 4, 5), photosLink('q', 6, DINNER, true), run('r', 7, 8, { author: me }), photos('s', 9)],
+    )
+    expect(rows.map(isNewsFromSomeoneElse)).toEqual([false, true, false, true, false, false, false])
+  })
+
+  test('photos end at the newest of them, and everything else where it stands', () => {
+    const rows = drawn([own('a', 1), link('b', 2), link('c', 3)], [run('p', 4, 6), photos('q', 7)])
+    expect(rows.map((row) => endOf(row))).toEqual([
+      { id: 'a', created_at: at(1) },
+      { id: 'b', created_at: at(2) },
+      { id: 'p-last', created_at: at(6) },
+      { id: 'q', created_at: at(7) },
+    ])
   })
 })
 
@@ -157,11 +201,63 @@ test('the photos of a range are those standing inside it, both ends included', (
   expect(ids({ from: at(2), to: at(4) })).toEqual(['q'])
 })
 
+// What a check brought of the photos, for whoever is read to.
+describe('the photos that arrived', () => {
+  const since = '2026-11-24T12:30:00.000000+00:00'
+  const ids = (...all: string[]) => ({ photo_ids: all, count: all.length })
+  const brought = (before: PhotoAnswerItem[], after: PhotoAnswerItem[]) =>
+    photosBrought(before, after, since).map(({ entry, count }) => [entry.id, count])
+
+  test('a new run is all of it, and a run that grew is what it grew by', () => {
+    expect(brought([], [run('p', 31, 32, ids('p', 'q'))])).toEqual([['p', 2]])
+    const was = run('p', 20, 21, ids('p', 'q'))
+    expect(brought([was], [run('p', 20, 31, ids('p', 'q', 'r', 's'))])).toEqual([['p', 2]])
+    expect(brought([was], [was])).toEqual([])
+  })
+
+  test('a run cut in two, or put together again, brings nothing', () => {
+    const whole = run('p', 31, 33, ids('p', 'q', 'r'))
+    const cut = [run('p', 31, 32, ids('p', 'q')), run('r', 33, 33, ids('r'))]
+    expect(brought([whole], cut)).toEqual([])
+    expect(brought(cut, [whole])).toEqual([])
+  })
+
+  test('one’s own are not said, nor what was there before: a wider range, or one put back', () => {
+    expect(brought([], [run('p', 31, 32, { author: { display_name: 'Ann Mercer', is_self: true } })])).toEqual([])
+    expect(brought([], [run('p', 10, 20)])).toEqual([])
+    expect(brought([run('p', 20, 21, ids('p', 'r'))], [run('p', 20, 21, ids('p', 'q', 'r'))])).toEqual([])
+    // Nor an older API's, which doesn't say when the newest was added.
+    expect(brought([], [photos('p', 31)])).toEqual([])
+  })
+
+  test('one put back beside one just added is not counted with it', () => {
+    expect(brought([run('p', 20, 21, ids('p', 'r'))], [run('p', 20, 31, ids('p', 'q', 'r', 's'))])).toEqual([['p', 1]])
+  })
+
+  test('a hidden place’s, where they are new: just added, or new since', () => {
+    expect(brought([], [photosLink('l', 31, DINNER, true)])).toEqual([['l', 1]])
+    expect(brought([], [photosLink('l', 31, DINNER, false)])).toEqual([])
+    expect(brought([], [photosLink('l', 10, DINNER, true)])).toEqual([])
+    expect(brought([photosLink('l', 10, DINNER, false)], [photosLink('l', 10, DINNER, true)])).toEqual([['l', 1]])
+    expect(brought([photosLink('l', 10, DINNER, true)], [photosLink('l', 10, DINNER, true)])).toEqual([])
+  })
+})
+
 test('the words', () => {
   expect(addedWords(1)).toBe('added a photo')
   expect(addedWords(6)).toBe('added 6 photos')
-  // Seen or not: nothing says which, so the line never claims they are new.
-  expect(leadOf(drawn([], [photosLink('p', 1)])[0] as Row & { kind: 'photosLink' })).toBe('Photos')
+  const pictures = (fresh?: boolean) => leadOf(drawn([], [photosLink('p', 1, DINNER, fresh)])[0] as Row & { kind: 'photosLink' })
+  expect(pictures(true)).toBe('New photos')
+  expect(pictures(false)).toBe('Photos')
+  expect(pictures()).toBe('Photos')
+  const said = (entry: PhotoEntry, count: number) => spokenPhotos({ entry, count })
+  expect(said(photos('p', 1), 1)).toBe('Leo Brandt added a photo in Dinner')
+  expect(said(photos('p', 1), 3)).toBe('Leo Brandt added 3 photos in Dinner')
+  expect(said(photos('p', 1, null), 1)).toBe('Leo Brandt added a photo')
+  expect(said(photos('p', 1, null), 12)).toBe('Leo Brandt added 12 photos')
+  const gone = { ...photos('p', 1), author: { display_name: 'a former member', is_self: false } }
+  expect(said(gone, 1)).toBe('A former member added a photo in Dinner')
+  expect(spokenPhotos({ entry: photosLink('p', 1, DINNER, true), count: 1 })).toBe('New photos in Dinner, a hidden gathering')
   const lead = (items: ChatItem[]) => leadOf(drawn(items)[0] as Row & { kind: 'link' })
   expect(lead([link('a', 1)])).toBe('New message')
   expect(lead([link('a', 1), link('b', 2)])).toBe('2 new messages')

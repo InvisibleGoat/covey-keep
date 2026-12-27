@@ -558,8 +558,10 @@ def test_a_membership_is_compared_with_a_post_in_one_place_alone():
     """`Membership.created_at` is named beside a post in api/chat.py's two
     definitions, in the timeline's one, and nowhere else in the app: the
     reading window, what is new, and since CK-117 whether the group's chat
-    could have shown a gathering's message as it was passed. Another would be
-    a place that never hears of an open chat, or one that calls the past new."""
+    could have shown a gathering's message as it was passed. Beside a photo
+    (CK-118), that same one, and what is new in a group's chat. Another would
+    be a place that never hears of an open chat, or one that calls the past
+    new."""
     found = set()
     for path in APP.rglob("*.py"):
         tree = ast.parse(path.read_text(encoding="utf-8"))
@@ -569,13 +571,16 @@ def test_a_membership_is_compared_with_a_post_in_one_place_alone():
                 for node in ast.walk(function)
                 if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
             }
-            beside_a_post = path.name == "chat.py" or any(owner == "Post" for owner, _ in named)
+            beside_a_post = path.name in ("chat.py", "chat_timeline.py") or any(
+                owner in ("Post", "Media") for owner, _ in named
+            )
             if ("Membership", "created_at") in named and beside_a_post:
                 found.add(f"{path.name}::{function.name}")
     assert found == {
         "chat.py::_window_of",
         "chat.py::_since_joining",
-        "chat_timeline.py::read_in_the_groups_chat",
+        "chat_timeline.py::_passed_in_the_groups_chat",
+        "chat_photos.py::something_new_in_the_group",
     }
 
 

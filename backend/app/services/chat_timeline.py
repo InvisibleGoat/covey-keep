@@ -20,7 +20,8 @@ HIDDEN: while anyone is left out of it (`hidden_places`). The row of someone
 who has left the group still counts, because they may come back; a deleted
 account's does not, because nobody can sign in as them. A message shows in
 full only if its place was not hidden as it was sent (`posts.hidden_when_sent`)
-and is not hidden now.
+and is not hidden now. A PHOTO keeps no stamp: it shows in full while its place
+is hidden from nobody now.
 
 THE STAMP is written by the send, in a statement AFTER it has taken a share
 lock on the gathering's row (`hold_place`). Every act that hides a gathering
@@ -36,10 +37,11 @@ The models and SQLAlchemy only; no logger.
 """
 
 import hashlib
+from types import SimpleNamespace
 from typing import Iterable
 from uuid import UUID
 
-from sqlalchemy import ARRAY, Uuid, and_, any_, exists, func, not_, or_, select, tuple_, update
+from sqlalchemy import ARRAY, Uuid, and_, any_, exists, false, func, literal, not_, or_, select, true, tuple_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -170,29 +172,65 @@ def in_full(gathering_id):
     )
 
 
+def one_gathering(gathering_id: UUID):
+    """One gathering by its id, in place of an alias of it, for a query whose
+    items are all its own: what is asked of it is looked up once."""
+    It = aliased(Gathering)
+
+    def its(column):
+        return select(column).where(It.id == gathering_id).correlate_except(It).scalar_subquery()
+
+    return SimpleNamespace(
+        id=literal(gathering_id, Uuid), owning_group_id=its(It.owning_group_id), shown_again_at=its(It.shown_again_at)
+    )
+
+
+def reached(place, at, item_id):
+    """At or before a reading place (`place`, a ChatReadPosition or an alias
+    of it), in the one order an item stands in: its instant, then its id. A
+    message's instant is `created_at` and a photo's `published_at`."""
+    return tuple_(at, item_id) <= tuple_(place.through_created_at, place.through_post_id)
+
+
+def reached_there(person_id: UUID, gathering_id, at, item_id):
+    """At or before the person's reading place in the item's own chat."""
+    There = aliased(ChatReadPosition)
+    return exists(
+        select(There.person_id)
+        .where(There.person_id == person_id, There.gathering_id == gathering_id, reached(There, at, item_id))
+        .correlate_except(There)
+    )
+
+
 def read_in_the_groups_chat(gathering, person_id: UUID):
     """`Post`, a message of `gathering`, was read by this person in the
-    group's chat: it shows there in full, their place there is past it, and
-    they could already read it as they passed. That last is three instants,
-    since a reading place keeps no time of its own: the message came after
-    they joined the group, after they were invited here (a host needs no
-    invitation), and after the gathering was last shown again."""
-    Container, Theirs, Invited = aliased(Gathering), aliased(ChatReadPosition), aliased(GatheringInvitation)
-    invited_later = exists(
-        select(Invited.id)
-        .where(
-            Invited.gathering_id == gathering.id,
-            Invited.person_id == person_id,
-            Invited.created_at > Post.created_at,
-        )
-        .correlate_except(Invited)
-    )
+    group's chat, where it shows in full."""
     return and_(
-        in_full(gathering.id),
-        or_(gathering.shown_again_at.is_(None), gathering.shown_again_at <= Post.created_at),
-        not_(invited_later),
-        exists(
-            select(Theirs.person_id)
+        in_full(gathering.id), _passed_in_the_groups_chat(gathering, person_id, Post.created_at, Post.id)
+    )
+
+
+def photo_read_in_the_groups_chat(gathering, person_id: UUID, at, photo_id):
+    """The same of a photo of `gathering`, published `at` (CK-118)."""
+    return and_(not_(is_hidden(gathering.id)), _passed_in_the_groups_chat(gathering, person_id, at, photo_id))
+
+
+def _passed_in_the_groups_chat(gathering, person_id: UUID, at, item_id):
+    """The person's place in the group's chat is past an item of `gathering`,
+    and they could already read it as they passed. That last is three
+    instants, since a reading place keeps no time of its own: the item came
+    after they joined the group, after they were invited here (a host needs no
+    invitation), and after the gathering was last shown again.
+
+    Each instant is a subquery naming the gathering and never the item, so
+    where `gathering` belongs to the query outside the items' (or is
+    `one_gathering`), the database works it out once for them all and not once
+    an item. False, never NULL, where they have no place there."""
+    Container, Theirs, Invited = aliased(Gathering), aliased(ChatReadPosition), aliased(GatheringInvitation)
+
+    def in_the_groups_chat(column):
+        return (
+            select(column)
             .select_from(Membership)
             .join(
                 Container,
@@ -202,14 +240,25 @@ def read_in_the_groups_chat(gathering, person_id: UUID):
                 ),
             )
             .join(Theirs, and_(Theirs.gathering_id == Container.id, Theirs.person_id == person_id))
-            .where(
-                Membership.group_id == gathering.owning_group_id,
-                Membership.person_id == person_id,
-                Membership.created_at <= Post.created_at,
-                tuple_(Post.created_at, Post.id)
-                <= tuple_(Theirs.through_created_at, Theirs.through_post_id),
-            )
+            .where(Membership.group_id == gathering.owning_group_id, Membership.person_id == person_id)
             .correlate_except(Membership, Container, Theirs)
+            .scalar_subquery()
+        )
+
+    invited = (
+        select(Invited.created_at)
+        .where(Invited.gathering_id == gathering.id, Invited.person_id == person_id)
+        .correlate_except(Invited)
+        .scalar_subquery()
+    )
+    return and_(
+        or_(gathering.shown_again_at.is_(None), gathering.shown_again_at <= at),
+        func.coalesce(invited <= at, true()),
+        func.coalesce(in_the_groups_chat(Membership.created_at) <= at, false()),
+        func.coalesce(
+            tuple_(at, item_id)
+            <= tuple_(in_the_groups_chat(Theirs.through_created_at), in_the_groups_chat(Theirs.through_post_id)),
+            false(),
         ),
     )
 

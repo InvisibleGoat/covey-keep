@@ -958,10 +958,15 @@ describe('the second pair: the quiet forms', () => {
     expect(newerOf({ newer: 'n' })).toBe('n')
     expect(newerOf({})).toBeNull()
     expect(newerOf({ newer: 3 })).toBeNull()
-    expect(firstUnreadOf({ items, first_unread: 'b' })).toBe('b')
+    expect(firstUnreadOf({ items, first_unread: 'b' })).toEqual({ id: 'b', created_at: items[1].created_at })
     expect(firstUnreadOf({ items, first_unread: 'gone' })).toBeNull()
     expect(firstUnreadOf({ items, first_unread: null })).toBeNull()
     expect(firstUnreadOf({ items })).toBeNull()
+    // A photo is no item of the page: the API says where it stands (CK-118).
+    const p = { id: 'p', created_at: '2026-11-24T12:00:00.000001+00:00' }
+    expect(firstUnreadOf({ items, first_unread: 'p', first_unread_at: p.created_at })).toEqual(p)
+    expect(firstUnreadOf({ items, first_unread: 'p', first_unread_at: 3 })).toBeNull()
+    expect(firstUnreadOf({ items, first_unread: null, first_unread_at: null })).toBeNull()
   })
 
   it('counts typing for four seconds after a change, marks at most once a second, and holds for thirty days', () => {
@@ -1328,5 +1333,61 @@ describe('a group’s chat as its timeline (CK-117)', () => {
     // One older than the newest message says nothing at all.
     expect(news([link('b', true, '2026-11-24T16:00:00Z'), msg('a')], { unread: 0 }).newest).toMatch(/Leo Brandt/)
     expect(news([link('b', true)], { unread: 0 })).toEqual({ fresh: false, lead: NO_NEW_MESSAGES, newest: '' })
+  })
+
+  describe('photos on the Chat card (CK-118)', () => {
+    const says = (items: ChatItem[], over: Record<string, unknown> = {}, isNew = false) => {
+      const { fresh, lead, newest } = news(items, { new_messages: false, new_photos: false, newest_photo: null, ...over }, isNew)
+      return [fresh, `${lead}${newest}`]
+    }
+    const kelly = (at: string) => ({ at, author: { display_name: 'Kelly', is_self: false } })
+    const later = kelly('2026-11-24T18:10:00Z')
+    const earlier = kelly('2026-11-24T16:10:00Z')
+
+    it('says them alone, and after the number where messages are new too, which stays the messages’ own', () => {
+      expect(says([msg('a')], { new_photos: true, newest_photo: later })).toEqual([
+        true,
+        'New photos · the newest from Kelly, 6:10 PM',
+      ])
+      const both = { new_messages: true, new_photos: true, newest_photo: later }
+      expect(says([msg('a')], { ...both, unread: 1 })).toEqual([
+        true,
+        '1 new message and new photos · the newest from Kelly, 6:10 PM',
+      ])
+      expect(says([msg('a')], { ...both, unread: 3 })[1]).toBe('3 new messages and new photos · the newest from Kelly, 6:10 PM')
+      expect(says([msg('a')], { ...both, unread: 100 })[1]).toBe(
+        '100 or more new messages and new photos · the newest from Kelly, 6:10 PM',
+      )
+      expect(says([msg('a')], { new_messages: true, unread: 3 })[1]).toBe('3 new messages · the newest from Leo Brandt, 5:05 PM')
+    })
+
+    it('names the newest of the two, whoever’s it is, and nobody past the page or for a hidden place’s', () => {
+      expect(says([msg('a')], { newest_photo: later })).toEqual([false, 'No new messages · the newest from Kelly, 6:10 PM'])
+      expect(says([msg('a')], { newest_photo: earlier })[1]).toBe('No new messages · the newest from Leo Brandt, 5:05 PM')
+      const mine = { at: later.at, author: { display_name: 'Ann Mercer', is_self: true } }
+      expect(says([msg('a')], { newest_photo: mine })[1]).toBe('No new messages · the newest from you, 6:10 PM')
+      expect(says([msg('a')], { new_photos: true, newest_photo: later, newer: 'cursor' })[1]).toBe('New photos')
+      expect(says([msg('a')], { newest_photo: { at: later.at, author: null } })[1]).toBe('No new messages')
+      // A link's message, newer than the photo, names nobody either.
+      expect(says([msg('a'), link('b', true, '2026-11-24T19:00:00Z')], { newest_photo: later })[1]).toBe('No new messages')
+      expect(says([link('b', true, '2026-11-24T17:00:00Z')], { newest_photo: later })[1]).toBe(
+        'No new messages · the newest from Kelly, 6:10 PM',
+      )
+    })
+
+    it('says so in a chat with photos and no message', () => {
+      expect(says([], { new_photos: true, newest_photo: later })).toEqual([true, 'New photos · the newest from Kelly, 6:10 PM'])
+      expect(says([], { newest_photo: later })).toEqual([false, 'No new messages · the newest from Kelly, 6:10 PM'])
+      expect(says([])).toEqual([false, 'No messages yet.'])
+    })
+
+    it('in a chat never opened, New messages where any is, with no number, and New photos where only photos are', () => {
+      expect(says([msg('a')], { new_messages: true, new_photos: true, newest_photo: later }, true)[1]).toBe(
+        'New messages · the newest from Kelly, 6:10 PM',
+      )
+      expect(says([msg('a')], { new_photos: true, newest_photo: later }, true)[1]).toBe('New photos · the newest from Kelly, 6:10 PM')
+      // The read's own word, whatever the store has yet to hear.
+      expect(says([msg('a')], { new_messages: true })[0]).toBe(true)
+    })
   })
 })

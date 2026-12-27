@@ -112,8 +112,16 @@ export interface ChatPage extends ChatSaid {
   at?: string | null
   older: string | null
   newer?: string | null
+  // A message's or a photo's, and where it stands.
   first_unread?: string | null
+  first_unread_at?: string | null
   unread?: number | string | null
+  // Whether any message, and any photo, is new, with a reading place here or
+  // without; and the newest photo shown, whose author is null where it is a
+  // hidden place's (CK-118).
+  new_messages?: boolean
+  new_photos?: boolean
+  newest_photo?: { at: string; author: ChatItem['author'] | null } | null
   typing?: string[]
   as_of: string
   may_moderate: boolean
@@ -511,10 +519,18 @@ export function newerOf(body: { newer?: unknown }): string | null {
   return typeof body.newer === 'string' ? body.newer : null
 }
 
-// The first message not yet reached, where it is among the items sent.
-export function firstUnreadOf(body: { items: ChatItem[]; first_unread?: unknown }): string | null {
-  const id = body.first_unread
-  return typeof id === 'string' && body.items.some((item) => item.id === id) ? id : null
+// Where the first thing not yet reached stands: a message or, since CK-118, a
+// photo, which is no item of the page, so the API says its instant too. From an
+// older one, a message where it is among the items sent.
+export function firstUnreadOf(body: {
+  items: ChatItem[]
+  first_unread?: unknown
+  first_unread_at?: unknown
+}): Position | null {
+  const { first_unread: id, first_unread_at: at } = body
+  if (typeof id !== 'string') return null
+  const created_at = typeof at === 'string' ? at : body.items.find((item) => item.id === id)?.created_at
+  return created_at === undefined ? null : { created_at, id }
 }
 
 // The gathering behind a gathering's chat: its name, its cover, who is
@@ -803,6 +819,9 @@ export const CHOOSE_A_REACTION = 'Choose a reaction'
 export const WHO_REACTED = 'Who reacted'
 export const WHO_FAILED = "Who reacted couldn't be loaded just now."
 export const NEW_MESSAGES = 'New messages'
+// CK-118's, approved by Steven on 2026-12-26: the thread's line, the Chat
+// card's and a hidden place's.
+export const NEW_PHOTOS = 'New photos'
 export const GO_TO_NEWEST = 'Go to the newest message'
 export const GO_TO_NEWEST_NEW = 'Go to the newest message, new messages below'
 export const NEWER_FAILED = "Newer messages couldn't be loaded just now."
@@ -924,6 +943,8 @@ export function unreadWords(count: number): string {
   return count === 1 ? '1 new message' : `${count} new messages`
 }
 
+const AND_NEW_PHOTOS = ' and new photos'
+
 export function newestWords(author: ChatItem['author'], time: string): string {
   return ` · the newest from ${author.is_self ? 'you' : author.display_name}, ${time}`
 }
@@ -936,6 +957,11 @@ export function newestWords(author: ChatItem['author'], time: string): string {
 // never a held one — and is known only while nothing newer is past the page.
 // A hidden place's link names nobody (CK-117): where one is the newest, so
 // does the line.
+//
+// PHOTOS (CK-118): whether any is new, and whose the newest is, are the read's
+// own words, since no photo is in the page. The number stays messages alone. In
+// a chat never opened there is none, so where messages are new it says so and
+// no more.
 export interface CardNews {
   fresh: boolean
   lead: string
@@ -947,15 +973,33 @@ function unreadOf(page: { unread?: unknown }): number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0 ? Math.floor(value) : 0
 }
 
+// The newest thing shown and who it is from; nobody, where it is a link.
+function newestIn(page: ChatPage): { at: string; author: ChatItem['author'] | null } | undefined {
+  const shown = [
+    ...page.items
+      .filter((item) => isLink(item) || (item.removed === null && isMessage(item)))
+      .map((item) => ({ at: item.created_at, author: isLink(item) ? null : item.author })),
+    ...(page.newest_photo ? [page.newest_photo] : []),
+  ]
+  return shown.reduce<(typeof shown)[number] | undefined>(
+    (newest, one) =>
+      newest === undefined || compareEntries({ created_at: one.at, id: '' }, { created_at: newest.at, id: '' }) >= 0
+        ? one
+        : newest,
+    undefined,
+  )
+}
+
 export function cardNews(page: ChatPage, storeNew: boolean, zone: string, now: number): CardNews {
-  const live = page.items.filter((item) => item.removed === null && isMessage(item))
-  const links = page.items.filter(isLink)
-  const covered = links.some((link) => live.length === 0 || compareEntries(link, live[live.length - 1]) > 0)
-  const last = newerOf(page) === null && !covered ? live.at(-1) : undefined
-  const newest = last === undefined ? '' : newestWords(last.author, previewTime(last.created_at, zone, now))
+  const last = newestIn(page)
+  const author = newerOf(page) === null ? last?.author : null
+  const newest = last && author ? newestWords(author, previewTime(last.at, zone, now)) : ''
   const count = unreadOf(page)
-  if (count > 0) return { fresh: true, lead: unreadWords(count), newest }
-  if (live.length === 0 && links.length === 0) return { fresh: false, lead: NO_MESSAGES, newest: '' }
+  const photos = page.new_photos === true
+  if (count > 0) return { fresh: true, lead: `${unreadWords(count)}${photos ? AND_NEW_PHOTOS : ''}`, newest }
+  if (page.new_messages === true) return { fresh: true, lead: NEW_MESSAGES, newest }
+  if (photos) return { fresh: true, lead: NEW_PHOTOS, newest }
+  if (last === undefined) return { fresh: false, lead: NO_MESSAGES, newest: '' }
   if (storeNew) return { fresh: true, lead: NEW_MESSAGES, newest }
   return { fresh: false, lead: NO_NEW_MESSAGES, newest }
 }

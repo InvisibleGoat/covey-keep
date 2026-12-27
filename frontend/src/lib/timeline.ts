@@ -10,18 +10,27 @@
 // THE NAME of the place a row is from is drawn once for several in a row.
 //
 // PHOTOS ARE NOT MESSAGES. They are read by range beside what is loaded and
-// taken whole in place of what was there, they move no cursor and no reading
-// place, and they are new to nobody. No URL is in the answer: a picture's is
-// minted as it is drawn (components/PhotoViewer.tsx::LazyThumbnail).
+// taken whole in place of what was there, and they move no cursor. No URL is in
+// the answer: a picture's is minted as it is drawn
+// (components/PhotoViewer.tsx::LazyThumbnail).
+//
+// BUT THEY ARE NEW AS A MESSAGE IS (CK-118). A row of someone's photos stands
+// where the first was added and ENDS at the newest (`through`, `endOf`): that is
+// how far a reader who has seen the row has come, and a row that grew is new
+// again until it is seen. A hidden place's photos are new in that place's own
+// chat alone, so their line says so and reaches nothing here.
 //
 // The parts are named for a PLACE of the group: today every one is a gathering.
 import {
+  A_HIDDEN_GATHERING,
+  atStart,
   chatPath,
   compareEntries,
   isHiddenNow,
   isLink,
   linkCount,
   localDay,
+  NEW_PHOTOS,
   readAnswer,
   type ChatAnswer,
   type ChatItem,
@@ -46,14 +55,19 @@ export interface PhotoEntry {
   count: number
   photo_ids: string[]
   photos: MediaItem[]
+  // The newest of them. An API from before CK-118 sends none, and takes no
+  // photo as a reading place.
+  through?: { id: string; at: string }
 }
 
-// A hidden place's photos, in the group's chat: where and when.
+// A hidden place's photos, in the group's chat: where, when, and whether any is
+// new to the reader in that place's own chat.
 export interface PhotoLink {
   id: string
   kind: 'photos_link'
   at: string
   place: ItemPlace
+  new?: boolean
 }
 
 export type PhotoAnswerItem = PhotoEntry | PhotoLink
@@ -93,6 +107,63 @@ export function photosWithin(entries: PhotoAnswerItem[], range: PhotoRange): Pho
   )
 }
 
+// Someone's photos end at the newest of them, or null where that isn't said.
+export function newestOf(entry: PhotoAnswerItem): Position | null {
+  if (entry.kind !== 'photos' || entry.through === undefined) return null
+  return { created_at: entry.through.at, id: entry.through.id }
+}
+
+// The place of the newest photo held here in full, which is how far whoever has
+// seen all of them has come.
+export function newestPhoto(entries: PhotoAnswerItem[]): Position | null {
+  return entries.reduce<Position | null>((newest, entry) => {
+    const end = newestOf(entry)
+    return end !== null && (newest === null || compareEntries(end, newest) > 0) ? end : newest
+  }, null)
+}
+
+// Whether something shown stands between one entry's photos, so that they are
+// no longer one run.
+export function standsInside(entries: PhotoAnswerItem[], item: Position): boolean {
+  return entries.some((entry) => {
+    const end = newestOf(entry)
+    return end !== null && compareEntries({ created_at: entry.at, id: entry.id }, item) < 0 && compareEntries(item, end) < 0
+  })
+}
+
+// --- what arrived ----------------------------------------------------------------------
+
+export interface PhotosArrived {
+  entry: PhotoAnswerItem
+  count: number
+}
+
+// The server's lookback (backend/app/api/chat.py::CHAT_LOOKBACK): a photo is
+// published a moment before it can be read.
+const LOOKBACK_MS = 10_000
+
+// Other people's photos among `after` that `before` hadn't, added since the
+// server's instant `since`: what a check brought, and never what a wider range
+// did or one put back where it stood. A run cut in two, or two made one, brings
+// nothing. A hidden place's are said where they have come to be new.
+export function photosBrought(before: PhotoAnswerItem[], after: PhotoAnswerItem[], since: string): PhotosArrived[] {
+  const known = new Set(before.flatMap((entry) => (entry.kind === 'photos' ? entry.photo_ids : [])))
+  const links = new Map(before.flatMap((entry) => (entry.kind === 'photos_link' ? [[entry.id, entry.new === true]] : [])))
+  const recent = (instant: string) => Date.parse(instant) >= Date.parse(since) - LOOKBACK_MS
+  return after.flatMap((entry): PhotosArrived[] => {
+    if (entry.kind === 'photos_link') {
+      if (entry.new !== true) return []
+      const was = links.get(entry.id)
+      return was === false || (was === undefined && recent(entry.at)) ? [{ entry, count: 1 }] : []
+    }
+    const end = newestOf(entry)
+    if (entry.kind !== 'photos' || entry.author.is_self || end === null || !recent(end.created_at)) return []
+    // From after the last one known: one put back stands among those.
+    const count = entry.photo_ids.length - 1 - entry.photo_ids.findLastIndex((id) => known.has(id))
+    return count > 0 ? [{ entry, count }] : []
+  })
+}
+
 // --- the rows ------------------------------------------------------------------------
 
 interface Standing {
@@ -106,7 +177,7 @@ export type Row =
   // `count` are new to the reader in that place's own chat, `hidden` whether the
   // place is hidden from anyone now.
   | (Standing & { kind: 'link'; place: ItemPlace; last: Position; count: number; fresh: number; hidden: boolean })
-  | (Standing & { kind: 'photosLink'; place: ItemPlace })
+  | (Standing & { kind: 'photosLink'; place: ItemPlace; fresh: boolean })
   | (Standing & { kind: 'photos'; entry: PhotoEntry; named: boolean })
 
 function placeOf(row: Row | undefined): string | null {
@@ -130,8 +201,11 @@ export function rowsOf(items: ChatItem[], photos: PhotoAnswerItem[], zone: strin
       if (of.kind === 'photos') {
         const named = of.place !== null && placeOf(before) !== of.place.id
         rows.push({ kind: 'photos', id, created_at, entry: of, named })
-      } else if (of.kind === 'photos_link' && !(before?.kind === 'photosLink' && before.place.id === of.place.id)) {
-        rows.push({ kind: 'photosLink', id, created_at, place: of.place })
+      } else if (of.kind === 'photos_link') {
+        const fresh = of.new === true
+        if (before?.kind === 'photosLink' && before.place.id === of.place.id) {
+          if (fresh) rows[rows.length - 1] = { ...before, fresh }
+        } else rows.push({ kind: 'photosLink', id, created_at, place: of.place, fresh })
       }
       continue
     }
@@ -150,17 +224,30 @@ export function rowsOf(items: ChatItem[], photos: PhotoAnswerItem[], zone: strin
   return rows
 }
 
-// The message a row says its reader has reached, once the row has been in
-// view: photos are no message.
-export function reachedBy(row: Row): string | null {
-  if (row.kind === 'entry') return row.item.id
-  return row.kind === 'link' ? row.last.id : null
+// How far a row says its reader has come, once it has been in view: a message
+// itself, a link its newest message, someone's photos the newest of them. A
+// hidden place's photos, and an older API's, say nothing.
+export function reachedBy(row: Row): Position | null {
+  if (row.kind === 'photosLink') return null
+  if (row.kind === 'link') return row.last
+  return row.kind === 'photos' ? newestOf(row.entry) : { id: row.id, created_at: row.created_at }
 }
 
-// A row that is a live message from someone else: what the button to the
-// newest carries its dot for. A link is new in its own chat alone.
+// Where a row ends, for what is new: someone's photos at the newest of them,
+// anything else where it stands.
+export function endOf(row: Row): Position {
+  return (row.kind === 'photos' ? newestOf(row.entry) : null) ?? { id: row.id, created_at: row.created_at }
+}
+
+// A row that is a live message or photos from someone else: what the button to
+// the newest carries its dot for. A link is new in its own chat alone.
 export function isNewsFromSomeoneElse(row: Row): boolean {
-  return row.kind === 'entry' && row.item.kind === 'message' && row.item.removed === null && !row.item.author.is_self
+  if (row.kind === 'photos') return !row.entry.author.is_self && newestOf(row.entry) !== null
+  return row.kind === 'entry' && isSomeoneElsesMessage(row.item)
+}
+
+export function isSomeoneElsesMessage(item: ChatItem): boolean {
+  return item.kind === 'message' && item.removed === null && !item.author.is_self
 }
 
 // --- the words: CK-117's kickoff, approved by Steven on 2026-12-26 ----------------------
@@ -169,10 +256,20 @@ export function isNewsFromSomeoneElse(row: Row): boolean {
 export function addedWords(count: number): string {
   return count === 1 ? 'added a photo' : `added ${count} photos`
 }
-// Of a hidden place's: whether they were seen is not known, so never *new*.
+// Of a hidden place's.
 export const PHOTOS = 'Photos'
 
 // What a link row's line leads with, before the place's name.
 export function leadOf(row: Row & { kind: 'link' | 'photosLink' }): string {
-  return row.kind === 'link' ? linkCount(row.count, row.fresh) : PHOTOS
+  if (row.kind === 'link') return linkCount(row.count, row.fresh)
+  return row.fresh ? NEW_PHOTOS : PHOTOS
+}
+
+// --- the words: CK-118's kickoff, approved by Steven on 2026-12-26 ----------------------
+
+// Read out as photos arrive.
+export function spokenPhotos({ entry, count }: PhotosArrived): string {
+  if (entry.kind === 'photos_link') return `${NEW_PHOTOS} in ${entry.place.name}${A_HIDDEN_GATHERING}`
+  const words = `${atStart(entry.author.display_name)} ${addedWords(count)}`
+  return entry.place === null ? words : `${words} in ${entry.place.name}`
 }

@@ -134,8 +134,12 @@ class ChatReadPosition(Base):
     """How far one person has read in one chat (CK-104, migration 0039; the
     chat record §8): the last item they have read, as the read's own order —
     an instant and an id. A PLACE AND NEVER A TIME: no column says when it
-    moved, and none may be added. `through_post_id` has no foreign key on
-    purpose — a held message is destroyed later and the place it marked stays
+    moved, and none may be added. The item is a MESSAGE OR A PHOTO (CK-118):
+    `through_created_at` holds a message's `created_at` or a photo's
+    `published_at`, and `through_post_id` a post's id or a `media` row's, one
+    place for both kinds in the one order they stand in. The names stay the
+    messages'. `through_post_id` has no foreign key on purpose — a held
+    message or a binned photo is destroyed later and the place it marked stays
     good. `gathering_id` is the gathering's, or a group's container's. Its
     own person's and nobody else's: no answer carries another's. It only
     moves forward, and goes when its person can no longer read the chat

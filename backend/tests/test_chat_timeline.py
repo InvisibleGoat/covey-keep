@@ -16,7 +16,8 @@ the group whose own chat the reader can read, in one order of time.
   both; Remove is the gathering's people's, never the group's admin's.
 - **READ ONCE**: unread only past both reading places, the main chat's counting
   only for what could already be read there as it was passed.
-- **PHOTOS** beside the messages, one entry a run, by range.
+- **PHOTOS** beside the messages, one entry a run, by range; what makes one new
+  is tests/test_chat_new_photos.py's (CK-118).
 
 The surface is frontend/src/routes/chat-timeline.test.tsx.
 """
@@ -303,7 +304,9 @@ async def test_for_a_left_out_member_every_answer_is_the_one_from_before_the_gat
 ):
     """Byte for byte, and the keeper's too, whose own surprise it is: a
     gathering made, talked in, photographed, reacted to, hidden harder, shown
-    a little and hidden again changes nothing they are ever answered."""
+    a little and hidden again changes nothing they are ever answered — the
+    dots, where a chat opens, and since CK-118 how other people's photos are
+    grouped, with its messages and photos standing between them."""
     family = await _family(client, capsys, db_session_factory, gatherings=("open",))
     chat, api = family.container, _chat_api()
     at = datetime.now(timezone.utc)
@@ -312,6 +315,11 @@ async def test_for_a_left_out_member_every_answer_is_the_one_from_before_the_gat
     await _plant(db_session_factory, family.open, INVITED, "Pie or cake?", "2 hours")
     read_to = await _plant(db_session_factory, chat, MEMBER, "Snow today", "1 hours")
     await _photo(db_session_factory, family.open, await _person_id(db_session_factory, MEMBER))
+    # One person's photos a few minutes apart, a hidden thing to stand between
+    # each two of them: six before their reading place, and five new after it.
+    member = await _person_id(db_session_factory, MEMBER)
+    for minutes in (100, 95, 85, 78, 72, 65, 50, 40, 30, 20, 10):
+        await _photo(db_session_factory, family.open, member, created_at=at - timedelta(minutes=minutes))
     for headers in (family.excluded, family.admin):
         await _marked(await _gmark(client, headers, family.group, read_to))
     cursors = {
@@ -322,6 +330,9 @@ async def test_for_a_left_out_member_every_answer_is_the_one_from_before_the_gat
     watched = {"left out": family.excluded, "the keeper, left out": family.admin}
     nothing = str(uuid4())
     before = {who: await _everything_said_to(client, headers, family, cursors, nothing) for who, headers in watched.items()}
+    for said in before.values():  # the plant is real: photos in two runs, and new
+        assert [entry["count"] for entry in json.loads(said["photos"][1])["entries"]] == [6, 6]
+        assert json.loads(said["open"][1])["new_photos"] is True and json.loads(said["dots"][1])["groups"]
 
     family.secret = await _gather(client, db_session_factory, family, "Dad's 60th", left_out=("excluded", "admin"))
     secret = await _plant(db_session_factory, family.secret, INVITED, "He suspects nothing", "90 minutes", hidden=True)
@@ -330,11 +341,20 @@ async def test_for_a_left_out_member_every_answer_is_the_one_from_before_the_gat
     await _sent(await _xsend(client, family.co_host, family.secret, "Balloons ordered"))
     assert (await _react(client, family.host, secret)).status_code == 200
     assert (await _remove_message(client, family.host, gone)).status_code == 204
-    await _photo(db_session_factory, family.secret, await _person_id(db_session_factory, INVITED))
+    for minutes in (97, 75, 45, 15, 0):
+        await _photo(
+            db_session_factory,
+            family.secret,
+            await _person_id(db_session_factory, INVITED),
+            created_at=at - timedelta(minutes=minutes),
+        )
+    for minutes in (35, 25):
+        await _plant(db_session_factory, family.secret, INVITED, "More plans", f"{minutes} minutes", hidden=True)
     await _place(client, family, family.secret, "sharer", "left_out")
     await _place(client, family, family.secret, "sharer", "invited")
-    # The host's own answers did change: the plant is real.
+    # The host's own answers did change: the plant is real, and it cuts theirs.
     assert secret in await _items(client, family.host, family.group)
+    assert len(await _entries(await _gphotos(client, family.host, family.group))) > 8
 
     for who, headers in watched.items():
         for unknown in (secret, earlier, gone):
@@ -906,7 +926,7 @@ async def test_photos_stand_beside_the_messages_by_seat(client, capsys, db_sessi
         listed = {item["id"]: item for item in (await client.get(f"/gatherings/{family.open}/media", headers=getattr(family, name))).json()["media"]}
         assert entry["photos"] == [listed[photo["id"]] for photo in entry["photos"]]
         # A hidden gathering's are a link: where and when, and nothing else.
-        assert set(link) == {"id", "kind", "at", "place"} and link["kind"] == "photos_link"
+        assert set(link) == {"id", "kind", "at", "place", "new"} and link["kind"] == "photos_link"
         assert link["place"] == {"id": family.secret, "name": "Dad's 60th"}
         assert secret not in json.dumps(link) and "cake" not in json.dumps(link)
     # Whoever sees only its photos: the open one's, no way into its chat, and
@@ -946,7 +966,9 @@ async def test_a_member_with_no_place_on_a_gathering_is_told_nothing_of_its_phot
     assert len(await _entries(await _gphotos(client, family.invited, family.group))) == 1
 
 
-async def test_a_run_is_one_person_one_place_and_no_gap_over_an_hour(client, capsys, db_session_factory, a_year_of_photos):
+async def test_a_run_is_one_person_one_place_no_gap_over_an_hour_and_nothing_between(
+    client, capsys, db_session_factory, a_year_of_photos
+):
     family = await _family(client, capsys, db_session_factory, gatherings=("open",))
     other = await _gather(client, db_session_factory, family, "Easter", also=("admin",))
     host, invited = await _person_id(db_session_factory, MEMBER), await _person_id(db_session_factory, INVITED)
@@ -957,12 +979,18 @@ async def test_a_run_is_one_person_one_place_and_no_gap_over_an_hour(client, cap
 
     # 59, then 60, and then 61 minutes after the one before.
     runs = [[await add(0), await add(59), await add(119)], [await add(180)]]
-    theirs = [await add(30, invited)]
-    elsewhere = [await add(45, gathering=other)]
     entries = await _entries(await _gphotos(client, family.admin, family.group))
-    assert [entry["photo_ids"] for entry in entries] == [runs[0], theirs, elsewhere, runs[1]]
+    assert [entry["photo_ids"] for entry in entries] == runs
+    # Someone else's photo between two of them ends the run, and so does the
+    # same person's in another place (CK-118): four that were two.
+    theirs = [await add(130, invited)]
+    elsewhere = [await add(140, gathering=other)]
+    runs.insert(1, [await add(150)])
+    entries = await _entries(await _gphotos(client, family.admin, family.group))
+    assert [entry["photo_ids"] for entry in entries] == [runs[0], theirs, elsewhere, runs[1] + runs[2]]
+    runs = [runs[0], runs[1] + runs[2]]
     # A range takes the entries that stand in it, and never cuts a run.
-    stands = {name: (noon + timedelta(minutes=m)).isoformat() for name, m in (("noon", 0), ("inside", 10), ("half", 30), ("last", 180))}
+    stands = {name: (noon + timedelta(minutes=m)).isoformat() for name, m in (("noon", 0), ("inside", 10), ("half", 130), ("last", 150))}
     for span, expected in (
         ({"from": stands["noon"], "to": stands["noon"]}, [runs[0]]),
         ({"from": stands["inside"]}, [theirs, elsewhere, runs[1]]),
@@ -1023,16 +1051,6 @@ async def test_photos_keep_the_window_and_a_standalone_gathering_has_them_too(
     mine = await _photo(db_session_factory, alone, host)
     (entry,) = await _entries(await _xphotos(client, family.host, alone))
     assert (entry["photo_ids"], entry["place"]) == ([mine], None)
-
-
-async def test_photos_light_no_dot_and_move_no_page(client, capsys, db_session_factory):
-    family = await _family(client, capsys, db_session_factory, gatherings=("open",))
-    before = await _answer(await _gread(client, family.host, family.group))
-    await _photo(db_session_factory, family.open, await _person_id(db_session_factory, INVITED))
-    after = await _answer(await _gread(client, family.host, family.group))
-    assert {**after, "as_of": None, "photos": None} == {**before, "as_of": None, "photos": None}
-    assert after["photos"] != before["photos"]
-    assert await _new(client, family.host) == {"groups": [], "gatherings": []}
 
 
 # --- nothing logged; the migration; the verifier ------------------------------------------------------------
