@@ -9,7 +9,6 @@ import {
   addedWords,
   isNewsFromSomeoneElse,
   leadOf,
-  newPhotosWords,
   photosWithin,
   reachedBy,
   rowsOf,
@@ -90,6 +89,13 @@ describe('the rows', () => {
     expect(row).toMatchObject({ kind: 'link', id: 'a', created_at: at(1), last: { id: 'c', created_at: at(3) }, count: 3, fresh: 2 })
   })
 
+  test('a line says whether its place is hidden now, and an older API’s says it is', () => {
+    const says = (hidden_now?: boolean) => drawn([{ ...link('a', 1), hidden_now }, { ...link('b', 2), hidden_now }])
+    expect(says(true)).toMatchObject([{ kind: 'link', count: 2, hidden: true }])
+    expect(says(false)).toMatchObject([{ kind: 'link', count: 2, hidden: false }])
+    expect(says()).toMatchObject([{ kind: 'link', count: 2, hidden: true }])
+  })
+
   test('anything between them breaks the run: a message, another hidden place, a photo', () => {
     expect(shape(drawn([link('a', 1), own('b', 2), link('c', 3)]))).toEqual(['link Dinner 1/1', 'entry b', 'link Dinner 1/1'])
     expect(shape(drawn([link('a', 1), link('b', 2, true, PICNIC), link('c', 3)]))).toEqual([
@@ -154,7 +160,8 @@ test('the photos of a range are those standing inside it, both ends included', (
 test('the words', () => {
   expect(addedWords(1)).toBe('added a photo')
   expect(addedWords(6)).toBe('added 6 photos')
-  expect(newPhotosWords('Dinner')).toBe('New photos in Dinner, a hidden gathering')
+  // Seen or not: nothing says which, so the line never claims they are new.
+  expect(leadOf(drawn([], [photosLink('p', 1)])[0] as Row & { kind: 'photosLink' })).toBe('Photos')
   const lead = (items: ChatItem[]) => leadOf(drawn(items)[0] as Row & { kind: 'link' })
   expect(lead([link('a', 1)])).toBe('New message')
   expect(lead([link('a', 1), link('b', 2)])).toBe('2 new messages')

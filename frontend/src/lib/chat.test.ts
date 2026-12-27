@@ -1289,6 +1289,9 @@ describe('a group’s chat as its timeline (CK-117)', () => {
     expect(linkWords('Dad’s 60th', 5, 2)).toBe('2 new messages in Dad’s 60th, a hidden gathering')
     expect(linkWords('Dad’s 60th', 1, 0)).toBe('1 message in Dad’s 60th, a hidden gathering')
     expect(linkWords('Dad’s 60th', 5, 0)).toBe('5 messages in Dad’s 60th, a hidden gathering')
+    // Hidden from nobody any more.
+    expect(linkWords('Dad’s 60th', 5, 0, false)).toBe('5 messages in Dad’s 60th')
+    expect(linkWords('Dad’s 60th', 1, 1, false)).toBe('New message in Dad’s 60th')
     expect(mainChatNotice('The Marlowe Family', 'full')).toBe(
       "Messages here also show in The Marlowe Family's chat, to the people who can read them here.",
     )
@@ -1315,6 +1318,8 @@ describe('a group’s chat as its timeline (CK-117)', () => {
   it('an arrival from another place says where, and a link nothing of what was said', () => {
     expect(spoken(msg('a', { place: PLACE }), null)).toBe('In Christmas Eve. Leo Brandt: words of a')
     expect(spoken(link('a', true), null)).toBe('New message in Christmas Eve, a hidden gathering')
+    expect(spoken({ ...link('a', true), hidden_now: true }, null)).toBe('New message in Christmas Eve, a hidden gathering')
+    expect(spoken({ ...link('a', true), hidden_now: false }, null)).toBe('New message in Christmas Eve')
   })
 
   it('the Chat card counts no link and names nobody where one is the newest', () => {

@@ -18,6 +18,7 @@
 import {
   chatPath,
   compareEntries,
+  isHiddenNow,
   isLink,
   linkCount,
   localDay,
@@ -102,8 +103,9 @@ interface Standing {
 export type Row =
   | (Standing & { kind: 'entry'; item: ChatItem; named: boolean })
   // `last` is the newest message the line stands for, `fresh` how many of its
-  // `count` are new to the reader in that place's own chat.
-  | (Standing & { kind: 'link'; place: ItemPlace; last: Position; count: number; fresh: number })
+  // `count` are new to the reader in that place's own chat, `hidden` whether the
+  // place is hidden from anyone now.
+  | (Standing & { kind: 'link'; place: ItemPlace; last: Position; count: number; fresh: number; hidden: boolean })
   | (Standing & { kind: 'photosLink'; place: ItemPlace })
   | (Standing & { kind: 'photos'; entry: PhotoEntry; named: boolean })
 
@@ -137,7 +139,10 @@ export function rowsOf(items: ChatItem[], photos: PhotoAnswerItem[], zone: strin
       const fresh = of.new === true ? 1 : 0
       if (before?.kind === 'link' && before.place.id === of.place.id) {
         rows[rows.length - 1] = { ...before, last: { id, created_at }, count: before.count + 1, fresh: before.fresh + fresh }
-      } else rows.push({ kind: 'link', id, created_at, place: of.place, last: { id, created_at }, count: 1, fresh })
+      } else {
+        const hidden = isHiddenNow(of)
+        rows.push({ kind: 'link', id, created_at, place: of.place, last: { id, created_at }, count: 1, fresh, hidden })
+      }
       continue
     }
     rows.push({ kind: 'entry', id, created_at, item: of, named: of.place != null && placeOf(before) !== of.place.id })
@@ -164,12 +169,10 @@ export function isNewsFromSomeoneElse(row: Row): boolean {
 export function addedWords(count: number): string {
   return count === 1 ? 'added a photo' : `added ${count} photos`
 }
-export const NEW_PHOTOS = 'New photos'
-export function newPhotosWords(name: string): string {
-  return `${NEW_PHOTOS} in ${name}, a hidden gathering`
-}
+// Of a hidden place's: whether they were seen is not known, so never *new*.
+export const PHOTOS = 'Photos'
 
 // What a link row's line leads with, before the place's name.
 export function leadOf(row: Row & { kind: 'link' | 'photosLink' }): string {
-  return row.kind === 'link' ? linkCount(row.count, row.fresh) : NEW_PHOTOS
+  return row.kind === 'link' ? linkCount(row.count, row.fresh) : PHOTOS
 }

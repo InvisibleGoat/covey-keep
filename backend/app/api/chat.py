@@ -46,10 +46,11 @@ the one order of time (services/chat_timeline.py has the rules). The same row,
 never a copy, so what is done to it in one chat is done in both. A place the
 reader can't read leaves no trace: no item, link, number, cursor, or word of
 the answer that would differ if it did not exist. A HIDDEN place's message is
-a LINK, `kind: "link"`: its place, its instant and whether it is new there,
-and never its words, its writer or a reaction, which the statement itself
-leaves behind. A held message, a line and who is typing stay in their own
-chat. `may_remove` is said for each item: a place's own people remove there,
+a LINK, `kind: "link"`: its place, its instant, whether it is new there and
+whether that place is hidden from anyone now (`hidden_now`: what was said while
+it was stays a link after), and never its words, its writer or a reaction,
+which the statement itself leaves behind. A held message, a line and who is
+typing stay in their own chat. `may_remove` is said for each item: a place's own people remove there,
 and a group's admin does not for being admin. The photos beside the messages
 are api/chat_photos.py's, by range and never through a cursor.
 
@@ -474,6 +475,9 @@ def _columns(place: _Place):
         Remover.display_name.label("remover_name"),
         unless_link(_marks(me)).label("marks"),
         link.label("link"),
+        (
+            false() if place.group_id is None else among(Post.gathering_id, hidden_places(place.group_id))
+        ).label("hidden_now"),
         and_(link, Post.author_person_id.is_distinct_from(me), not_(_reached_there(me))).label("new"),
         Here.title.label("place_name"),
         (Here.gathering_type == GatheringType.MEMORIAL).label("memorial"),
@@ -571,6 +575,7 @@ def _item(row, ctx: AuthContext, place: _Place) -> dict:
             "reactions": [],
             "place": named,
             "new": row.new,
+            "hidden_now": row.hidden_now,
             "may_remove": False,
         }
     live_message = row.kind == PostKind.MESSAGE and row.publication_state == PublicationState.LIVE

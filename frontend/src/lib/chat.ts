@@ -64,10 +64,12 @@ export interface ChatItem {
   reactions?: Reaction[] | null
   // CK-117, each optional because an older API answers without it. The place
   // of the group this is from, null for the chat's own; whether the caller may
-  // take it out; and on a link, whether it is new to them in its own chat.
+  // take it out; and on a link, whether it is new to them in its own chat and
+  // whether its place is hidden from anyone now, as every link's once was.
   place?: ItemPlace | null
   may_remove?: boolean
   new?: boolean
+  hidden_now?: boolean
 }
 
 // A chat with a door of its own that belongs to a group: today a gathering's.
@@ -334,6 +336,10 @@ export function isHistoryLine(item: ChatItem): boolean {
 // A hidden place's message, in the group's chat: where, when, and no more.
 export function isLink(item: ChatItem): item is ChatItem & { place: ItemPlace } {
   return item.kind === 'link' && item.place != null
+}
+// An older API doesn't say, and every link it answers is drawn as hidden.
+export function isHiddenNow(link: ChatItem): boolean {
+  return link.hidden_now !== false
 }
 export function canDraw(item: ChatItem): boolean {
   return isMessage(item) || isLink(item) || item.kind === 'joined' || isSettingLine(item) || isHistoryLine(item)
@@ -732,7 +738,7 @@ export function daysLeftWords(removedAt: string, now: number): string | null {
 // they are, or a line's own.
 export function spoken(item: ChatItem, group: string | null, open = false): string | null {
   if (item.removed !== null) return null
-  if (isLink(item)) return linkWords(item.place.name, 1, item.new === true ? 1 : 0)
+  if (isLink(item)) return linkWords(item.place.name, 1, item.new === true ? 1 : 0, isHiddenNow(item))
   if (!isMessage(item)) return lineWords(item, group, open)
   const words = `${atStart(item.author.display_name)}: ${item.body ?? ''}`
   return item.place ? `In ${item.place.name}. ${words}` : words
@@ -756,8 +762,11 @@ export function linkCount(count: number, fresh: number): string {
   if (fresh > 0) return fresh === 1 ? 'New message' : `${fresh} new messages`
   return count === 1 ? '1 message' : `${count} messages`
 }
-export function linkWords(name: string, count: number, fresh: number): string {
-  return `${linkCount(count, fresh)} in ${name}, a hidden gathering`
+// After the place's name, while it is hidden from anyone: what was said then
+// stays a link once it isn't, and the line no longer says it is.
+export const A_HIDDEN_GATHERING = ', a hidden gathering'
+export function linkWords(name: string, count: number, fresh: number, hidden = true): string {
+  return `${linkCount(count, fresh)} in ${name}${hidden ? A_HIDDEN_GATHERING : ''}`
 }
 
 // At the top of a group's gathering's chat, for the group's members alone: how

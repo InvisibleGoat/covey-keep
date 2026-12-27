@@ -22,6 +22,7 @@
 import { memo, useId, useLayoutEffect, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  A_HIDDEN_GATHERING,
   atStart,
   chipLabel,
   CHOOSE_A_REACTION,
@@ -373,7 +374,8 @@ export function ChatStep({
 }
 
 // A hidden place's messages, or its photos: a line with the number where it has
-// one, the place's name, and the way in.
+// one, the place's name, whether it is hidden now, and the way in. Photos are a
+// line only while it is.
 export function PlaceLink({
   row,
   rowRef,
@@ -385,7 +387,8 @@ export function PlaceLink({
   return (
     <li ref={rowRef} className="heldrow placerow">
       <span id={line}>
-        <b>{leadOf(row)}</b> in <b>{row.place.name}</b>, a hidden gathering
+        <b>{leadOf(row)}</b> in <b>{row.place.name}</b>
+        {(row.kind === 'photosLink' || row.hidden) && A_HIDDEN_GATHERING}
       </span>
       <Link className="act" to={placeChat(row.place)} aria-describedby={line}>
         {VIEW}

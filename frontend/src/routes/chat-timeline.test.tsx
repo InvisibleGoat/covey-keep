@@ -346,6 +346,20 @@ describe('when what is shown changes', () => {
     expect(told()).toEqual([])
   })
 
+  test('shown again while it is open: its old link stays, and no longer says it is hidden', async () => {
+    g1().view = 'v1'
+    g1().items = [said('a0', 60), { ...hidden('h1', 50, false), hidden_now: true }]
+    await openChatAt(GROUP)
+    expect(linkRows()).toEqual(['1 message in Dinner, a hidden gatheringView'])
+    g1().items = [said('a0', 60), { ...hidden('h1', 50, false), hidden_now: false }]
+    g1().view = 'v2'
+    await check()
+    expect(linkRows()).toEqual(['1 message in DinnerView'])
+    expect(screen.getByRole('link', { name: 'View' }).getAttribute('href')).toBe('/gatherings/x-1/chat')
+    expect(thread().textContent).not.toMatch(/hidden/)
+    expect(told()).toEqual([])
+  })
+
   test('someone left out of one is told nothing: it goes, and no line is where it stood', async () => {
     g1().view = 'v1'
     g1().items = [said('a0', 60), from('d1', 50), said('a1', 40)]
@@ -574,7 +588,7 @@ describe('photos in a chat', () => {
       { id: 'x-1:2', kind: 'photos_link', at: instant(20), place: DINNER },
     ])
     await openChatAt(GROUP)
-    expect(linkRows()).toEqual(['New photos in Dinner, a hidden gatheringView'])
+    expect(linkRows()).toEqual(['Photos in Dinner, a hidden gatheringView'])
     expect(pictures()).toEqual([])
     expect(asked(/^\/media\//)).toEqual([])
   })
@@ -654,7 +668,7 @@ describe('photos in a chat', () => {
     await check()
     expect(words('d1')).toBeNull()
     expect(pictures()).toEqual([])
-    expect(linkRows()).toEqual(['1 message in Dinner, a hidden gatheringView', 'New photos in Dinner, a hidden gatheringView'])
+    expect(linkRows()).toEqual(['1 message in Dinner, a hidden gatheringView', 'Photos in Dinner, a hidden gatheringView'])
   })
 
   test('hidden while it is open and the photos can’t be read: none of the old ones stay', async () => {

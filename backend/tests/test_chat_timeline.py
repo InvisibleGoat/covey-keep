@@ -393,6 +393,7 @@ async def test_a_hidden_gatherings_words_writer_and_reactions_are_in_no_answer_f
                     "reactions": [],
                     "place": {"id": family.secret, "name": "Dad's 60th"},
                     "new": name != writer,
+                    "hidden_now": True,
                     "may_remove": False,
                 }, name
             for word in ("cake", "garage", "ingrid", "cohost", "celebrate"):
@@ -421,6 +422,10 @@ async def test_hiding_a_gathering_turns_its_messages_into_links_and_what_was_sai
     async def kinds() -> dict[str, str]:
         return {i: item["kind"] for i, item in (await _items(client, family.host, family.group)).items()}
 
+    async def hidden_now(reader: str = "host") -> bool:
+        """What the link of the message sent meanwhile says of its gathering now."""
+        return (await _items(client, getattr(family, reader), family.group))[during]["hidden_now"]
+
     async def view() -> str:
         return (await _answer(await _gread(client, family.host, family.group)))["view"]
 
@@ -431,10 +436,15 @@ async def test_hiding_a_gathering_turns_its_messages_into_links_and_what_was_sai
     hidden = await view()
     during = (await _sent(await _xsend(client, family.host, family.open, "During")))["id"]
     assert await kinds() == {before: "link", during: "link"}
+    assert await hidden_now() is True
     assert (await _stamp(db_session_factory, before), await _stamp(db_session_factory, during)) == (False, True)
     for place in ("shared_with", "invited"):
         await _place(client, family, family.open, "excluded", place)
         assert await kinds() == {before: "message", during: "link"}
+        # Hidden from nobody now, and the link says so.
+        assert await hidden_now() is False
+    # The one it was hidden from, invited since, is told the same.
+    assert await hidden_now("excluded") is False
     after = (await _sent(await _xsend(client, family.host, family.open, "After")))["id"]
     assert await kinds() == {before: "message", during: "link", after: "message"}
     # Each change was said, by a word that means nothing else.
