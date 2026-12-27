@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import DBAPIError
 
+from app.api.alerts import router as alerts_router
 from app.api.auth import router as auth_router
 from app.api.billing import router as billing_router
 from app.api.calendar import router as calendar_router
@@ -24,6 +25,7 @@ from app.config import settings
 from app.database_errors import answer_a_database_error
 from app.logging_setup import configure_logging
 from app.refusals import refuse_without_the_value
+from app.services import alert_events
 
 # The API's own log lines reach stdout from here (CK-73.1): the `covey-keep`
 # namespace at INFO with one handler in the worker's format, the ROOT
@@ -43,6 +45,9 @@ app.add_exception_handler(RequestValidationError, refuse_without_the_value)
 # one line naming no value — app/database_errors.py names its every field.
 app.add_exception_handler(DBAPIError, answer_a_database_error)
 
+# Whether what happens here is kept to be told of (CK-119): once, as it starts.
+alert_events.turn(settings.alerts_offered)
+
 app.include_router(auth_router)
 app.include_router(profile_router)
 app.include_router(passkeys_me_router)
@@ -58,6 +63,7 @@ app.include_router(co_hosts_router)
 app.include_router(covers_router)
 app.include_router(calendar_router)
 app.include_router(chat_router)
+app.include_router(alerts_router)
 app.include_router(billing_router)
 
 app.add_middleware(

@@ -24,9 +24,11 @@ production, or a value Steven decided:
 - every setting `Settings` and `WorkerSettings` require present on its
   service, and the two classes actually BOOTING from the file's values, a
   placeholder of the right shape standing in for every slot;
-- the worker's application variables exactly its seven and `SWEEP_ENABLED`
-  (six until CK-114 named the backup bucket), and the backup bucket on the
-  worker alone, in both files;
+- the worker's application variables exactly its seven, `SWEEP_ENABLED` and
+  the alerts' three (CK-119), and the backup bucket on the worker alone, in
+  both files;
+- alerts on, in both files, every key a slot and never a value, and the private
+  one on the worker alone;
 - no dev host in the production file's values, and no `coveykeep.com` address
   in the dev file's URLs, whose `ALLOWED_ORIGINS` is the `develop--` address
   alone since this phase (THE DESIGN C).
@@ -40,6 +42,7 @@ import pytest
 import yaml
 
 from app.config import BACKEND_DIR, Settings, WorkerSettings
+from app.services.push import new_pair
 
 REPO_ROOT = BACKEND_DIR.parent
 DEV_FILE = REPO_ROOT / "render.yaml"
@@ -66,6 +69,9 @@ WORKER_SEVEN = frozenset(
         "R2_WORKER_SECRET_ACCESS_KEY",
     }
 )
+# The alerts' three, required while they are on (CK-119).
+ALERTS = frozenset({"ALERTS_MODE", "ALERTS_PUBLIC_KEY", "ALERTS_PRIVATE_KEY"})
+PUBLIC_KEY, PRIVATE_KEY = new_pair()
 
 # The slots a person types into Render. Every other variable is a value the
 # file writes, the database's connection string, or one Render generates.
@@ -77,9 +83,18 @@ API_SLOTS = frozenset(
         "R2_UPLOAD_SECRET_ACCESS_KEY",
         "R2_SERVE_ACCESS_KEY_ID",
         "R2_SERVE_SECRET_ACCESS_KEY",
+        "ALERTS_PUBLIC_KEY",
     }
 )
-WORKER_SLOTS = frozenset({"R2_ENDPOINT_URL", "R2_WORKER_ACCESS_KEY_ID", "R2_WORKER_SECRET_ACCESS_KEY"})
+WORKER_SLOTS = frozenset(
+    {
+        "R2_ENDPOINT_URL",
+        "R2_WORKER_ACCESS_KEY_ID",
+        "R2_WORKER_SECRET_ACCESS_KEY",
+        "ALERTS_PUBLIC_KEY",
+        "ALERTS_PRIVATE_KEY",
+    }
+)
 
 # The variables whose values are addresses, on either file.
 URL_KEYS = ("ALLOWED_ORIGINS", "APP_BASE_URL", "API_BASE_URL", "WEBAUTHN_RP_ID", "WEBAUTHN_ORIGIN")
@@ -260,6 +275,22 @@ def test_the_backup_bucket_is_each_workers_alone_and_productions_its_own(prod, d
         assert not [value for value in _strings(services[api_name]) if "backup" in value.lower()], api_name
 
 
+def test_alerts_are_on_and_the_private_key_is_the_workers_alone(prod, dev):
+    """Both files: the mode written, `on` the string and not YAML's boolean,
+    each key a slot, and the private half named nowhere on an API."""
+    for blueprint, api_name, worker_name in (
+        (prod, PROD_API, PROD_WORKER),
+        (dev, "covey-keep-api", "covey-keep-worker"),
+    ):
+        services = _services(blueprint)
+        api, worker = _env(services[api_name]), _env(services[worker_name])
+        for env in (api, worker):
+            assert env["ALERTS_MODE"] == {"key": "ALERTS_MODE", "value": "on"}
+            assert env["ALERTS_PUBLIC_KEY"] == {"key": "ALERTS_PUBLIC_KEY", "sync": False}
+        assert worker["ALERTS_PRIVATE_KEY"] == {"key": "ALERTS_PRIVATE_KEY", "sync": False}
+        assert {key for key in api if key.startswith("ALERTS")} == ALERTS - {"ALERTS_PRIVATE_KEY"}
+
+
 def test_productions_buckets_are_its_own_and_both_services_name_the_same(prod, dev):
     services = _services(prod)
     for name in (PROD_API, PROD_WORKER):
@@ -349,8 +380,8 @@ def test_every_setting_the_worker_requires_is_declared_and_nothing_else(prod):
     worker = _env(_services(prod)[PROD_WORKER])
     required = {name.upper() for name, field in WorkerSettings.model_fields.items() if field.is_required()}
     assert required == WORKER_SEVEN
-    assert set(worker) - {"PYTHON_VERSION"} == WORKER_SEVEN | {"SWEEP_ENABLED"}
-    for key in WORKER_SEVEN:
+    assert set(worker) - {"PYTHON_VERSION"} == WORKER_SEVEN | {"SWEEP_ENABLED"} | ALERTS
+    for key in WORKER_SEVEN | ALERTS:
         assert _declared_as_something(worker[key]), key
     assert worker["SWEEP_ENABLED"] == {"key": "SWEEP_ENABLED", "value": "true"}
 
@@ -362,6 +393,8 @@ def _placeholder(key, var):
         return var["value"]
     if "fromDatabase" in var:
         return "postgresql://placeholder:placeholder@placeholder.invalid/placeholder"
+    if key in ("ALERTS_PUBLIC_KEY", "ALERTS_PRIVATE_KEY"):
+        return PUBLIC_KEY if key == "ALERTS_PUBLIC_KEY" else PRIVATE_KEY
     if key.endswith("_ACCESS_KEY_ID"):
         return "0" * 32
     if key == "R2_ENDPOINT_URL":
@@ -388,6 +421,7 @@ def test_the_api_boots_from_the_production_files_values(prod, monkeypatch):
     assert built.allowed_origins_list == [APP]
     assert (built.r2_bucket_quarantine, built.r2_bucket_published) == ("coveykeep-prod-quarantine", "coveykeep-prod")
     assert built.stripe_api_key is None
+    assert built.alerts_offered is True and not hasattr(built, "alerts_private_key")
 
 
 def test_the_worker_boots_from_the_production_files_values(prod, monkeypatch):
@@ -395,3 +429,18 @@ def test_the_worker_boots_from_the_production_files_values(prod, monkeypatch):
     assert built.sweep_enabled is True
     assert (built.r2_bucket_quarantine, built.r2_bucket_published) == ("coveykeep-prod-quarantine", "coveykeep-prod")
     assert built.r2_bucket_backup == "coveykeep-prod-backup"
+    assert built.alerts_mode == "on" and built.alerts_private_key.get_secret_value() == PRIVATE_KEY
+
+
+@pytest.mark.parametrize("missing", sorted(ALERTS - {"ALERTS_MODE"}))
+def test_neither_service_boots_with_alerts_on_and_a_key_left_out(prod, monkeypatch, missing):
+    """What a push made before the keys are typed meets: the field named, and
+    nothing of any key said."""
+    for name, settings_class in ((PROD_API, Settings), (PROD_WORKER, WorkerSettings)):
+        service = _services(prod)[name]
+        if missing not in _env(service):
+            continue
+        service = {**service, "envVars": [var for var in service["envVars"] if var["key"] != missing]}
+        with pytest.raises(ValueError, match=missing) as refused:
+            _boot_environment(monkeypatch, service, settings_class)
+        assert PRIVATE_KEY not in str(refused.value) and PUBLIC_KEY not in str(refused.value)

@@ -155,8 +155,18 @@ async def test_auth_me_says_whether_plans_are_offered(client, capsys, monkeypatc
     monkeypatch.setattr(live_settings, "billing_mode", "off")
     body = (await client.get("/auth/me", headers=headers)).json()
     assert body["plans_offered"] is False
-    # terms_current since CK-112, the field the terms screen hangs on.
-    assert set(body) == {"id", "display_name", "email", "timezone", "account_id", "plans_offered", "terms_current"}
+    # terms_current since CK-112, the field the terms screen hangs on;
+    # alerts_offered since CK-119, what the alerts' screens hang on.
+    assert set(body) == {
+        "id",
+        "display_name",
+        "email",
+        "timezone",
+        "account_id",
+        "plans_offered",
+        "terms_current",
+        "alerts_offered",
+    }
 
 
 async def test_under_off_a_deletion_completes_with_no_stripe_value_and_no_stripe_call(

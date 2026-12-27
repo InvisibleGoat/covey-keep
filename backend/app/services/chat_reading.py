@@ -10,7 +10,7 @@ update asks that the new place is later.
 
 IT GOES WHEN THE READING DOES, so that coming back is a new window with no
 position. `end_chat_access` is the ONE function that ends one person's hold
-on one chat — the position, and the typing signal beside it. Every path that
+on one chat — the position, their mute of it (CK-119), and the typing signal. Every path that
 ends a person's reading calls it in its own transaction, AFTER its own
 delete of the row that let them in: leaving a group and being removed from
 one (api/groups.py), a place moved off *invited* and the outside setting
@@ -37,7 +37,7 @@ from sqlalchemy import delete, func, select, tuple_, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models import ChatReadPosition, Post, PostReaction
+from app.models import ChatMute, ChatReadPosition, Post, PostReaction
 from app.models.enums import PublicationState
 from app.services import chat_typing
 from app.services.group_chat import find_container
@@ -70,12 +70,15 @@ async def mark_read(
 
 async def end_chat_access(db: AsyncSession, person_id: UUID, gathering_id: UUID) -> None:
     """One person can no longer read one chat: their place in it goes, and
-    their typing signal with it. Called after the delete that ended it, in
+    their mute and typing signal with it. Called after the delete that ended it, in
     that delete's transaction. Never commits."""
     await db.execute(
         delete(ChatReadPosition).where(
             ChatReadPosition.person_id == person_id, ChatReadPosition.gathering_id == gathering_id
         )
+    )
+    await db.execute(
+        delete(ChatMute).where(ChatMute.person_id == person_id, ChatMute.gathering_id == gathering_id)
     )
     chat_typing.store.drop(gathering_id, person_id)
 

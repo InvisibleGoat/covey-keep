@@ -140,6 +140,19 @@ services:
       # by accident.
       - key: BILLING_MODE
         value: "off"
+      # Alerts (CK-119): sent through each browser maker's own push service,
+      # by the worker. The mode is a plain value here and never a dashboard
+      # edit: the blueprint puts it back on sync. ALERTS_PUBLIC_KEY is typed
+      # into THIS service's dashboard BEFORE the merge that adds these lines —
+      # under `on` without it the API refuses to boot, and Render keeps the
+      # last deploy serving. A browser is given this half when someone turns
+      # alerts on. The other half, ALERTS_PRIVATE_KEY, is the worker's alone
+      # and MUST NEVER BE ADDED HERE: this service never sends an alert, and
+      # its settings class has no field for it (config.py).
+      - key: ALERTS_MODE
+        value: "on"
+      - key: ALERTS_PUBLIC_KEY
+        sync: false
 
   # The ingest worker (CK-35) — the second service off the same repo, branch
   # and database. Background workers have no free instance type, hence
@@ -171,8 +184,11 @@ services:
       # Not SESSION_SECRET, not R2_UPLOAD_*, not R2_SERVE_*, not EMAIL_*, not
       # BILLING_MODE — the worker has no field for any of them; adding one
       # here would give one process the powers the split keeps apart. Plus
-      # SWEEP_ENABLED, the bin sweep's switch. Neither a bucket's name nor a
-      # boolean grants any power: the worker token's scope reaches a bucket.
+      # SWEEP_ENABLED, the bin sweep's switch, and the alerts' three (CK-119).
+      # Neither a bucket's name nor a boolean grants any power: the worker
+      # token's scope reaches a bucket. The alerts' private key is a
+      # credential of its own: it sends to the devices that asked and opens
+      # nothing else. Production's pair is its own, never the dev deploy's.
       # The endpoint and the two credential halves are `sync: false` slots:
       # typed by Steven when the Blueprint is created, or — if Render's form
       # does not ask for them — in THIS service's Environment page, then a
@@ -206,6 +222,20 @@ services:
       # worker and the suite are dark. The startup line reads `sweep=on`.
       - key: SWEEP_ENABLED
         value: "true"
+      # Alerts (CK-119), REQUIRED while the mode is `on`: the same public key
+      # as the API's, and the private half that signs as CoveyKeep to every
+      # device that asked — on the worker alone. Both typed into THIS
+      # service's dashboard before the merge that adds these lines, from the
+      # one run of scripts/make_alert_keys.py whose public half the API
+      # holds: a pair that isn't one refuses to boot. A NEW pair ends every
+      # device's alerts until its owner opens CoveyKeep there again.
+      # `"on"` in quotes: YAML reads a bare on as a boolean.
+      - key: ALERTS_MODE
+        value: "on"
+      - key: ALERTS_PUBLIC_KEY
+        sync: false
+      - key: ALERTS_PRIVATE_KEY
+        sync: false
 
 databases:
   - name: covey-keep-db-prod

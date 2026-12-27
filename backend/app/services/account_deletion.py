@@ -42,6 +42,7 @@ from app.models import (
     WebauthnCredential,
 )
 from app.services import billing
+from app.services.alert_devices import forget_alerts
 from app.services.chat_reading import forget_in_every_chat
 from app.services.chat_timeline import note_shown_again_by_leaving
 from app.services.groups import lapse_group_roles
@@ -143,6 +144,10 @@ async def delete_account(
     # Deleted, not retained: a reaction has no words to keep, and its name
     # is gone; the messages themselves stay, under *a former member*.
     await forget_in_every_chat(db, person.id)
+    # Their devices' addresses, what they chose to be told of, and the chats
+    # they muted (CK-119): deleted outright. The devices went with the
+    # sessions above; asked for again, so this list says all it deletes.
+    await forget_alerts(db, person.id)
     # A gathering hidden from this person alone is hidden from nobody now
     # (CK-117): the group's chat shows what is said there from here on.
     await note_shown_again_by_leaving(db, person.id)

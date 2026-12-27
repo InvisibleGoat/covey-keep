@@ -504,7 +504,6 @@ from app.api.gatherings import (
     _gathering_for_invited,
     _gathering_for_memory,
     _home_facts,
-    administers_gathering,
     is_host,
 )
 from app.api.groups import _group_for_read
@@ -512,15 +511,12 @@ from app.config import settings
 from app.models import (
     Account,
     Gathering,
-    GatheringInvitation,
-    GatheringMemberPlace,
     GatheringType,
     Media,
     MediaDerivative,
     MediaLayer,
     MediaStatus,
     MediaTag,
-    MemberPlace,
     Occurrence,
     Person,
     PublicationState,
@@ -528,8 +524,11 @@ from app.models import (
 # The module, not its names: the limits are read at call time, so a test
 # can narrow FREE_TIER_PHOTOGRAPHS / MEMORIAL_CEILING_PHOTOGRAPHS on
 # keeping itself.
-from app.services import covers, destruction, download_limit, keeping, publication
-from app.services.retention import REMOVED_BIN, purge_stale
+from app.services import alert_events, covers, destruction, download_limit, keeping, publication
+from app.services.audience import in_gathering_bin as _in_gathering_bin
+from app.services.audience import moderates as _moderates
+from app.services.audience import visible_media as _visible_media
+from app.services.retention import purge_stale
 from app.services.storage import (
     ServeClient,
     UploadClient,
@@ -637,18 +636,10 @@ _CHANGED_WHILE_DECIDING = {
 # intent batch's number, for the same reason: bounded work per request.
 MAX_PUBLISH_PER_REQUEST = 50
 
-# REMOVED_BIN — the contributor's retrieval window (30 days) — is imported
-# from services/retention.py, its home since CK-58: ONE number with two
-# readers, `_visible_media` below and the sweep (CK-59) in the worker,
-# which must not import this module. Its comment travelled with it; do not
-# define it again here.
-
-# The two rungs of the destruction ladder (CK-54, migration 0025). Named
-# together because they are always asked about together: a row at either is
-# visible to nobody (`_visible_media`), counted by nobody (outside
-# `keeping.IN_FLIGHT_STATUSES`, and not `ready`, so neither the quota nor
-# the bin count sees it), and reachable by no act on this router.
-DESTRUCTION_STATUSES = (MediaStatus.DESTROYING, MediaStatus.DESTROYED)
+# REMOVED_BIN — the contributor's retrieval window (30 days) — lives in
+# services/retention.py: ONE number with two readers, `_visible_media`
+# (services/audience.py) and the sweep (CK-59) in the worker. Do not define it
+# here.
 
 # The layers a read FOR VIEWING may be issued for (CK-37). The archival layer
 # is the print master on Infrequent Access (media-layers record §4): every
@@ -1210,197 +1201,6 @@ async def confirm_upload(
 
 
 # --- reading back (CK-37) ----------------------------------------------------
-
-
-def _moderates(account_id: UUID):
-    """WHO MAY READ THE GATHERING'S BIN, RESTORE FROM IT, AND SEND SOMEONE
-    ELSE'S PUBLISHED PHOTOGRAPH TO IT, as one SQL criterion against the
-    joined `Gathering` (CK-66; two-bins record §1.3): THE HOST OR A
-    CO-HOST — `api/gatherings.py::administers_gathering`, the SQL
-    `may_administer`, since CK-68. Until then this read the host column
-    alone and promised that co-hosts would widen HERE and nowhere else;
-    they did. This expression gates the bin's read (`_visible_media`'s
-    gathering-bin branch, and so `/url` and the `removed=true` view), the
-    restore (`_restorable_row`) and the takedown (`_may_send_to_bin`).
-    EMPTYING never reads it: `destroy` stays behind `_may_destroy` (the
-    host, or the uploader for their own — co-hosts §4 as amended by
-    two-bins: a co-host may bin and restore, never empty or delete
-    permanently), so this criterion gates nothing irreversible. A NULL
-    `host_account_id` (the claimable state) matches nobody on the host
-    half; a co-host row on a hostless gathering still matches (co-hosts
-    §7, provisionally)."""
-    return administers_gathering(account_id)
-
-
-def _in_gathering_bin():
-    """A row that is IN THE GATHERING'S BIN, by shape alone (two-bins
-    record §1.3; CK-66): `removed`, with a RECORDED remover who is someone
-    other than the uploader — a moderation removal or a decline. A
-    self-removal has remover = uploader (the personal bin); a NULL remover
-    is NO recorded remover, nobody's bin. `IS DISTINCT FROM`, never `!=`:
-    a guest upload has a NULL `uploader_person_id`, and `removed_by !=
-    NULL` is NULL, which would silently drop the guest's removed
-    photograph out of the host's bin. WHO may look at such a row is
-    `_moderates`' question, asked beside this in `_visible_media`; this
-    expression only says WHICH bin the row is in, so `list_media` can
-    show the bin view (visibility AND this) and keep the default list
-    clean (visibility AND NOT this) without a second spelling of the
-    criterion."""
-    return and_(
-        Media.publication_state == PublicationState.REMOVED,
-        Media.removed_by_person_id.is_not(None),
-        Media.removed_by_person_id.is_distinct_from(Media.uploader_person_id),
-    )
-
-
-def _visible_media(ctx: AuthContext, now: datetime):
-    """WHO MAY SEE THIS PHOTOGRAPH — the decision record's rule as ONE SQL
-    criterion over `Media` joined to its `Gathering` (the join is the
-    caller's; `Gathering.host_account_id` is read here). Used by both read
-    endpoints, so the list and the per-object read can never disagree, and
-    evaluated in the database rather than in the response layer, so a row
-    the caller may not see is never even fetched.
-
-    Three cases, and only `live` is the gathering's read audience:
-      - `live`    → host, accepted invitee, or SHARED WITH (CK-77: a
-                    `shared_with` row in `gathering_member_places` — the
-                    memory tier, the participation record §4; as EXISTS
-                    subqueries, list_gatherings' shape). NEVER THE KEEPER
-                    (CK-77 — keeping lets no one in; from CK-49b to CK-77
-                    `keeping.keeps_gathering` stood here) and never a
-                    `left_out` row, which no read path opts into.
-      - `pending` → the UPLOADER or the HOST, and nobody else. A keeper is
-                    not an approver; an invitation is visibility of the
-                    gathering, not of unreviewed media. A `failed` row is
-                    `pending` too and is the UPLOADER's ALONE — the second
-                    `status` term, (2) below (CK-71).
-      - `removed` → the bin of whoever removed it, within REMOVED_BIN of
-                    `removed_at` (CK-63; the gathering's bin readable
-                    since CK-66 — two-bins record §1–§3). Two branches:
-                    (a) THE UPLOADER, when the remover is the caller —
-                    their own bin; (b) THE HOST OR A CO-HOST
-                    (`_moderates` — the SQL `may_administer` since CK-68,
-                    the one place they widened), when the remover is
-                    RECORDED and is someone OTHER than the uploader —
-                    the gathering's bin (`_in_gathering_bin`, which
-                    spells why it is `IS DISTINCT FROM` and never `!=`).
-                    The consequences, each intended: the uploader of a
-                    host-removed photograph still sees NOTHING — (b) is
-                    the host's alone, and §2 of the record forbids the
-                    uploader a way back to a moderation removal; a row
-                    with a NULL remover (removed before 0026) is visible
-                    to NOBODY, the host included — conservative on
-                    purpose, because a self-removal and a decline cannot
-                    be told apart after the fact and showing a declined
-                    photograph to its uploader is the harm the record
-                    exists to prevent; a host who removes THEIR OWN
-                    photograph is its uploader and its remover, so it
-                    stays in their own bin and never appears in the
-                    gathering's; an uploader still cannot reach a
-                    photograph the host removed (`_removable_row` and
-                    `_restorable_row` read through this criterion), while
-                    the host can now OPEN a gathering-bin photograph (to
-                    decide), RESTORE it, and DESTROY it — emptying, one
-                    photograph at a time. A removed row with no
-                    `removed_at` is malformed and is visible to nobody
-                    (the strict direction).
-
-    TWO THINGS HERE CONSULT `status`, AND ONLY TWO — each because the
-    publication-state branches above cannot carry it.
-
-    (1) A ROW IN DESTRUCTION IS VISIBLE TO NOBODY (CK-54), whatever its
-    publication state. The
-    bin record §7.2 kept a destroyed photograph's `media` row — and until
-    CK-108 its filename, its caption and its tags, which the mark now
-    clears (database-schema decision 56). The row is still kept, with its
-    provenance, and it must be UNREACHABLE BY ANY LIST, SEARCH OR SURFACE;
-    that record says it "follows from the row leaving `ready`". It does
-    not follow on its own — every branch above turns on
-    `publication_state`, so a destroyed `live` row would go on being
-    listed. So the exclusion is written here, in the one criterion both
-    read endpoints (and the words patch, and the review acts) apply, rather
-    than left to each of them to remember. It is also what makes a destroy
-    IMMEDIATE from the caller's side: the moment the marking statement
-    commits, the photograph is gone from every surface, before a single
-    byte has been deleted.
-
-    (2) A `failed` ROW IS VISIBLE TO ITS UPLOADER ALONE (CK-71; pipeline
-    record §6.5: "failure belongs to the uploader"). A dead-lettered row
-    stays `pending` — no dead-letter path touches `publication_state` — so
-    without this term the `pending` branch would show it to the host, who
-    can do nothing with it: there is no photograph to review, nothing to
-    publish or decline, and the only act a failed row admits (dismiss, the
-    end of this module) is the uploader's. Until CK-71 the host read every
-    guest's failure beside a "Try again" that opened the host's own picker
-    — an artifact of a failed row staying `pending`, never a decision. A
-    host's OWN failed row is still theirs, because they are its uploader.
-    A guest upload's failed row (no uploader person) is visible to nobody;
-    the guest flow is unbuilt, and that is recorded rather than decided.
-
-    Nothing else consults `status`: a `pending_upload` row is as visible to
-    its uploader as a `ready` one — the list shows the rung; the URL
-    endpoint refuses to mint for anything but `ready` separately."""
-    account_id = ctx.person.account_id
-    person_id = ctx.person.id
-    # The host column alone — NOT `_moderates`: `live` admits the read
-    # audience (a co-host is in it by construction, as an accepted
-    # invitee), and `pending` is RESERVED (below).
-    hosts = Gathering.host_account_id == account_id
-    is_uploader = Media.uploader_person_id == person_id
-    invited = exists(
-        select(GatheringInvitation.id).where(
-            GatheringInvitation.person_id == person_id,
-            GatheringInvitation.gathering_id == Media.gathering_id,
-        )
-    )
-    # The memory tier's own term (CK-77): a `shared_with` place row — the
-    # photographs reach the shared-with, nothing else does. `left_out` is
-    # deliberately not a term anywhere.
-    shared_with = exists(
-        select(GatheringMemberPlace.gathering_id).where(
-            GatheringMemberPlace.person_id == person_id,
-            GatheringMemberPlace.gathering_id == Media.gathering_id,
-            GatheringMemberPlace.place == MemberPlace.SHARED_WITH,
-        )
-    )
-    return and_(
-        Media.status.notin_(DESTRUCTION_STATUSES),
-        # (2) in the docstring (CK-71): a failed row is the uploader's
-        # alone. `is_uploader` is NULL for a guest upload (no uploader
-        # person), so such a failed row is visible to nobody.
-        or_(Media.status != MediaStatus.FAILED, is_uploader),
-        or_(
-            and_(
-                Media.publication_state == PublicationState.LIVE,
-                or_(hosts, invited, shared_with),
-            ),
-            # RESERVED (CK-68; co-hosts §4; who-may-see §2): the uploader
-            # and THE HOST. Never `_moderates` here — a co-host is not an
-            # approver, and seeing what the host has not decided on is the
-            # approver's half of the consent gate. Do not widen. (A `failed`
-            # row is `pending` too; the status term above keeps it from the
-            # host — CK-71.)
-            and_(Media.publication_state == PublicationState.PENDING, or_(is_uploader, hosts)),
-            and_(
-                Media.publication_state == PublicationState.REMOVED,
-                Media.removed_at.is_not(None),
-                Media.removed_at > now - REMOVED_BIN,
-                or_(
-                    # (a) Your bin (CK-63): your own upload, removed by
-                    # YOU. A NULL remover fails this on purpose.
-                    and_(is_uploader, Media.removed_by_person_id == person_id),
-                    # (b) The gathering's bin (CK-66): the host — or a
-                    # co-host, since CK-68 — where someone other than the
-                    # uploader removed it — a moderation removal or a
-                    # decline. `_in_gathering_bin`
-                    # carries the IS DISTINCT FROM (a guest upload has a
-                    # NULL uploader) and the IS NOT NULL (a pre-0026 row
-                    # is in nobody's bin).
-                    and_(_moderates(account_id), _in_gathering_bin()),
-                ),
-            ),
-        ),
-    )
 
 
 def _tags_of_row():
@@ -2054,6 +1854,8 @@ async def _act(db: AsyncSession, row: Media, *, publish: bool, **values) -> None
                 "message": "this photo changed while you were deciding — reload and try again",
             },
         )
+    if publish:
+        await alert_events.photos_published(db, [row.id])
     await db.commit()
     await db.refresh(row)
 
@@ -2223,6 +2025,7 @@ async def publish_media_batch(
                 "message": "a photo changed while you were deciding — reload and try again",
             },
         )
+    await alert_events.photos_published(db, body.media_ids)
     await db.commit()
     for row in rows.values():
         await db.refresh(row)
@@ -2469,6 +2272,8 @@ async def remove_media(
     # before this removal began — and this statement clears it — or it waits
     # and then reads the photograph removed.
     await covers.clear_covers_of(db, row.id)
+    # Nor does its alert (CK-119): one put back later tells nobody.
+    await alert_events.photo_taken_down(db, row.id)
     await db.commit()
     await db.refresh(row)
     return _media_body(row)

@@ -555,11 +555,12 @@ async def test_a_press_that_waited_out_a_hand_over_is_the_groups_404_and_writes_
 
 
 def test_a_membership_is_compared_with_a_post_in_one_place_alone():
-    """`Membership.created_at` is named beside a post in api/chat.py's two
-    definitions, in the timeline's one, and nowhere else in the app: the
-    reading window, what is new, and since CK-117 whether the group's chat
-    could have shown a gathering's message as it was passed. Beside a photo
-    (CK-118), that same one, and what is new in a group's chat. Another would
+    """`Membership.created_at` is named beside a post in api/chat.py's reading
+    window, in what is new (services/chat_news.py since CK-119, asked by the
+    API and by the worker's alerts alike), in the timeline's one, and nowhere
+    else in the app: whether the group's chat could have shown a gathering's
+    message as it was passed (CK-117). Beside a photo (CK-118), that same one,
+    and what is new in a group's chat. Another would
     be a place that never hears of an open chat, or one that calls the past
     new."""
     found = set()
@@ -571,16 +572,16 @@ def test_a_membership_is_compared_with_a_post_in_one_place_alone():
                 for node in ast.walk(function)
                 if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name)
             }
-            beside_a_post = path.name in ("chat.py", "chat_timeline.py") or any(
+            beside_a_post = path.name in ("chat.py", "chat_timeline.py", "chat_news.py") or any(
                 owner in ("Post", "Media") for owner, _ in named
             )
             if ("Membership", "created_at") in named and beside_a_post:
                 found.add(f"{path.name}::{function.name}")
     assert found == {
         "chat.py::_window_of",
-        "chat.py::_since_joining",
+        "chat_news.py::since_joining",
         "chat_timeline.py::_passed_in_the_groups_chat",
-        "chat_photos.py::something_new_in_the_group",
+        "chat_news.py::photo_new_in_the_group",
     }
 
 
@@ -641,7 +642,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
         await _set(client, cast.admin, cast.group_id, on)
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0046",
+        "head": "0047",
         "columns": {
             "chat_history_opened_at YES timestamp with time zone",
             "chat_history_opened_by_person_id YES uuid",
@@ -670,7 +671,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
 
 
 def test_the_verifier_counts_seven_lines_more():
-    assert VERIFIER_TOTAL == 528 + NEW_LINES + 10 == 545
+    assert VERIFIER_TOTAL == 528 + NEW_LINES + 10 + 47 == 592
 
 
 async def test_the_verifiers_lines_pass_and_each_fails_on_its_plant(client, capsys, db_session_factory):

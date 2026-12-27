@@ -200,6 +200,19 @@ class PostKind(str, Enum):
     CHAT_HISTORY_CLOSED = "chat_history_closed"
 
 
+class AlertKind(str, Enum):
+    """What an alert can tell of (CK-119, migration 0047; the alerts record):
+    a message, photos added to a gathering, an invitation to a gathering of a
+    group, someone asking to join a group, and the answer that they are in. The
+    last two are one choice of the person's, *Requests to join*."""
+
+    MESSAGE = "message"
+    PHOTO = "photo"
+    INVITATION = "invitation"
+    REQUEST = "request"
+    ADMITTED = "admitted"
+
+
 class PostReactionKind(str, Enum):
     """What a person can leave on a message (CK-104, migration 0039; the chat
     record §4, P14): Like, and the mockup's six, under plain names. LIKE is the
@@ -314,3 +327,4 @@ BILLING_PROVIDER = db_enum(BillingProvider, "billing_provider")
 BILLING_PLAN = db_enum(BillingPlan, "billing_plan")
 JOIN_REQUEST_OUTCOME = db_enum(JoinRequestOutcome, "join_request_outcome")
 MEMBER_PLACE = db_enum(MemberPlace, "member_place")
+ALERT_KIND = db_enum(AlertKind, "alert_kind")

@@ -1,11 +1,10 @@
 // CK-112 — version 7 published: the Privacy Policy at /privacy, a page of its
-// own beside /tos (Steven, 2026-12-03). CK-116 — version 10: copied word for
+// own beside /tos (Steven, 2026-12-03). CK-119 — version 11: copied word for
 // word from the draft (Hub `covey-keep/legal-drafts/privacy-policy-draft.md`
-// 0.15.0, at Hub commit be6beb2; 0.14.0 at 3998a01 was version 9, CK-115's),
+// 0.16.0, at Hub commit bae717d; 0.15.0 at be6beb2 was version 10, CK-116's),
 // from its first `##` heading after the header block's rule to its last line.
-// THE PINS MOVED at CK-116, each with its reason: a group's past messages
-// (sections 2 and 11), THE WORDS 9 to 11 of CK-116's kickoff, approved by
-// Steven on 2026-12-24.
+// THE PINS MOVED at CK-119, each with its reason: alerts (sections 2, 3, 5, 6,
+// 7 and 9), THE TERMS of CK-119's kickoff, approved by Steven on 2026-12-26.
 //
 // The values under test: every heading, paragraph, list item and table cell of
 // the draft renders, in order, as these literals; its sections are <h2>s and
@@ -76,7 +75,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Privacy Policy as it renders, block by block: the draft at be6beb2,
+// The Privacy Policy as it renders, block by block: the draft at bae717d,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -132,6 +131,9 @@ const PRIVACY = [
   `Reactions. We store each reaction with your name.`,
   `How far you've read. We keep your place in each chat, to show you what is new. Nobody else sees it.`,
   `Typing. While you are writing a message, the others in that chat can see that you are typing. We keep that for six seconds in the server's memory, and never write it down.`,
+  `Alerts`,
+  `Alerts are off until you turn them on, on each device. When you do, we store the address your browser gives us for sending alerts to that device, and the keys that lock them, with your sign-in there. We also store which kinds of alert you want, your quiet hours, which chats you have muted, and whether alerts on that device show what messages say.`,
+  `An alert says where something happened and who did it. It shows what a message says only on a device where the person reading it has turned that on, and deleting a message does not take back an alert already sent. While a gathering is being kept a surprise from someone, its alerts say only that there is something new.`,
   `Children`,
   `Photos of children are the most sensitive thing ${PRODUCT_NAME} holds, and we make specific commitments about them.`,
   `No child has an account. Accounts are for adults 18 and over. A child appears in ${PRODUCT_NAME} only through an adult: in a photo someone adds, or by name when someone answers an invitation and says who they are bringing. We do not ask a child's age or date of birth, and we do not check anyone's age.`,
@@ -141,11 +143,12 @@ const PRIVACY = [
   `${PRODUCT_NAME} sets no cookies. It keeps a few things in your browser's own storage on the device you use:`,
   `your sign-in, so you stay signed in (section 10 says how it reaches your browser);`,
   `your choices of light or dark, menu layout, and how your gatherings are shown;`,
+  `that you put away our question about alerts, if you did;`,
   `the page you were trying to open when you were asked to sign in, so you land back on it if you sign in within 30 minutes;`,
   `while you're signing in, a reference to the email we just sent, for 15 minutes, so the page can still take your code if it reloads;`,
   `an invitation link you opened before signing in, until it has been used or found not to work;`,
   `the app's own files, so it opens quickly.`,
-  `Only your sign-in, that reference and an invitation link are ever sent anywhere, and only to ${PRODUCT_NAME}. Nothing of a chat is kept on the device.`,
+  `Only your sign-in, that reference, an invitation link and an alert's address are ever sent anywhere, and only to ${PRODUCT_NAME}. Nothing of a chat is kept on the device, except in an alert still on its screen.`,
   `What we do not collect`,
   `We do not use advertising trackers, analytics, or anything that follows you across other sites. We do not work out your location from your IP address. We hold no medical information about anyone and never ask for any.`,
   `Your account holds one email address. Changing it replaces the old one, and we keep no history of the addresses you have used, beyond the short-lived records in section 5.`,
@@ -154,6 +157,7 @@ const PRIVACY = [
   `Photos. A published photo, with its caption, tags and file name, is seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. A photo waiting for review is seen only by the person who added it and the host. A group's cover is seen by everyone in the group, including people who can't see the gathering the photo came from.`,
   `Downloads. Anyone who can see a photo in its gathering can download it at full size, without its location or other camera details. A downloaded copy is outside ${PRODUCT_NAME}, so deleting the photo here, or deleting your account, doesn't reach it.`,
   `The chat. Messages and reactions are seen by everyone who can read that chat (section 2). Who is typing is shown to the others in it. How far you've read is seen by nobody else.`,
+  `Alerts. Nobody else can see whether you have alerts on, or what you have muted.`,
   `Answers. The host or a co-host chooses who sees the answers to a gathering's dates: everyone invited, only the people going, or only the host and co-hosts. The host and co-hosts always see every answer, and you always see your own. The answers include the names of anyone someone said they were bringing, except where only the people going see them: then those names are shown to the host and co-hosts alone.`,
   `Invited addresses. Only the people who run a group or gathering see the addresses its invitations were sent to, and only while those invitations are waiting to be used.`,
   `People from outside a group. On a group's gathering, someone invited from outside the group is shown as "from outside" that group, and the group's members are told who opened the gathering to them.`,
@@ -187,6 +191,14 @@ const PRIVACY = [
   `Until you can no longer read that chat (you leave the group, or are no longer invited to the gathering), or you delete your account`,
   `Typing`,
   `Six seconds, in the server's memory; never stored`,
+  `A device's address for alerts`,
+  `Until you turn alerts off there, sign out, or that sign-in ends, or its service tells us it no longer works, or you delete your account`,
+  `Which alerts you want, your quiet hours, and the chats you've muted`,
+  `Until you change them, or you delete your account. A mute also goes when you can no longer read that chat`,
+  `An alert waiting to be sent`,
+  `Until it is sent, and never more than a day`,
+  `That we sent a device an alert about a chat`,
+  `Ten minutes, so that they don't come too often`,
   `How many photos you've downloaded`,
   `Counted for an hour in the server's memory, to limit downloads; never stored`,
   `Answers to invitations`,
@@ -226,7 +238,7 @@ const PRIVACY = [
   `6. What deleting your account does`,
   `Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.`,
   `Deleting your account is anonymization, not erasure of everything you touched. The difference matters, and we would rather over-explain it.`,
-  `Deleted outright: every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; and any request to join a group still waiting.`,
+  `Deleted outright: every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; and any request to join a group still waiting.`,
   `Erased from your record: your email address and your timezone. Your name becomes "a former member."`,
   `Kept, under "a former member": every photo, message and answer you added (with the names of anyone you said you were bringing), any cover you uploaded, and your group memberships, which no longer show in any member list. We keep them because deleting them would let one person hollow out every group and gathering they were ever in, which is worse for everyone else and can't be undone. Also kept: the record of which versions of the Terms you accepted, when, and from what IP address; and a bare internal record that your account existed, holding no name and no address, which what you left behind points at.`,
   `Copies already downloaded are outside ${PRODUCT_NAME}. Anyone who could see your photos may have downloaded them, and deleting your account doesn't reach those copies.`,
@@ -252,6 +264,10 @@ const PRIVACY = [
   `Resend`,
   `Sending our emails: sign-in codes and links, invitations, the invite-only note, messages about a change of email address, and links to delete your account`,
   `Each recipient's address and the message`,
+  `The company behind your browser's alerts: Apple, Google, Microsoft or Mozilla`,
+  `Delivering alerts to your device, if you turn them on`,
+  `Your device's address with them, and when an alert is sent. The alert itself is encrypted, and they can't read it.`,
+  `The company behind your browser's alerts comes with your browser. It works under its own terms with you, not on our instructions.`,
   `We do not sell your personal information, and we do not share it for advertising. We will disclose information if the law requires it, and if that ever happens we will tell you, unless we are not allowed to.`,
   `8. Where data is held`,
   `We store your data in the United States. Our server and database run in Render's Ohio region. If you use ${PRODUCT_NAME} from outside the United States, your information is sent to and stored in the United States, whose data protection laws may differ from those where you live.`,
@@ -261,6 +277,7 @@ const PRIVACY = [
   `Download any photo you can see in its gathering, at full size, or several or all of a gathering's photos, as the Terms, section 9, describes.`,
   `Take down what you added: send your own photos to your bin, where you can put them back for 30 days, or delete them permanently; delete your own messages; take back your reactions. In a gathering you can no longer see, ask its host.`,
   `Leave a group, after which you can no longer read its chat.`,
+  `Turn alerts on or off, for a device, a kind or a chat.`,
   `Remove a passkey, or sign out.`,
   `Delete your account, with the results in section 6.`,
   `Depending on where you live, the law may give you more rights over your information, such as to ask what we hold about you, to get a copy of it, or to have it corrected or deleted. To use any of them, write to privacy@coveykeep.com. We answer within 30 days, and we never treat you differently for asking.`,
@@ -273,7 +290,7 @@ const PRIVACY = [
   `About advertising, since we would rather be straight with you than make a promise we might have to take back. We mean to be paid by the people who use ${PRODUCT_NAME}, not by advertisers, so that we never have to sell attention or data. That is a business bet, and if it fails, the alternative to advertising is not a purer ${PRODUCT_NAME}; it is no ${PRODUCT_NAME}. So we are not promising never. What we do promise: we will not start without telling you in advance, and any new use will apply going forward, never reaching back to what you have already added unless you agree to it separately. Selling your personal information and using your photos to train AI models are different, and those we do not intend to do at all.`,
   `12. Contact`,
   `privacy@coveykeep.com · 4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 10`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 11`,
 ]
 
 const PRIVACY_STRONG = [
@@ -311,6 +328,7 @@ const PRIVACY_STRONG = [
   `Photos.`,
   `Downloads.`,
   `The chat.`,
+  `Alerts.`,
   `Answers.`,
   `Invited addresses.`,
   `People from outside a group.`,
@@ -335,6 +353,7 @@ const PRIVACY_STRONG = [
   `Download`,
   `Take down what you added`,
   `Leave a group`,
+  `Turn alerts on or off`,
   `Remove a passkey`,
   `Delete your account`,
   `What our server logs keep.`,
@@ -349,9 +368,10 @@ const PRIVACY_EM = [`never`]
 
 const PRIVACY_EMAILS = ['privacy@coveykeep.com', 'privacy@coveykeep.com', 'privacy@coveykeep.com']
 
-// li 40 (39 before) and td 70 (68 before) since CK-115: the drafts' new item and
-// row on sign-in codes. td 68 since CK-114: the database's backups row.
-const PRIVACY_COUNTS = { h2: 14, h3: 12, ul: 9, li: 40, table: 3, th: 7, td: 70, hr: 2 }
+// h3 13, li 43 and td 81 since CK-119: the drafts' part, items and rows on
+// alerts. li 40 (39 before) and td 70 (68 before) at CK-115: the drafts' new item
+// and row on sign-in codes. td 68 since CK-114: the database's backups row.
+const PRIVACY_COUNTS = { h2: 14, h3: 13, ul: 9, li: 43, table: 3, th: 7, td: 81, hr: 2 }
 
 test('the page is the Privacy Policy: its heading, then every heading, paragraph, list item and table cell of the draft, in order, as literals', () => {
   renderPolicy()
@@ -393,7 +413,7 @@ test('the address is a mailto: link wherever it stands, and nothing else in the 
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderPolicy()
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 10`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 11`)
 })
 
 test("no placeholder and no 'private test' on the page", () => {

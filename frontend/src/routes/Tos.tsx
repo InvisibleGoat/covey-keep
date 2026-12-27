@@ -3,19 +3,19 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, SUPPORT_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Terms of Service, version 10 (CK-116; version 9 was CK-115's): the
+// The Terms of Service, version 11 (CK-119; version 10 was CK-116's): the
 // published terms, beside the
 // Privacy Policy (routes/Privacy.tsx), both accepted with the one checkbox on
 // sign-in and, for an account that accepted an older version, on the terms
 // screen after sign-in (components/TermsScreen.tsx). The text is the Hub's
-// legal-drafts/terms-of-service-draft.md 0.14.0 at commit be6beb2,
+// legal-drafts/terms-of-service-draft.md 0.15.0 at commit bae717d,
 // from its first section to its last line, WORD FOR WORD; the only thing set
 // here is the effective date (lib/terms.ts). The two addresses are mailto
 // links and nothing else is a link. decisions/2026-08-31-private-alpha-scope.md
 // §3.1 records which draft, at which commit, beside every earlier version.
 //
-// One number means one text: once any account has accepted version 10, a
-// change to a word here is version 11 — TOS_VERSION raised on both sides, the
+// One number means one text: once any account has accepted version 11, a
+// change to a word here is version 12 — TOS_VERSION raised on both sides, the
 // text recorded beside the others, every account asked again after sign-in.
 // Never a rewrite under this number (CLAUDE.md's Gotcha on the terms).
 //
@@ -135,7 +135,7 @@ export function Tos() {
           <p><strong>Deleting your account removes who you are. It does not remove what you added to groups and gatherings.</strong></p>
           <ul>
             <li>Your email address is erased. Your name is replaced with "a former member." Your timezone is erased.</li>
-            <li><strong>Deleted outright:</strong> every sign-in on every device, every sign-in code and link for your address, any pending change of your email address, any other link to delete your account, every passkey you hold, your reactions, and how far you had read in each chat.</li>
+            <li><strong>Deleted outright:</strong> every sign-in on every device, every sign-in code and link for your address, any pending change of your email address, any other link to delete your account, every passkey you hold, your reactions, how far you had read in each chat, your devices' addresses for alerts, and your alert choices.</li>
             <li><strong>What you added stays where it is</strong>, under "a former member": your photos, your messages, your answers (with the names of anyone you said you were bringing), and any cover you uploaded. You no longer appear in any group's member list. If you'd rather some of it went, delete your photos and messages first, and change your answers. Copies other people have already downloaded are outside {PRODUCT_NAME}, and deleting your account doesn't reach them.</li>
             <li><strong>A group you were admin of</strong> passes to its longest-serving co-admin, or has no admin if it has none. <strong>A gathering you hosted</strong> has no host from then on; its co-hosts go on running it.</li>
             <li><strong>Anything you kept is kept by nobody.</strong> Everything in it stays, but nobody can add new photos to it.</li>
@@ -147,6 +147,7 @@ export function Tos() {
           <p>Don't use {PRODUCT_NAME} to add anything you have no right to share, to harass anyone, to pretend to be someone else, to break the law, or to attack the service. Think before you add a photo of a child, or name one.</p>
           <h2>12. Service availability and liability</h2>
           <p>{PRODUCT_NAME} is provided <strong>as is</strong> and <strong>as available</strong>. We do not promise that it will always be available, that it will be free of errors, or that nothing you add will ever be lost. We disclaim all implied warranties to the extent the law allows, including merchantability, fitness for a particular purpose, and non-infringement.</p>
+          <p>Alerts can arrive late, or not at all. Don't rely on one for anything that matters.</p>
           <p>To the fullest extent the law allows, our total liability arising out of or relating to {PRODUCT_NAME} is limited to the greater of the amount you paid us in the 12 months before the claim arose, or US$100, and we are not liable for indirect, incidental, special, consequential, exemplary, or punitive damages, or for lost data or lost profits.</p>
           <p>Some places do not allow some of these exclusions. Where that is so, they do not apply to you.</p>
           <p><strong>What {PRODUCT_NAME} does not do:</strong></p>
@@ -164,7 +165,7 @@ export function Tos() {
           <p>Questions about these terms or your account: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Questions about your data: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
           <p>4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 10</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 11</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

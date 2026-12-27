@@ -22,6 +22,9 @@ export interface Person {
   // (lib/terms.ts::termsPending); a body without it — an old API, during the
   // deploy window — shows none, because the server is the gate.
   terms_current?: boolean
+  // Whether this deploy sends alerts (CK-119): about the deploy, not the
+  // person. Read only through lib/alerts.ts::alertsOffered, which fails closed.
+  alerts_offered?: boolean
 }
 
 export type AuthStatus = 'loading' | 'signedOut' | 'signedIn'

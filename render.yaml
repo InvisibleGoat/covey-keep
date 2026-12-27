@@ -138,6 +138,19 @@ services:
       # here and never in the dashboard: the blueprint puts it back on sync.
       - key: BILLING_MODE
         value: stripe
+      # Alerts (CK-119): sent through each browser maker's own push service,
+      # by the worker. The mode is a plain value here and never a dashboard
+      # edit: the blueprint puts it back on sync. ALERTS_PUBLIC_KEY is typed
+      # into THIS service's dashboard BEFORE the push that adds these lines —
+      # under `on` without it the API refuses to boot, and Render keeps the
+      # last deploy serving. A browser is given this half when someone turns
+      # alerts on. The other half, ALERTS_PRIVATE_KEY, is the worker's alone
+      # and MUST NEVER BE ADDED HERE: this service never sends an alert, and
+      # its settings class has no field for it (config.py).
+      - key: ALERTS_MODE
+        value: "on"
+      - key: ALERTS_PUBLIC_KEY
+        sync: false
 
   # The ingest worker (CK-35; media pipeline record §8) — the second service
   # off the same repo, branch and database. Background workers have no free
@@ -170,10 +183,12 @@ services:
       # Not SESSION_SECRET, not R2_UPLOAD_*, not R2_SERVE_* — the worker has
       # no field for any of them and boots without them; adding one here
       # would give one process the powers the split keeps apart. Plus ONE
-      # optional boolean since CK-59 — SWEEP_ENABLED, the last entry below.
-      # Each amends the count and not its reason: the rule keeps a credential
-      # out of this process, and neither a bucket's name nor a boolean grants
-      # any power — the worker token's scope is what reaches a bucket.
+      # optional boolean since CK-59 — SWEEP_ENABLED — and the alerts' THREE
+      # since CK-119, the last entries below. A bucket's name and a boolean
+      # grant no power — the worker token's scope is what reaches a bucket —
+      # and the alerts' private key is a credential of its OWN: it sends to
+      # the devices that asked and opens nothing else, and only the process
+      # that sends holds it.
       # The two `sync: false` credential halves and the endpoint URL follow
       # the SESSION_SECRET / R2_ENDPOINT_URL rules above: the blueprint
       # declares the slots and creates no values. For a NEW service Render
@@ -223,6 +238,20 @@ services:
       # is; the settings class reads it as a boolean.
       - key: SWEEP_ENABLED
         value: "true"
+      # Alerts (CK-119), REQUIRED while the mode is `on`: the same public key
+      # as the API's, and the private half that signs as CoveyKeep to every
+      # device that asked — on the worker alone. Both typed into THIS
+      # service's dashboard before the push that adds these lines, from the
+      # one run of scripts/make_alert_keys.py whose public half the API
+      # holds: a pair that isn't one refuses to boot. A NEW pair ends every
+      # device's alerts until its owner opens CoveyKeep there again.
+      # `"on"` in quotes: YAML reads a bare on as a boolean.
+      - key: ALERTS_MODE
+        value: "on"
+      - key: ALERTS_PUBLIC_KEY
+        sync: false
+      - key: ALERTS_PRIVATE_KEY
+        sync: false
 
 databases:
   - name: covey-keep-db-dev

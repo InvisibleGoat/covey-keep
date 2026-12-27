@@ -128,6 +128,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext, get_auth_context, get_db
+from app.services.audience import co_administers_group, member_of
 from app.services.chat_reading import end_group_chat_access
 from app.services.group_chat import container_for, history_line
 from app.models import (
@@ -307,35 +308,6 @@ async def may_administer_group(db: AsyncSession, group: Group, ctx: AuthContext)
     admin half is answered from the loaded row; the co-admin half is one
     lookup, made only when the admin half is false."""
     return is_group_admin(group, ctx) or await is_group_co_admin(db, group.id, ctx.person.id)
-
-
-def co_administers_group(person_id: UUID, group_id):
-    """The co-admin half as ONE SQL criterion — TRUE when a co-admin row
-    names `person_id` on the group whose id is `group_id` (a column
-    expression: `Group.id` in the list statement). An EXISTS over the
-    relation's primary key: one index probe per candidate row."""
-    return exists(
-        select(GroupCoAdmin.group_id).where(
-            GroupCoAdmin.group_id == group_id, GroupCoAdmin.person_id == person_id
-        )
-    )
-
-
-def administers_group(person_id: UUID):
-    """`may_administer_group` as ONE SQL criterion against `Group` in the
-    caller's FROM: the admin column, or a co-admin row. A NULL admin
-    matches nobody there exactly as `is_group_admin` does."""
-    return or_(Group.admin_person_id == person_id, co_administers_group(person_id, Group.id))
-
-
-def member_of(person_id: UUID, group_id):
-    """A membership row for `person_id` on the group whose id is `group_id`
-    — the read audience's membership half, as an EXISTS."""
-    return exists(
-        select(Membership.id).where(
-            Membership.group_id == group_id, Membership.person_id == person_id
-        )
-    )
 
 
 # --- loaders, named for the set they check ----------------------------------------

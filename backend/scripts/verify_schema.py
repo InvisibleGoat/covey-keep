@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0046"
+EXPECTED_REVISION = "0047"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3900,6 +3900,143 @@ async def verify(conn, ck: Checks) -> None:
         for label in (hid, again):
             ck.check(False, label, "posts.hidden_when_sent or gatherings.shown_again_at missing")
 
+    # --- Alerts (CK-119, 0047) -------------------------------------------------
+    # The devices that asked, what each person chose, the chats they muted, and
+    # what waits to be sent (database-schema decision 64). What waits names a
+    # row by its id, and nobody and nothing by name.
+    print("\n-- alerts: devices, choices, mutes and what waits (CK-119, 0047) --")
+    kinds = await enum_labels(conn, "alert_kind")
+    ck.check(
+        kinds == ["message", "photo", "invitation", "request", "admitted"],
+        "alert_kind holds message, photo, invitation, request, admitted",
+        f"found {kinds!r}",
+    )
+    assert_columns(
+        ck,
+        columns,
+        "alert_devices",
+        not_null=("person_id", "session_id", "address", "p256dh", "auth", "shows_words", "failures", "created_at", "seen_at"),
+        nullable=("retry_at",),
+    )
+    assert_columns(
+        ck,
+        columns,
+        "alert_settings",
+        not_null=("messages", "photos", "invitations", "requests"),
+        nullable=("quiet_from", "quiet_to"),
+    )
+    assert_columns(
+        ck,
+        columns,
+        "alert_events",
+        not_null=("kind", "due_at", "expires_at"),
+        nullable=("post_id", "media_id", "gathering_id", "join_request_id", "claimed_at"),
+    )
+    assert_columns(ck, columns, "alert_holds", not_null=("through_at", "through_id", "until"))
+    for table, key in (
+        ("chat_mutes", ["person_id", "gathering_id"]),
+        ("alert_settled", ["event_id", "device_id"]),
+        ("alert_holds", ["device_id", "gathering_id"]),
+    ):
+        found = await pk_columns(conn, f"pk_{table}")
+        ck.check(found == key, f"{table} is keyed on ({', '.join(key)})", f"found {found!r}")
+    # 'c' goes with its row, 'a' has no rule: a device goes with its sign-in,
+    # and what waits goes with the message, the photo or the request it is of.
+    for table, rules in (
+        ("alert_devices", {"person_id people a", "session_id sessions c"}),
+        ("alert_settings", {"person_id people a"}),
+        ("chat_mutes", {"person_id people a", "gathering_id gatherings a"}),
+        (
+            "alert_events",
+            {"post_id posts c", "media_id media c", "join_request_id group_join_requests c", "gathering_id gatherings a"},
+        ),
+        ("alert_settled", {"event_id alert_events c", "device_id alert_devices c"}),
+        ("alert_holds", {"device_id alert_devices c", "gathering_id gatherings a"}),
+    ):
+        found = {
+            row[0]
+            for row in await conn.execute(
+                text(
+                    "SELECT a.attname || ' ' || c.confrelid::regclass::text || ' ' || c.confdeltype::text "
+                    "FROM pg_constraint c JOIN pg_class t ON t.oid = c.conrelid "
+                    "JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1] "
+                    "WHERE t.relname = :t AND c.contype = 'f'"
+                ),
+                {"t": table},
+            )
+        }
+        ck.check(found == rules, f"{table}: each foreign key and its delete rule", f"found {sorted(found)!r}")
+    for column in ("session_id", "address"):
+        found = await index_shape(conn, f"uq_alert_devices_{column}")
+        ck.check(
+            found is not None and "UNIQUE" in found[1],
+            f"alert_devices.{column} is unique",
+            f"found {found!r}",
+        )
+    for name in (
+        "ck_alert_settings_quiet_hours_both_or_neither",
+        "ck_alert_settings_quiet_hours_differ",
+        "ck_alert_events_names_its_one_subject",
+    ):
+        ck.check(name in check_constraints, f"CHECK {name} exists", "constraint missing")
+    waiting = set(columns.get("alert_events", {}))
+    ck.check(
+        waiting
+        == {
+            "id",
+            "kind",
+            "post_id",
+            "media_id",
+            "gathering_id",
+            "join_request_id",
+            "created_at",
+            "due_at",
+            "looked",
+            "claimed_at",
+            "expires_at",
+        },
+        "what waits to be sent names no person and holds no word",
+        f"found {sorted(waiting)!r}",
+    )
+    their_own = "every device's sign-in is its own person's"
+    a_day = "nothing waits to be sent for longer than a day"
+    readable = "nobody has muted a chat they can't read"
+    departed = "no device, choice or muted chat is a deleted account's"
+    if {"alert_devices", "alert_settings", "chat_mutes", "alert_events", "sessions", "people"} <= tables:
+        count = await scalar(
+            conn,
+            "SELECT count(*) FROM alert_devices d JOIN sessions s ON s.id = d.session_id "
+            "WHERE s.person_id <> d.person_id",
+        )
+        ck.check(count == 0, their_own, f"{count} device(s)")
+        count = await scalar(
+            conn, "SELECT count(*) FROM alert_events WHERE expires_at > created_at + interval '1 day'"
+        )
+        ck.check(count == 0, a_day, f"{count} event(s)")
+        count = await scalar(
+            conn,
+            "SELECT count(*) FROM chat_mutes c JOIN gatherings g ON g.id = c.gathering_id "
+            "JOIN people p ON p.id = c.person_id WHERE NOT CASE WHEN g.gathering_type::text = 'group_media' "
+            "THEN EXISTS (SELECT 1 FROM memberships m "
+            "WHERE m.group_id = g.owning_group_id AND m.person_id = p.id) "
+            "ELSE g.host_account_id IS NOT DISTINCT FROM p.account_id "
+            "OR EXISTS (SELECT 1 FROM gathering_invitations i WHERE i.gathering_id = g.id AND i.person_id = p.id) "
+            "OR EXISTS (SELECT 1 FROM gathering_co_hosts h "
+            "WHERE h.gathering_id = g.id AND h.account_id = p.account_id) END",
+        )
+        ck.check(count == 0, readable, f"{count} mute(s)")
+        count = await scalar(
+            conn,
+            "SELECT count(*) FROM people p WHERE p.anonymized_at IS NOT NULL AND ("
+            "EXISTS (SELECT 1 FROM alert_devices d WHERE d.person_id = p.id) "
+            "OR EXISTS (SELECT 1 FROM alert_settings a WHERE a.person_id = p.id) "
+            "OR EXISTS (SELECT 1 FROM chat_mutes c WHERE c.person_id = p.id))",
+        )
+        ck.check(count == 0, departed, f"{count} person(s)")
+    else:
+        for label in (their_own, a_day, readable, departed):
+            ck.check(False, label, "a table is missing")
+
     # --- Informational -----------------------------------------------------
     print("\n-- row counts (informational, not assertions) --")
     # `media` joins the list at CK-34, the phase that first writes it: a
@@ -3944,6 +4081,11 @@ async def verify(conn, ck: Checks) -> None:
         # what it hangs on.
         "post_reactions",
         "chat_read_positions",
+        # The three of 0047 (CK-119) a person made; what waits to be sent
+        # does not join, being a thing of minutes.
+        "alert_devices",
+        "alert_settings",
+        "chat_mutes",
         "billing_customers",
         "subscriptions",
     ):

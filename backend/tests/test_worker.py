@@ -167,6 +167,10 @@ SEVEN = frozenset(name.lower() for name in WORKER_ENV)
 # NOT in WORKER_ENV, because a worker booted with exactly the seven IS the
 # dark sweep, and the boot test below proves it boots that way.
 EIGHT = SEVEN | {"sweep_enabled"}
+# And the alerts' three since CK-119: a mode with a default, `off`, under
+# which the two keys may be empty, so the seven still boot a worker that
+# alerts nobody.
+ELEVEN = EIGHT | {"alerts_mode", "alerts_public_key", "alerts_private_key"}
 
 
 def _now() -> datetime:
@@ -405,14 +409,18 @@ async def _uploaded_row(db_session_factory, **overrides) -> Media:
 def test_worker_settings_expose_no_web_credential_and_settings_no_worker_credential(monkeypatch):
     # Structural, on the field lists: the worker cannot reach R2_UPLOAD_* or
     # R2_SERVE_* even by mistake, and the web service cannot reach
-    # R2_WORKER_* — neither class has the field. EIGHT fields since CK-114:
-    # the seven required (the backup bucket's name the seventh, CK-114), and
+    # R2_WORKER_* — neither class has the field. ELEVEN fields since CK-119:
+    # the seven required (the backup bucket's name the seventh, CK-114),
     # `sweep_enabled` — the bin sweep's switch, a boolean that grants no
-    # powers and defaults OFF, so the sweep ships dark. Each amendment is to
-    # the COUNT alone; the credential rule in the loop below is untouched
-    # and still holds over every field.
-    assert set(WorkerSettings.model_fields) == EIGHT
+    # powers and defaults OFF, so the sweep ships dark — and the alerts'
+    # three, off by default. THE PIN MOVED at CK-119, on purpose: the
+    # alerts' private key IS a power, one of the worker's own, and the split
+    # is held the other way for it — the web service has no field for it. The
+    # rule in the loop below is untouched and still holds over every field.
+    assert set(WorkerSettings.model_fields) == ELEVEN
     assert WorkerSettings.model_fields["sweep_enabled"].default is False
+    assert WorkerSettings.model_fields["alerts_mode"].default == Settings.model_fields["alerts_mode"].default == "off"
+    assert "alerts_private_key" not in Settings.model_fields
     for name in WorkerSettings.model_fields:
         assert "upload" not in name and "serve" not in name and "session" not in name, name
     assert not any("worker" in name for name in Settings.model_fields)

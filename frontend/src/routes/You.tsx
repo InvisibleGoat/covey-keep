@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom'
 import type { Person } from '../auth/context'
 import { useAuth } from '../auth/useAuth'
 import { MAKER_LINE } from '../brand'
+import { AlertsSection } from '../components/AlertsSection'
 import { Icon } from '../components/Icons'
 import { useFocusRequest } from '../components/useFocusRequest'
+import { alertsOffered } from '../lib/alerts'
 import { authFetch } from '../lib/api'
 import { planLine, plansOffered, readBilling, type Billing } from '../lib/billing'
 import { initials } from '../lib/groups'
@@ -20,6 +22,9 @@ import { chooseTheme, readTheme, type Theme } from '../lib/theme'
 //
 // Display holds two choices since CK-89: Menu layout first (One list or Rail
 // and panel, lib/menuLayout.ts, the menu following at once), then Appearance.
+//
+// Alerts since CK-119, after Display, where the deploy has any
+// (components/AlertsSection.tsx).
 //
 // Not here, a later phase: Favorites (favourites are unbuilt, the record §4).
 //
@@ -179,6 +184,8 @@ export function You() {
           </div>
         </fieldset>
       </section>
+
+      {alertsOffered(person) && <AlertsSection />}
 
       <div className="auth-card you-rows">
         <ul className="rows">

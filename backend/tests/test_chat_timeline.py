@@ -1092,7 +1092,7 @@ async def test_0046_round_trip_keeps_every_message_and_begins_again(client, caps
     said = (await _sent(await _xsend(client, family.host, family.open, "Kept through")))["id"]
     head = await _shape(db_session_factory)
     assert head == {
-        "head": {"0046"},
+        "head": {"0047"},
         "columns": {
             "posts.hidden_when_sent YES boolean",
             "gatherings.shown_again_at YES timestamp with time zone",
@@ -1116,7 +1116,7 @@ async def test_0046_round_trip_keeps_every_message_and_begins_again(client, caps
 
 
 def test_the_verifier_counts_ten_lines_more():
-    assert VERIFIER_TOTAL == 535 + NEW_LINES == 545
+    assert VERIFIER_TOTAL == 535 + NEW_LINES + 47 == 592
 
 
 async def test_the_verifiers_lines_pass_and_each_fails_on_its_plant(client, capsys, db_session_factory):

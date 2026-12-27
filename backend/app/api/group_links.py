@@ -85,6 +85,7 @@ from app.api.invitations import INVITATION_TTL, TokenBody, _withdrawn_meanwhile
 from app.config import settings
 from app.models import Group, GroupJoinRequest, GroupLink, JoinRequestOutcome, Membership, Person
 from app.security import group_link_token
+from app.services import alert_events
 from app.services.group_chat import write_join_line
 from app.services.group_links import resolve_link_token as _resolve_link_token
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
@@ -313,8 +314,11 @@ async def join_through_link(
     if recent >= MAX_JOIN_REQUESTS_PER_GROUP:
         raise HTTPException(429, "Too many requests to join this group just now. Try again later.")
 
-    db.add(GroupJoinRequest(group_id=group.id, person_id=ctx.person.id))
+    asked = GroupJoinRequest(group_id=group.id, person_id=ctx.person.id)
+    db.add(asked)
     try:
+        await db.flush()
+        await alert_events.asked_to_join(db, asked.id)
         await db.commit()
     except IntegrityError:
         # Two joins by one person racing: the partial unique held, so an
@@ -426,6 +430,7 @@ async def _decide(
                 await invite_newcomer_to_upcoming_gatherings(
                     db, group_id=group_pk, person_id=person_id, now=now
                 )
+                await alert_events.let_in(db, request_id)
         await db.commit()
     except IntegrityError:
         # The membership landed by another path between our check and our

@@ -34,6 +34,8 @@ export type IconName =
   | 'smile'
   | 'down'
   | 'download'
+  | 'bell'
+  | 'bellOff'
 
 const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
   groups: {
@@ -117,6 +119,23 @@ const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
     ),
   },
   down: { paths: <path d="M6 9l6 6 6-6" />, width: 2 },
+  // A chat's alerts, and muted (CK-119).
+  bell: {
+    paths: (
+      <>
+        <path d="M6.5 10a5.5 5.5 0 0 1 11 0c0 4.5 1.5 6 2 6.7h-15c.5-.7 2-2.2 2-6.7Z" />
+        <path d="M10 19.5a2.2 2.2 0 0 0 4 0" />
+      </>
+    ),
+  },
+  bellOff: {
+    paths: (
+      <>
+        <path d="M9 5.4a5.5 5.5 0 0 1 8.5 4.6c0 2.2.4 3.7.8 4.7M14.5 16.7h-10c.5-.7 2-2.2 2-6.7 0-.6.1-1.2.3-1.7" />
+        <path d="M10 19.5a2.2 2.2 0 0 0 4 0M4.5 4l15.5 16" />
+      </>
+    ),
+  },
   // A gathering page's Add photos (CK-87; the mockup's `addpic`).
   addpic: {
     paths: (

@@ -411,7 +411,7 @@ from app.models import (
     PublicationState,
 )
 from app.models.enums import PUBLICATION_STATE
-from app.services import processing, publication
+from app.services import alert_events, processing, publication
 from app.services.keeping import PHOTOGRAPH_BYTES
 from app.services.processing import Rendition, Undecodable
 from app.services.storage import (
@@ -946,6 +946,12 @@ async def handle_claimed(
         PHOTOGRAPH_BYTES,
         stored / PHOTOGRAPH_BYTES,
     )
+    if not gate.requires_approval and await db.scalar(
+        select(Media.id).where(Media.id == row.id, Media.publication_state == PublicationState.LIVE)
+    ):
+        # In sight from this transaction on, so told of from it (CK-119).
+        # One that waits for the host is told of when they publish it.
+        await alert_events.photos_published(db, [row.id])
     await db.flush()
     return Outcome.READY
 

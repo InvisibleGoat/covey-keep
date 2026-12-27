@@ -32,6 +32,7 @@ from app.models import (
     AccountDeletionRequest,
     AccountInvitation,
     AccountKind,
+    AlertDevice,
     EmailChangeRequest,
     GatheringInvitationPending,
     GroupInvitationPending,
@@ -44,6 +45,7 @@ from app.models import (
 )
 from app.security import encode_session_jwt, hash_token, sign_in_code_hash
 from app.services import account_deletion, billing, code_limit
+from app.services.alert_devices import end_devices
 from app.services.email import is_reserved_address, send_email
 from app.services.group_links import VALID, link_status, resolve_link_token
 from app.services.retention import purge_stale
@@ -63,7 +65,7 @@ MAX_REQUESTS_PER_IP = 20
 # them the code is dead and the link in the same email still works. The day's
 # limit for an address, across its emails, is services/code_limit.py's.
 MAX_CODE_ATTEMPTS = 5
-# TOS_VERSION — the terms the sign-in form presents today, 10 since CK-116 (9 at CK-115, 8
+# TOS_VERSION — the terms the sign-in form presents today, 11 since CK-119 (10 at CK-116, 9 at CK-115, 8
 # since CK-114), the published Terms of Service and Privacy Policy — lives in
 # app/api/deps.py, whose gate reads it, and is imported above. Verify records
 # it for a new account, and for an existing one whose link carried a newer
@@ -757,6 +759,7 @@ async def verify_email_change(db: AsyncSession = Depends(get_db), token: Text = 
             )
             .values(revoked_at=now)
         )
+        await end_devices(db, AlertDevice.person_id == person_id, AlertDevice.session_id != requested_session_id)
         # A waiting deletion link dies too (CK-109): it proved an address
         # the account no longer has, so a new one goes to the new address.
         await db.execute(
@@ -926,6 +929,9 @@ async def me(ctx: AuthContext = Depends(get_auth_context_before_terms)) -> dict:
         # BILLING_MODE is stripe. About the deploy, not the person; the
         # frontend hides every plan screen without it (lib/billing.ts).
         "plans_offered": settings.plans_offered,
+        # Whether this deploy sends alerts (CK-119): about the deploy too, and
+        # the app shows nothing of them without it.
+        "alerts_offered": settings.alerts_offered,
         # Whether the person has accepted the current terms (CK-112): false,
         # and every route behind a session but seven refuses them 403
         # terms_not_accepted until POST /me/terms-acceptance.
@@ -938,4 +944,6 @@ async def logout(
     ctx: AuthContext = Depends(get_auth_context_before_terms), db: AsyncSession = Depends(get_db)
 ) -> None:
     ctx.session.revoked_at = datetime.now(timezone.utc)
+    # Alerts belong to the sign-in (CK-119): none is sent here after it.
+    await end_devices(db, AlertDevice.session_id == ctx.session.id)
     await db.commit()

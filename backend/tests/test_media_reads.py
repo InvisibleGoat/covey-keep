@@ -40,7 +40,6 @@ from uuid import UUID
 
 from sqlalchemy import select
 
-from app.api.media import DESTRUCTION_STATUSES
 from app.config import settings
 from app.models import (
     Gathering,
@@ -52,6 +51,7 @@ from app.models import (
     Person,
     PublicationState,
 )
+from app.services.audience import DESTRUCTION_STATUSES
 from app.services.storage import PRESIGN_TTL, published_key
 from tests.test_gatherings import _account_for, _create, _signed_in_headers
 from tests.test_invitations import _accept, _invite_token

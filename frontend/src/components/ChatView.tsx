@@ -92,10 +92,12 @@ import { endOf, rowsOf, spokenPhotos, type PhotoEntry, type Row } from '../lib/t
 import { ChatArrivalContext } from './chatArrival'
 import { ChatLine, ChatMessage, ChatStep, HeldRow, PlaceLink, type ReactPress, type WhoState } from './ChatEntry'
 import { ChatPhotos, ChatPhotoViewer } from './ChatPhotos'
+import { MuteButton, MuteLine } from './ChatMute'
 import { Cover } from './Cover'
 import { EmojiButton } from './EmojiPanel'
 import { Icon } from './Icons'
 import { useChat, type Chat, type ChatSubject } from './useChat'
+import { useChatMute } from './useChatMute'
 import { useChatRows } from './useChatRows'
 import { mayTakeFocus, useFocusRequest, type FocusSource } from './useFocusRequest'
 import { useThreadScroll } from './useThreadScroll'
@@ -351,8 +353,12 @@ function OpenChat({
   // it, unless the box is to be ready.
 
   const { landed } = chat
+  const mute = useChatMute({ kind: subject.kind, id })
   const [lit, setLit] = useState(landed)
   useEffect(() => {
+    // Again where the same chat is opened at another message (CK-119: an alert
+    // pressed while it is on the screen).
+    setLit(landed)
     if (landed === null) return
     const target = rows.row.get(landed)
     if (!ready && target !== null && mayTakeFocus(null)) {
@@ -696,7 +702,9 @@ function OpenChat({
           {/* Who is typing, in place of the count: never live, never said. */}
           {typing.length > 0 ? <p className="typing">{typingLine(typing)}</p> : <p>{line}</p>}
         </div>
+        <MuteButton mute={mute} />
       </header>
+      <MuteLine mute={mute} />
 
       <div ref={frame} className="threadframe">
         <section

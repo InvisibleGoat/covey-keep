@@ -823,7 +823,10 @@ export const NEW_MESSAGES = 'New messages'
 // card's and a hidden place's.
 export const NEW_PHOTOS = 'New photos'
 export const GO_TO_NEWEST = 'Go to the newest message'
-export const GO_TO_NEWEST_NEW = 'Go to the newest message, new messages below'
+// What only a screen reader is told of a new thing (Steven, 2026-12-26, CK-119's
+// THE WORDS 11): the same words whatever it is, a message or a photo.
+export const SOMETHING_NEW = 'Something new'
+export const GO_TO_NEWEST_NEW = 'Go to the newest message, something new below'
 export const NEWER_FAILED = "Newer messages couldn't be loaded just now."
 
 export function reactionName(kind: ReactionKind): string {
@@ -859,7 +862,7 @@ export function whoNames(names: string[], mine: boolean, me: string | null): str
 
 // A rail tile's name where its group's chat has something new.
 export function tileLabel(name: string): string {
-  return `${name}, new messages`
+  return `${name}, something new`
 }
 
 // A reaction that failed: the house line, or the house's network line.

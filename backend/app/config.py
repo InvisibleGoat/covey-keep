@@ -5,7 +5,7 @@ env.py and the two scripts read. `WorkerSettings` is the INGEST WORKER's:
 DATABASE_URL, the R2 endpoint, the three bucket names (the backup bucket's
 the third since CK-114), and the worker credential — seven values, and
 exactly seven, plus since CK-59 one optional boolean, the bin sweep's switch
-(media pipeline record §8, §11.1).
+(media pipeline record §8, §11.1), and since CK-119 the alerts' three (below).
 Neither class has a field for the other's credential. That is the structural
 half of "neither service holds the other's powers": the worker cannot reach
 R2_UPLOAD_* or R2_SERVE_* even if they sit in its environment, because
@@ -48,13 +48,24 @@ a live key boots nowhere. The default is `stripe` so the dev deploy, a local
 run and the suite change nothing, and a production blueprint that forgets
 `off` refuses to boot naming the first Stripe setting it lacks — it never puts
 a payment screen in front of the family by accident.
+
+ALERTS_MODE (CK-119; the alerts record §6) is on BOTH classes: exactly `off` or
+`on`, `off` by default, so a local run, the suite and a blueprint that forgets
+it alert nobody. A deploy's own key pair signs what it sends. The PUBLIC half,
+ALERTS_PUBLIC_KEY, goes to both services, because a browser is given it as it
+turns alerts on and a service is told it as an alert is sent. The PRIVATE half,
+ALERTS_PRIVATE_KEY, is the WORKER's alone: whoever holds it can sign as
+CoveyKeep to every device that asked for alerts, and the API never sends one,
+so `Settings` has no field for it (pinned). Under `on` each service refuses to
+boot without its own, naming the variable; the worker refuses a pair that is
+not one, because every alert would then be refused with nothing saying why.
 """
 
 import re
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from pydantic import Field, ValidationInfo, field_validator
+from pydantic import Field, SecretStr, ValidationInfo, field_validator
 from pydantic_core import PydanticCustomError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -303,6 +314,33 @@ def _stripe_webhook_secret_shape(value: str) -> str:
     raise ValueError("the Stripe webhook secret must start with whsec_")
 
 
+# The two alert modes (CK-119), and the only two.
+ALERTS_MODES = ("off", "on")
+
+
+def _alerts_mode_shape(value: str) -> str:
+    if value in ALERTS_MODES:
+        return value
+    raise ValueError("ALERTS_MODE must be exactly off or on, in lower case")
+
+
+def _alerts_public_key_shape(value: str, info: ValidationInfo) -> str:
+    """Required while alerts are on, and a public key whenever it is set: 87
+    characters, the uncompressed point on P-256 a browser asks for. A private
+    half typed here is refused, and named as what it is not, never repeated."""
+    if not value:
+        if info.data.get("alerts_mode") == "on":
+            raise ValueError("ALERTS_PUBLIC_KEY is required when ALERTS_MODE is on")
+        return value
+    # Imported here: a key's shape is services/push.py's to know, and a
+    # process that alerts nobody needs none of it to read its settings.
+    from app.services.push import is_public
+
+    if not is_public(value):
+        raise ValueError("ALERTS_PUBLIC_KEY is not an alerts public key: 87 characters, from scripts/make_alert_keys.py")
+    return value
+
+
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=BACKEND_DIR / ".env",
@@ -421,6 +459,13 @@ class Settings(BaseSettings):
     stripe_price_lookup_100k: str | None = Field(default=None, validate_default=True)
     stripe_price_lookup_300k: str | None = Field(default=None, validate_default=True)
 
+    # Alerts (CK-119): `on` serves the alert routes and needs the public key;
+    # `off`, the default, answers them as an unknown path and offers nothing.
+    # Declared before the key, whose validator reads it. The private half has
+    # NO FIELD HERE and must never have one: it is the worker's alone.
+    alerts_mode: str = "off"
+    alerts_public_key: str = Field(default="", validate_default=True)
+
     @field_validator("database_url")
     @classmethod
     def _force_asyncpg_scheme(cls, value: str) -> str:
@@ -506,6 +551,21 @@ class Settings(BaseSettings):
     def _stripe_price_lookup_300k_present(cls, value: str | None, info: ValidationInfo) -> str | None:
         return _stripe_value_present_in_stripe_mode(value, info, "STRIPE_PRICE_LOOKUP_300K")
 
+    @field_validator("alerts_mode")
+    @classmethod
+    def _alerts_mode_is_exactly_off_or_on(cls, value: str) -> str:
+        return _alerts_mode_shape(value)
+
+    @field_validator("alerts_public_key")
+    @classmethod
+    def _alerts_public_key_present_when_on(cls, value: str, info: ValidationInfo) -> str:
+        return _alerts_public_key_shape(value, info)
+
+    @property
+    def alerts_offered(self) -> bool:
+        """What `GET /auth/me` says, and what the alert routes' gate reads."""
+        return self.alerts_mode == "on"
+
     @property
     def plans_offered(self) -> bool:
         """True exactly when the mode is `stripe` (CK-111): what
@@ -520,7 +580,8 @@ class Settings(BaseSettings):
 class WorkerSettings(BaseSettings):
     """The ingest worker's environment (CK-35) — SEVEN values, and exactly
     seven, required, since CK-114 (six until then); plus ONE optional boolean
-    since CK-59 (`sweep_enabled`, below).
+    since CK-59 (`sweep_enabled`, below) and, since CK-119, the alerts' THREE,
+    required only while alerts are on.
 
     Required with no default, the web Settings' own rule: nothing gates the
     worker, so an empty value can only mean misconfigured, and it should fail
@@ -553,7 +614,16 @@ class WorkerSettings(BaseSettings):
     the dashboard. The test that pins the field list pins eight, still
     asserts that no field names a credential or the session secret, and
     asserts the default is False; the boot test sets exactly the seven,
-    because a worker booted with exactly the seven IS the dark sweep.
+    because a worker booted with exactly the seven IS the dark sweep, and
+    since CK-119 the one that alerts nobody.
+
+    THE ALERTS' THREE (CK-119): the mode, `off` by default, and the deploy's
+    own key pair. This DOES amend the rule above: the private half is a
+    credential, the second this process holds, and this process alone. It
+    grants one thing, to sign an alert to a device that asked for them, and
+    reaches no bucket, no row and no person. The pinned list is eleven; its
+    test still says that no field names the upload or serve credential, the
+    session secret or anything of Stripe's.
     """
 
     model_config = SettingsConfigDict(
@@ -588,6 +658,43 @@ class WorkerSettings(BaseSettings):
     # an unset dashboard is a dark sweep, never a live one. Turned on by
     # SWEEP_ENABLED=true in the worker's dashboard, and nowhere else.
     sweep_enabled: bool = False
+    # Alerts (CK-119): the mode and the deploy's own pair, the private half
+    # typed into this service's dashboard and nowhere else. SecretStr, so
+    # nothing that prints these settings prints it.
+    alerts_mode: str = "off"
+    alerts_public_key: str = Field(default="", validate_default=True)
+    alerts_private_key: SecretStr = Field(default=SecretStr(""), validate_default=True)
+
+    @field_validator("alerts_mode")
+    @classmethod
+    def _alerts_mode_is_exactly_off_or_on(cls, value: str) -> str:
+        return _alerts_mode_shape(value)
+
+    @field_validator("alerts_public_key")
+    @classmethod
+    def _alerts_public_key_present_when_on(cls, value: str, info: ValidationInfo) -> str:
+        return _alerts_public_key_shape(value, info)
+
+    @field_validator("alerts_private_key")
+    @classmethod
+    def _alerts_private_key_is_the_public_ones_other_half(cls, value: SecretStr, info: ValidationInfo) -> SecretStr:
+        secret = value.get_secret_value()
+        if not secret:
+            if info.data.get("alerts_mode") == "on":
+                raise ValueError("ALERTS_PRIVATE_KEY is required when ALERTS_MODE is on")
+            return value
+        from app.services.push import Unsendable, load_private, public_of
+
+        try:
+            other = public_of(load_private(secret))
+        except Unsendable:
+            raise ValueError(
+                "ALERTS_PRIVATE_KEY is not an alerts private key: 43 characters, from scripts/make_alert_keys.py"
+            ) from None
+        public = info.data.get("alerts_public_key")
+        if public and public != other:
+            raise ValueError("ALERTS_PRIVATE_KEY is not the other half of ALERTS_PUBLIC_KEY")
+        return value
 
     @field_validator("database_url")
     @classmethod

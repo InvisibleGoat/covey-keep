@@ -17,3 +17,8 @@ PRODUCT_NAME = "CoveyKeep"
 # The display-name half of an email From header ("CoveyKeep <address>"). The
 # address half is environment (EMAIL_FROM in config), not brand.
 FROM_DISPLAY_NAME = PRODUCT_NAME
+
+# Where an outside service that has trouble with what we send can write to
+# (CK-119: a push service is told it with every alert). frontend/src/lib/terms.ts
+# has the same one for people.
+SUPPORT_ADDRESS = "support@coveykeep.com"

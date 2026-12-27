@@ -16,12 +16,14 @@ import { MemoryRouter, useLocation, useNavigate, type NavigateFunction } from 'r
 import { expect, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthContext'
+import type { Alerts } from '../lib/alerts'
 import { compareEntries, type ChatItem, type HeldBody } from '../lib/chat'
 import { clearCoverPictures } from '../lib/covers'
 import { clearToken, setToken } from '../lib/session'
 import { photosWithin, type PhotoAnswerItem } from '../lib/timeline'
 import { chatItem, pathOf } from './chat'
 import type { Gate } from './focus'
+import { ALERTS_KEY } from './push'
 
 // Tuesday, 24 November 2026, 3 in the afternoon in London's zone; 5 in the
 // morning in Honolulu, and the 25th, 5 in the morning, in Kiritimati.
@@ -112,6 +114,9 @@ export interface World {
   // Each message's reactions as the server holds them: other people's count
   // and whether the caller's is there, kind by kind.
   tables: Record<string, Partial<Record<Kind, { others: number; mine: boolean }>>>
+  // The caller's alerts as the server holds them (CK-119); null, a deploy that
+  // has none, whose /auth/me says nothing of them and whose routes are not there.
+  alerts: Alerts | null
 }
 
 export let world: World
@@ -210,7 +215,53 @@ export function resetWorld() {
     chatsNew: { groups: [], gatherings: [] },
     who: {},
     tables: {},
+    alerts: null,
   }
+}
+
+// A deploy that has alerts, with the caller's as they are at first.
+export function haveAlerts(over: Partial<Alerts> = {}) {
+  world.alerts = {
+    public_key: ALERTS_KEY,
+    device: { on: false, shows_words: false },
+    messages: true,
+    photos: true,
+    invitations: true,
+    requests: true,
+    quiet_hours: null,
+    muted: { groups: [], gatherings: [] },
+    ...over,
+  }
+}
+
+function answerAlerts(alerts: Alerts, method: string, p: string, body: unknown): Response | null {
+  const { muted, public_key: _key, device: _device, ...choices } = alerts
+  if (p === '/me/alerts' && method === 'GET') return json(200, alerts)
+  if (p === '/me/alerts' && method === 'PATCH') {
+    Object.assign(alerts, body)
+    return json(200, { ...choices, ...(body as Body) })
+  }
+  if (p === '/me/alerts/device') {
+    if (method === 'PUT') alerts.device = { on: true, shows_words: false }
+    if (method === 'DELETE') {
+      alerts.device = { on: false, shows_words: false }
+      return new Response(null, { status: 204 })
+    }
+    if (method === 'PATCH') {
+      if (!alerts.device.on) return json(409, { detail: { code: 'not_on', message: 'Alerts are off here.' } })
+      const { shows_words } = body as { shows_words?: boolean }
+      if (shows_words !== undefined) alerts.device = { on: true, shows_words }
+    }
+    return json(200, alerts.device)
+  }
+  const mutePath = /^\/(groups|gatherings)\/([^/]+)\/chat\/mute$/.exec(p)
+  if (mutePath && method === 'PUT') {
+    const which = mutePath[1] as 'groups' | 'gatherings'
+    const others = muted[which].filter((id) => id !== mutePath[2])
+    muted[which] = (body as { on: boolean }).on ? [...others, mutePath[2]] : others
+    return new Response(null, { status: 204 })
+  }
+  return null
 }
 
 export function chatOf(key: string): ChatState {
@@ -311,6 +362,8 @@ function answer(
   const params = new URLSearchParams(query)
 
   if (p === '/chats/new' && method === 'GET') return json(200, world.chatsNew)
+  const ofAlerts = world.alerts === null ? null : answerAlerts(world.alerts, method, p, body)
+  if (ofAlerts !== null) return ofAlerts
 
   const reactionsPath = /^\/messages\/([^/]+)\/reactions$/.exec(p)
   if (reactionsPath) {
@@ -506,6 +559,7 @@ function answer(
       timezone: ZONE,
       account_id: 'acct-ann',
       plans_offered: true,
+      ...(world.alerts !== null && { alerts_offered: true }),
     })
   }
   if (p === '/groups') return json(200, { groups: Object.values(world.groups) })

@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
+import { useAuth } from '../auth/useAuth'
 import { PRODUCT_NAME } from '../brand'
+import { alertsOffered, askAlerts } from '../lib/alerts'
 import { startChatsNew } from '../lib/chatsNew'
 import { isChatAddress, SECTIONS, sectionOf } from '../lib/frame'
 import { QuailHead } from './AuthArt'
@@ -98,6 +100,12 @@ export function Frame() {
   // The dot's pace for the frame's life (CK-105): GET /chats/new every minute
   // from its last answer while the tab is visible, and at once on its return.
   useEffect(() => startChatsNew(), [])
+  // The caller's alerts, read once as the frame opens, where the deploy has any
+  // (CK-119): the card on Groups, a chat's mute, and this device kept in step.
+  const alertsHere = alertsOffered(useAuth().person)
+  useEffect(() => {
+    if (alertsHere) void askAlerts()
+  }, [alertsHere])
   const onPress = useCallback((press: MenuPress) => {
     pressed.current = press
   }, [])

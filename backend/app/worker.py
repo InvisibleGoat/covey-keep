@@ -186,7 +186,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_asyn
 
 from app.config import WorkerSettings
 from app.models import MediaStatus, PublicationState
-from app.services import cover_ingest, destruction, ingest
+from app.services import alert_events, alerts, cover_ingest, destruction, ingest
 from app.services.storage import WorkerClient, worker_client
 
 # Five seconds when idle, jittered (record §6.2): a fleet of workers restarted
@@ -816,6 +816,24 @@ async def run(
     return 0
 
 
+async def _alerts(session_factory: async_sessionmaker[AsyncSession], settings: WorkerSettings) -> None:
+    """Whether what happens here is kept to be told of, said once as this
+    process starts, and the loop that tells (services/alerts.py). Where alerts
+    are off, what a deploy that had them on left waiting is dropped: a switch
+    turned off, and on again within the day, tells nobody of what was missed."""
+    on = settings.alerts_mode == "on"
+    alert_events.turn(on)
+    if on:
+        await alerts.serve(session_factory, settings.alerts_private_key.get_secret_value())
+        return
+    try:
+        async with session_factory() as db:
+            await alert_events.forget(db)
+            await db.commit()
+    except _NOT_READY_ERRORS as exc:
+        log.warning("alerts are off; what was waiting could not be dropped (%s)", type(exc).__name__)
+
+
 async def _serve(settings: WorkerSettings, *, once: bool) -> int:
     # hide_parameters: app/db.py's reason — no line carries a statement's parameters.
     engine = create_async_engine(settings.database_url, hide_parameters=True)
@@ -831,13 +849,18 @@ async def _serve(settings: WorkerSettings, *, once: bool) -> int:
             # raises KeyboardInterrupt into asyncio.run.
             pass
     log.info(
-        "ingest worker starting: quarantine=%s published=%s backup=%s once=%s sweep=%s",
+        "ingest worker starting: quarantine=%s published=%s backup=%s once=%s sweep=%s alerts=%s",
         client.quarantine_bucket,
         client.published_bucket,
         client.backup_bucket,
         once,
         "on" if settings.sweep_enabled else "off",
+        settings.alerts_mode,
     )
+    # ALERTS (CK-119), beside the photo work and never in its way: a task of
+    # its own, its sends in threads of its own. With `--once` the photos drain
+    # and it goes with them.
+    telling = asyncio.create_task(_alerts(session_factory, settings))
     try:
         return await run(
             session_factory,
@@ -847,6 +870,8 @@ async def _serve(settings: WorkerSettings, *, once: bool) -> int:
             sweep_enabled=settings.sweep_enabled,
         )
     finally:
+        telling.cancel()
+        await asyncio.gather(telling, return_exceptions=True)
         await engine.dispose()
         log.info("ingest worker stopped")
 

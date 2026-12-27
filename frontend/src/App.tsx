@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router-dom'
 import './App.css'
+import { AlertLanding } from './components/AlertLanding'
 import { AppUpdateProvider } from './components/AppUpdateProvider'
 import { Frame } from './components/Frame'
 import { PwaUpdatePrompt } from './components/PwaUpdatePrompt'
@@ -33,6 +34,7 @@ function App() {
   return (
     <AppUpdateProvider>
       <PwaUpdatePrompt />
+      <AlertLanding />
       <Routes>
         <Route path="/" element={<SignIn />} />
         <Route path="/auth/callback" element={<AuthCallback />} />

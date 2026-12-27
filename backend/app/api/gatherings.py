@@ -195,7 +195,8 @@ from app.models import (
     RSVP,
     RSVPListVisibility,
 )
-from app.services import publication
+from app.services import alert_events, publication
+from app.services.audience import co_hosts_gathering
 from app.services.chat_reading import end_chat_access
 from app.services.chat_timeline import hidden_now, note_shown_again
 from app.services.group_chat import setting_line
@@ -941,34 +942,6 @@ async def may_administer(db: AsyncSession, gathering: Gathering, ctx: AuthContex
     return is_host(gathering, ctx) or await is_co_host(db, gathering.id, ctx.person.account_id)
 
 
-def co_hosts_gathering(account_id: UUID, gathering_id):
-    """The co-host half as ONE SQL criterion — TRUE when a co-host row
-    names `account_id` on the gathering whose id is `gathering_id` (a
-    column expression: `Gathering.id` in the list statement and, through
-    `administers_gathering`, the joined `Gathering.id` in the media
-    audience). An EXISTS over the relation's primary key: one index probe
-    per candidate row."""
-    return exists(
-        select(GatheringCoHost.gathering_id).where(
-            GatheringCoHost.gathering_id == gathering_id,
-            GatheringCoHost.account_id == account_id,
-        )
-    )
-
-
-def administers_gathering(account_id: UUID):
-    """`may_administer` as ONE SQL criterion against the JOINED `Gathering`
-    (the caller's FROM has it — api/media.py joins it to `Media`): the
-    host, or a co-host row. The host half reads the joined row's own
-    column, so a NULL host matches nobody there exactly as `is_host` does;
-    the co-host half is `co_hosts_gathering` correlated on `Gathering.id`.
-    Pinned to agree with `may_administer` on every shape it can take."""
-    return or_(
-        Gathering.host_account_id == account_id,
-        co_hosts_gathering(account_id, Gathering.id),
-    )
-
-
 def _role_from_facts(gathering: Gathering, ctx: AuthContext, *, co_host: bool) -> Optional[str]:
     """`caller_role` from the two facts: the row's host column and the
     caller's co-host fact (already fetched — in the list's one statement).
@@ -1499,6 +1472,7 @@ async def create_gathering(
                 invited_person_ids=invited_people,
                 left_out_person_ids=left_out_people,
             )
+        await alert_events.members_invited(db, gathering.id)
     await db.commit()
 
     occurrences.sort(key=lambda o: o.starts_at)
@@ -2227,6 +2201,7 @@ async def put_place(
                     index_where=GatheringInvitation.person_id.is_not(None),
                 )
             )
+            await alert_events.members_invited(db, gathering.id)
         await db.execute(
             delete(GatheringMemberPlace).where(
                 GatheringMemberPlace.gathering_id == gathering.id,

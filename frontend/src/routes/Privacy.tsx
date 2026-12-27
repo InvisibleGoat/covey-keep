@@ -3,10 +3,10 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Privacy Policy, version 10 (CK-116; version 9 was CK-115's): published
+// The Privacy Policy, version 11 (CK-119; version 10 was CK-116's): published
 // beside the Terms of Service (routes/Tos.tsx) and accepted with them, by one
-// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.15.0
-// at commit be6beb2, from its first section to its last line, WORD FOR WORD;
+// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.16.0
+// at commit bae717d, from its first section to its last line, WORD FOR WORD;
 // the only thing set here is the effective date (lib/terms.ts). The tables'
 // first rows are header cells; the addresses are mailto links and nothing
 // else is a link. decisions/2026-08-31-private-alpha-scope.md §3.1 records
@@ -14,8 +14,8 @@ import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 //
 // THIS PAGE DESCRIBES WHAT THE PRODUCT STORES. A phase that stores a new kind
 // of data about a person, or changes what deleting an account does, owes it
-// a new version — and once any account has accepted 10, a changed word is
-// version 11, never a rewrite under this number (CLAUDE.md's Gotcha).
+// a new version — and once any account has accepted 11, a changed word is
+// version 12, never a rewrite under this number (CLAUDE.md's Gotcha).
 //
 // Frameless, outside RequireAuth: readable signed out, and from the terms
 // screen.
@@ -102,6 +102,9 @@ export function Privacy() {
             <li><strong>How far you've read.</strong> We keep your place in each chat, to show you what is new. Nobody else sees it.</li>
             <li><strong>Typing.</strong> While you are writing a message, the others in that chat can see that you are typing. We keep that for six seconds in the server's memory, and never write it down.</li>
           </ul>
+          <h3>Alerts</h3>
+          <p>Alerts are off until you turn them on, on each device. When you do, we store the address your browser gives us for sending alerts to that device, and the keys that lock them, with your sign-in there. We also store which kinds of alert you want, your quiet hours, which chats you have muted, and whether alerts on that device show what messages say.</p>
+          <p>An alert says where something happened and who did it. It shows what a message says only on a device where the person reading it has turned that on, and deleting a message does not take back an alert already sent. While a gathering is being kept a surprise from someone, its alerts say only that there is something new.</p>
           <h3>Children</h3>
           <p>Photos of children are the most sensitive thing {PRODUCT_NAME} holds, and we make specific commitments about them.</p>
           <p><strong>No child has an account.</strong> Accounts are for adults 18 and over. A child appears in {PRODUCT_NAME} only through an adult: in a photo someone adds, or by name when someone answers an invitation and says who they are bringing. We do not ask a child's age or date of birth, and we do not check anyone's age.</p>
@@ -112,12 +115,13 @@ export function Privacy() {
           <ul>
             <li>your sign-in, so you stay signed in (section 10 says how it reaches your browser);</li>
             <li>your choices of light or dark, menu layout, and how your gatherings are shown;</li>
+            <li>that you put away our question about alerts, if you did;</li>
             <li>the page you were trying to open when you were asked to sign in, so you land back on it if you sign in within 30 minutes;</li>
             <li>while you're signing in, a reference to the email we just sent, for 15 minutes, so the page can still take your code if it reloads;</li>
             <li>an invitation link you opened before signing in, until it has been used or found not to work;</li>
             <li>the app's own files, so it opens quickly.</li>
           </ul>
-          <p>Only your sign-in, that reference and an invitation link are ever sent anywhere, and only to {PRODUCT_NAME}. Nothing of a chat is kept on the device.</p>
+          <p>Only your sign-in, that reference, an invitation link and an alert's address are ever sent anywhere, and only to {PRODUCT_NAME}. Nothing of a chat is kept on the device, except in an alert still on its screen.</p>
           <h3>What we do not collect</h3>
           <p>We do not use advertising trackers, analytics, or anything that follows you across other sites. We do not work out your location from your IP address. We hold no medical information about anyone and never ask for any.</p>
           <p>Your account holds one email address. Changing it replaces the old one, and we keep no history of the addresses you have used, beyond the short-lived records in section 5.</p>
@@ -127,6 +131,7 @@ export function Privacy() {
             <li><strong>Photos.</strong> A published photo, with its caption, tags and file name, is seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. A photo waiting for review is seen only by the person who added it and the host. A group's cover is seen by everyone in the group, including people who can't see the gathering the photo came from.</li>
             <li><strong>Downloads.</strong> Anyone who can see a photo in its gathering can download it at full size, without its location or other camera details. A downloaded copy is outside {PRODUCT_NAME}, so deleting the photo here, or deleting your account, doesn't reach it.</li>
             <li><strong>The chat.</strong> Messages and reactions are seen by everyone who can read that chat (section 2). Who is typing is shown to the others in it. How far you've read is seen by nobody else.</li>
+            <li><strong>Alerts.</strong> Nobody else can see whether you have alerts on, or what you have muted.</li>
             <li><strong>Answers.</strong> The host or a co-host chooses who sees the answers to a gathering's dates: everyone invited, only the people going, or only the host and co-hosts. The host and co-hosts always see every answer, and you always see your own. The answers include the names of anyone someone said they were bringing, except where only the people going see them: then those names are shown to the host and co-hosts alone.</li>
             <li><strong>Invited addresses.</strong> Only the people who run a group or gathering see the addresses its invitations were sent to, and only while those invitations are waiting to be used.</li>
             <li><strong>People from outside a group.</strong> On a group's gathering, someone invited from outside the group is shown as "from outside" that group, and the group's members are told who opened the gathering to them.</li>
@@ -186,6 +191,22 @@ export function Privacy() {
               <tr>
                 <td>Typing</td>
                 <td>Six seconds, in the server's memory; never stored</td>
+              </tr>
+              <tr>
+                <td>A device's address for alerts</td>
+                <td>Until you turn alerts off there, sign out, or that sign-in ends, or its service tells us it no longer works, or you delete your account</td>
+              </tr>
+              <tr>
+                <td>Which alerts you want, your quiet hours, and the chats you've muted</td>
+                <td>Until you change them, or you delete your account. A mute also goes when you can no longer read that chat</td>
+              </tr>
+              <tr>
+                <td>An alert waiting to be sent</td>
+                <td>Until it is sent, and never more than a day</td>
+              </tr>
+              <tr>
+                <td>That we sent a device an alert about a chat</td>
+                <td>Ten minutes, so that they don't come too often</td>
               </tr>
               <tr>
                 <td>How many photos you've downloaded</td>
@@ -260,7 +281,7 @@ export function Privacy() {
           <h2>6. What deleting your account does</h2>
           <p>Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.</p>
           <p>Deleting your account is <strong>anonymization</strong>, not erasure of everything you touched. The difference matters, and we would rather over-explain it.</p>
-          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; and any request to join a group still waiting.</p>
+          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; and any request to join a group still waiting.</p>
           <p><strong>Erased from your record:</strong> your email address and your timezone. Your name becomes "a former member."</p>
           <p><strong>Kept, under "a former member":</strong> every photo, message and answer you added (with the names of anyone you said you were bringing), any cover you uploaded, and your group memberships, which no longer show in any member list. We keep them because deleting them would let one person hollow out every group and gathering they were ever in, which is worse for everyone else and can't be undone. Also kept: the record of which versions of the Terms you accepted, when, and from what IP address; and a bare internal record that your account existed, holding no name and no address, which what you left behind points at.</p>
           <p><strong>Copies already downloaded</strong> are outside {PRODUCT_NAME}. Anyone who could see your photos may have downloaded them, and deleting your account doesn't reach those copies.</p>
@@ -302,8 +323,14 @@ export function Privacy() {
                 <td>Sending our emails: sign-in codes and links, invitations, the invite-only note, messages about a change of email address, and links to delete your account</td>
                 <td>Each recipient's address and the message</td>
               </tr>
+              <tr>
+                <td>The company behind your browser's alerts: Apple, Google, Microsoft or Mozilla</td>
+                <td>Delivering alerts to your device, if you turn them on</td>
+                <td>Your device's address with them, and when an alert is sent. The alert itself is encrypted, and they can't read it.</td>
+              </tr>
             </tbody>
           </table>
+          <p>The company behind your browser's alerts comes with your browser. It works under its own terms with you, not on our instructions.</p>
           <p><strong>We do not sell your personal information, and we do not share it for advertising.</strong> We will disclose information if the law requires it, and if that ever happens we will tell you, unless we are not allowed to.</p>
           <h2>8. Where data is held</h2>
           <p>We store your data in the United States. Our server and database run in Render's Ohio region. If you use {PRODUCT_NAME} from outside the United States, your information is sent to and stored in the United States, whose data protection laws may differ from those where you live.</p>
@@ -314,6 +341,7 @@ export function Privacy() {
             <li><strong>Download</strong> any photo you can see in its gathering, at full size, or several or all of a gathering's photos, as the Terms, section 9, describes.</li>
             <li><strong>Take down what you added</strong>: send your own photos to your bin, where you can put them back for 30 days, or delete them permanently; delete your own messages; take back your reactions. In a gathering you can no longer see, ask its host.</li>
             <li><strong>Leave a group</strong>, after which you can no longer read its chat.</li>
+            <li><strong>Turn alerts on or off</strong>, for a device, a kind or a chat.</li>
             <li><strong>Remove a passkey</strong>, or sign out.</li>
             <li><strong>Delete your account</strong>, with the results in section 6.</li>
           </ul>
@@ -328,7 +356,7 @@ export function Privacy() {
           <h2>12. Contact</h2>
           <p><a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> · 4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 10</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 11</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

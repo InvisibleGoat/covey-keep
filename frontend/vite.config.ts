@@ -51,8 +51,14 @@ export default defineConfig({
       // replaces, kept whole, plus the self-hosted font and the sign-in
       // screen's images (CK-81), so the look works offline like the rest of
       // the app shell.
+      //
+      // Alerts (CK-119) are a file of ours the generated worker brings in:
+      // one worker, one registration, and no change to how it is made or how
+      // an update arrives. It is precached with the rest on purpose: a change
+      // to it changes the worker, so a browser takes it as any update.
       workbox: {
         globPatterns: ['**/*.{js,wasm,css,html}', '**/*.{woff2,webp}'],
+        importScripts: ['alerts-sw.js'],
       },
       // The icons below are read once, when a phone adds the app; they stay
       // out of the precache.

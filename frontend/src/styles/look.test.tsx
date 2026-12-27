@@ -188,6 +188,20 @@ test('the gatherings view (CK-91): only lib/gatheringsView.ts names its key, and
   for (const [path, text] of Object.entries(stylesheets)) expect(text, path).not.toMatch(/gatherings-view/)
 })
 
+test('alerts (CK-119): only lib/alertDevice.ts names the key Not now is kept under and speaks to a browser’s own alerts, and only lib/alerts.ts puts its question', () => {
+  // One module knows that a person put the card away; one press asks. A second
+  // place that asked would be a browser's question nobody pressed for.
+  const naming = (what: RegExp) =>
+    Object.entries(sources)
+      .filter(([path, text]) => !path.includes('/test-support/') && what.test(stripTs(text)))
+      .map(([path]) => path)
+  expect(naming(/alerts-put-away|PUT_AWAY_KEY/)).toEqual(['../lib/alertDevice.ts'])
+  expect(naming(/pushManager|PushManager|getNotifications/)).toEqual(['../lib/alertDevice.ts'])
+  expect(naming(/requestPermission/)).toEqual(['../lib/alerts.ts'])
+  expect(stripTs(sources['../lib/alerts.ts']).match(/requestPermission/g)).toHaveLength(1)
+  expect(indexHtml).not.toMatch(/alerts/)
+})
+
 test('the calendar (CK-91): its styles name no colour and add no token', () => {
   // Every colour the calendar draws is one the token file already names.
   const start = appCss.indexOf('/* ---------- the calendar (CK-91')

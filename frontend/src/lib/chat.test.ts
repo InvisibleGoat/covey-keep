@@ -1118,10 +1118,10 @@ describe('the second pair: the words', () => {
       "Who reacted couldn't be loaded just now.",
       'New messages',
       'Go to the newest message',
-      'Go to the newest message, new messages below',
+      'Go to the newest message, something new below',
       "Newer messages couldn't be loaded just now.",
     ])
-    expect(tileLabel('The Brandts')).toBe('The Brandts, new messages')
+    expect(tileLabel('The Brandts')).toBe('The Brandts, something new')
     expect(reactionLine('refused')).toBe('Something went wrong. Nothing changed — try again.')
     expect(reactionLine('unreachable')).toBe("Couldn't reach the server. Check your connection and try again.")
   })

@@ -336,7 +336,7 @@ describe('the button to the newest', () => {
     expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message')
     say('group:g-1', said('new', 0))
     await check()
-    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, new messages below')
+    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, something new below')
     expect(jump()!.querySelector('.dot')?.getAttribute('aria-hidden')).toBe('true')
     // Never said to a screen reader as something a check brought.
     expect(told()).toEqual(['Leo Brandt: The words of new'])
@@ -354,7 +354,7 @@ describe('the button to the newest', () => {
     // And still for what came after: a message from someone else arriving now.
     say('group:g-1', said('new', 0))
     await check()
-    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, new messages below')
+    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, something new below')
   })
 
   test('none, with no line, for anything the first read brought', async () => {
@@ -376,7 +376,7 @@ describe('the button to the newest', () => {
     await scroll.at(0)
     say('group:g-1', said('new', 0))
     await check()
-    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, new messages below')
+    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, something new below')
     takeOut('group:g-1', 'new', { by: 'Kelly Brandt', by_self: false })
     await check()
     expect(thread().querySelectorAll('.heldrow')).toHaveLength(1)
@@ -404,7 +404,7 @@ describe('the button to the newest', () => {
     const scroll = stubGeometry()
     await openChatAt(GROUP)
     expect(scroll.top).toBe(scroll.bottom())
-    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, new messages below')
+    expect(jump()!.getAttribute('aria-label')).toBe('Go to the newest message, something new below')
     fireEvent.click(jump()!)
     await waitFor(() => expect(screen.getByText('The words of a29')).toBeTruthy())
     await quiet()

@@ -2,6 +2,7 @@
 registers every table on Base.metadata (alembic autogenerate depends on that)."""
 
 from app.models.account import Account
+from app.models.alert import AlertDevice, AlertEvent, AlertHold, AlertSettings, AlertSettled, ChatMute
 from app.models.attendance import AttendanceRecord
 from app.models.auth import (
     AccountDeletionRequest,
@@ -20,6 +21,7 @@ from app.models.consent import ConsentRecord
 from app.models.cover_image import CoverImage
 from app.models.enums import (
     AccountKind,
+    AlertKind,
     BillingPlan,
     BillingProvider,
     GatheringType,
@@ -63,12 +65,19 @@ from app.models.rsvp import RSVP, RSVPCompanion
 __all__ = [
     "Account",
     "AccountKind",
+    "AlertDevice",
+    "AlertEvent",
+    "AlertHold",
+    "AlertKind",
+    "AlertSettings",
+    "AlertSettled",
     "AttendanceRecord",
     "Base",
     "BillingCustomer",
     "BillingPlan",
     "BillingProvider",
     "CapabilityProfile",
+    "ChatMute",
     "ChatReadPosition",
     "ChatTimeline",
     "ConsentRecord",

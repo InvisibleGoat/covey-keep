@@ -260,7 +260,7 @@ describe('the reading place', () => {
 
 describe('the button to the newest', () => {
   const plain = 'Go to the newest message'
-  const dotted = 'Go to the newest message, new messages below'
+  const dotted = 'Go to the newest message, something new below'
 
   test('its dot for someone else’s photos below the view, and none for one’s own or a hidden gathering’s', async () => {
     g1().items = ten()

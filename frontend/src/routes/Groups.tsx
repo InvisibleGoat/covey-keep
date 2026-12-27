@@ -14,11 +14,15 @@
 // people (`memberCountLabel`) and, for the caller alone, their role in it.
 // No pin, no *Pinned* and no *Active … ago*: none has a backend yet.
 //
+// The card that offers alerts on this device stands above the groups, and on
+// the empty screen, until it is answered (CK-119; components/AlertsCard.tsx).
+//
 // The empty state is a real screen that promises nothing without a screen
 // yet (no invitation, gathering or photo); a failed read can be retried,
 // never "Try again." with nothing to press. Their words are today's.
 import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { AlertsCard } from '../components/AlertsCard'
 import { CardLine, Cover } from '../components/Cover'
 import { Icon } from '../components/Icons'
 import { useFocusRequest } from '../components/useFocusRequest'
@@ -125,6 +129,7 @@ export function Groups() {
             Start a group
           </Link>
         </div>
+        <AlertsCard onGone={() => requestFocus(headingRef)} />
       </main>
     )
   }
@@ -144,6 +149,8 @@ export function Groups() {
           New group
         </Link>
       </div>
+
+      <AlertsCard onGone={() => requestFocus(headingRef)} />
 
       <Cover subject="group" id={featured.id} cover={featured.cover} variant="hero">
         <h2>

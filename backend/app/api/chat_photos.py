@@ -28,7 +28,7 @@ again to someone who had passed it. `news_of` is what opening a chat asks,
 `something_new_in_the_group` and `_in_the_gathering` what the dots do, and
 `place_of` where a mark through a photo stands: each behind the same criteria.
 
-WHO SEES A PHOTO is `_visible_media`, unchanged, ANDed with `ready` and `live`
+WHO SEES A PHOTO is `visible_media`, unchanged, ANDed with `ready` and `live`
 in the same WHERE and never beside it, from the moment the timeline began, and
 in a group's chat inside the reader's window. A waiting, binned, failed or
 destroyed photo is in no run.
@@ -56,13 +56,11 @@ from sqlalchemy import (
     and_,
     case,
     cast,
-    exists,
     false,
     func,
     literal,
     not_,
     null,
-    or_,
     select,
     true,
     union_all,
@@ -71,21 +69,18 @@ from sqlalchemy.dialects.postgresql import aggregate_order_by, array_agg
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.api.deps import AuthContext
-from app.api.media import _list_item, _tags_of_row, _visible_media
-from app.models import ChatReadPosition, Gathering, Media, Membership, Person
-from app.models.enums import MediaStatus, PublicationState
+from app.api.media import _list_item, _tags_of_row
+from app.models import ChatReadPosition, Gathering, Media, Person
+from app.services.chat_news import published, read_there, someone_elses, unpassed
 from app.services.chat_timeline import (
     among,
     digest,
     hidden_places,
-    is_hidden,
     lets_in,
     one_gathering,
     photo_read_in_the_groups_chat,
     places_in_sight,
-    reached,
     reached_there,
-    timeline_began,
 )
 
 # Photos further apart than this are two runs.
@@ -94,17 +89,6 @@ RUN_GAP = timedelta(hours=1)
 PICTURES = 4
 # The most entries one range answers, the newest of them.
 MAX_ENTRIES = 300
-
-
-def _published(ctx: AuthContext, now: datetime):
-    """Every photo a chat may show this reader at all, over `Media` joined to
-    its `Gathering`, and never without it."""
-    return and_(
-        Media.status == MediaStatus.READY,
-        Media.publication_state == PublicationState.LIVE,
-        Media.published_at >= timeline_began(),
-        _visible_media(ctx, now),
-    )
 
 
 def _in_sight(
@@ -117,7 +101,7 @@ def _in_sight(
 ):
     """The photos this chat may show this reader, over `Media` joined to its
     `Gathering`."""
-    criteria = [_published(ctx, now)]
+    criteria = [published(ctx, now)]
     if group_id is None:
         criteria.append(Media.gathering_id == gathering_id)
     else:
@@ -132,60 +116,6 @@ def _in_full(whose: dict):
     hidden from nobody now."""
     group_id = whose.get("group_id")
     return true() if group_id is None else not_(among(Media.gathering_id, hidden_places(group_id)))
-
-
-def _someone_elses(me: UUID):
-    return Media.uploader_person_id.is_distinct_from(me)
-
-
-def _read_there(me: UUID):
-    """At or before the reader's place in the photo's own chat."""
-    return reached_there(me, Media.gathering_id, Media.published_at, Media.id)
-
-
-def _unpassed(at=Media.published_at, photo_id=Media.id):
-    """Past the reader's place in the chat being asked about, or they have
-    none; beside an outer join to that place."""
-    return or_(ChatReadPosition.person_id.is_(None), not_(reached(ChatReadPosition, at, photo_id)))
-
-
-def _some_photo(*criteria):
-    """Whether there is one, inside another statement: `media` and
-    `gatherings` are its own, and everything else it names is not."""
-    return exists(
-        select(Media.id)
-        .join(Gathering, Gathering.id == Media.gathering_id)
-        .where(*criteria)
-        .correlate_except(Media, Gathering)
-    )
-
-
-def something_new_in_the_group(ctx: AuthContext, now: datetime):
-    """A photo new to the reader in a group's chat, as SQL beside their
-    `Membership` and their place there (outer-joined)."""
-    return _some_photo(
-        Gathering.owning_group_id == Membership.group_id,
-        Media.published_at >= Membership.created_at,
-        _unpassed(),
-        _someone_elses(ctx.person.id),
-        _published(ctx, now),
-        not_(is_hidden(Gathering.id)),
-        not_(_read_there(ctx.person.id)),
-    )
-
-
-def something_new_in_the_gathering(ctx: AuthContext, now: datetime, gathering):
-    """A photo new to the reader in a gathering's own chat, as SQL beside
-    `gathering`, an ALIAS, and their place there (outer-joined). Who may open
-    that chat is the caller's to ask."""
-    return _some_photo(
-        Gathering.id == gathering.id,
-        _unpassed(),
-        _someone_elses(ctx.person.id),
-        _published(ctx, now),
-        # Of the ALIAS, whose reading instants are then one lookup for all its photos.
-        not_(photo_read_in_the_groups_chat(gathering, ctx.person.id, Media.published_at, Media.id)),
-    )
 
 
 @dataclass(frozen=True)
@@ -255,7 +185,7 @@ async def news_of(
             true() if since is None else at >= since,
             shown.c.in_full,
             not_(shown.c.is_self),
-            _unpassed(at, photo_id),
+            unpassed(at, photo_id),
             not_(read_elsewhere),
         )
         .order_by(at, photo_id)
@@ -339,7 +269,7 @@ async def photo_entries(
             lets_in(Gathering, ctx.person.id, ctx.person.account_id).label("opens_chat"),
             func.coalesce(cast(Media.uploader_person_id, Text), Media.guest_name).label("who"),
             (
-                and_(_someone_elses(ctx.person.id), not_(_read_there(ctx.person.id))) if in_group else false()
+                and_(someone_elses(ctx.person.id), not_(read_there(ctx.person.id))) if in_group else false()
             ).label("new_there"),
         )
         .join(Gathering, Gathering.id == Media.gathering_id)

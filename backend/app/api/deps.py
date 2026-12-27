@@ -4,13 +4,14 @@ from typing import AsyncIterator, Optional
 from uuid import UUID
 
 from fastapi import Depends, Header, HTTPException, Request
-from sqlalchemy import func, select
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
 from app.db import async_session_factory
-from app.models import Person, Session, TosAcceptance
+from app.models import Person, Session
 from app.security import decode_session_jwt
+from app.services.terms import TOS_VERSION, newest_acceptance
 
 # Trusted-device session lifetime (CK-9, decisions/2026-08-20-sign-in-ergonomics.md
 # §2). The window SLIDES: an authenticated request pushes expires_at forward, so
@@ -25,25 +26,6 @@ SESSION_ABSOLUTE_CAP = timedelta(days=365)
 # Refresh only when last_seen_at has gone stale — otherwise every authenticated
 # call becomes a database write for no benefit.
 SESSION_REFRESH_THRESHOLD = timedelta(hours=24)
-
-# The terms the sign-in form presents today, and that every account must have
-# accepted to use anything behind a session (CK-112). 1 = the CK-26 private
-# test notice; 2 = the notice as revised at CK-73.3; 3 = version 2 with
-# CK-83b's paragraph on covers; 4 = version 3 with CK-100's photos and email
-# paragraphs; 5 = version 4 with CK-102's paragraph on the chat; 6 = version 5
-# with CK-104's sentences on reactions, how far a person has read and typing;
-# 7 = the published Terms of Service and Privacy Policy (CK-112); 8 = version
-# 7 with the photo backup and the database's backups (CK-114); 9 = version 8
-# with the 6-digit sign-in code (CK-115); 10 = version 9 with a group's past
-# messages, which its admin can open to every member (CK-116). The sign-in
-# validator keeps accepting every version from 1 up to this one: a browser
-# still on an old bundle showed its user that version's text, and the number
-# it sends is then the TRUE record of what they agreed to. Never renumber an
-# existing version, and never narrow the lower bound
-# (decisions/2026-08-31-private-alpha-scope.md §3, §3.1). It lives here, not
-# in api/auth.py, because the gate below reads it and auth.py imports this
-# module; auth.py imports it from here.
-TOS_VERSION = 10
 
 # The refusal of a person whose newest acceptance is older than TOS_VERSION:
 # a 403 in the code-bearing shape (`{"detail": {"code", "message"}}`), the
@@ -92,18 +74,6 @@ def _unauthorized() -> HTTPException:
         status_code=401,
         detail="Not authenticated.",
         headers={"WWW-Authenticate": "Bearer"},
-    )
-
-
-def newest_acceptance():
-    """The person's newest accepted version, as a scalar subquery correlated
-    to `Person` — read in the statement that loads the person, so the gate
-    adds no statement to any request (CK-112)."""
-    return (
-        select(func.max(TosAcceptance.version))
-        .where(TosAcceptance.person_id == Person.id)
-        .correlate(Person)
-        .scalar_subquery()
     )
 
 

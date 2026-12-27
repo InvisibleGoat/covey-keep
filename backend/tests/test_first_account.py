@@ -261,7 +261,7 @@ def test_the_verifier_counts_eight_lines_more():
     # and CK-115's seven on the sign-in code (tests/test_sign_in_codes.py), 528;
     # CK-116's seven on past messages (tests/test_chat_history.py), 535; CK-117's
     # ten on the timeline (tests/test_chat_timeline.py), 545.
-    assert VERIFIER_TOTAL == 508 + NEW_LINES + 5 + 7 + 7 + 10 == 545
+    assert VERIFIER_TOTAL == 508 + NEW_LINES + 5 + 7 + 7 + 10 + 47 == 592
 
 
 def _assert_green() -> str:
