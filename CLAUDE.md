@@ -1,11 +1,19 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.155.0
-**Last Updated:** 2026-12-26
+**Version:** 1.156.0
+**Last Updated:** 2026-12-28
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.156.0** (2026-12-28): Phase CK-119 — **alerts** — Steven's approval of 2026-12-26, Q1 place and who with a switch for the words, the design and the words as drafted (Hub `decisions/2026-12-26-alerts.md` 1.0.0, new; `api-reference.md` 1.66.0; `database-schema.md` 2.53.0, migration 0047 and decision 64; `components.md` 1.77.1; `deploy.md` 1.23.0; `media-pipeline.md` 1.39.0). Rule 1 moved the entry 1.153.3 to `CLAUDE-history.md`, which takes 1.38.0 and the version 10 terms bullet as it stood. **Three commits: the code (`cba7f1b`), the iPhone steps made to stand out and version 11's date (`fec2bab`), and this file, which waited for Steven's own word. One migration (head 0047, 592), one router of seven routes, three environment variables; the terms take version 11**, the drafts at Hub `bae717d`:
+  - **new, backend:** `services/alerts.py` (the sender, the worker's), `alert_events.py`, `alert_devices.py`, `push.py`, `api/alerts.py`, `models/alert.py`, `alembic/versions/0047_alerts.py`, `scripts/make_alert_keys.py`; and three modules the API's own rules moved into, unchanged, so the worker asks them and copies none: `services/audience.py`, `chat_news.py`, `terms.py`;
+  - **new, frontend:** `public/alerts-sw.js`, `lib/alerts.ts`, `lib/alertDevice.ts`, `components/AlertsCard.tsx`, `AlertsSection.tsx`, `HomeScreenSteps.tsx`, `AlertLanding.tsx`, `ChatMute.tsx`, `useChatMute.ts`;
+  - **changed:** the acts that write an event (`api/chat.py`, `gatherings.py`, `group_links.py`, `media.py`, `services/ingest.py`), what ends a device (`api/auth.py`, `services/account_deletion.py`, `chat_reading.py`), `config.py`, `worker.py`, both blueprints, both terms pages;
+  - **CK-118's rider:** three labels only a screen reader says read *something new* in place of *new messages*;
+  - **untouched:** who can read or see anything, both locks (nothing new to install); `WORKING-ON-NOW.md`.
+
+  **1898 backend tests** (1715 before) **and 2441 frontend tests in 115 files** (2389 in 112 before). **76 of 76 mutations caught**, 44 in the backend and 32 in the frontend, each by a named test. From a message to its first device 12.3 s at the middle and 13.5 at most with twenty photos processing, ten of them its deliberate wait. A real alert through Google's service, received and pressed in Chrome against a local API, and the screens at 375 and 1440 in both themes. **A migration, so the verifier is owed on each deploy; and each deploy's key pair is typed in BEFORE the push that reaches it** (the alerts bullet). Report: `D:\projects\temp\CK-119-report.md`.
 - **1.155.0** (2026-12-26): Phase CK-118 — **a photo counts as new in the chat** — Steven's approval of 2026-12-26, the design and the words as drafted (Hub `decisions/2026-11-21-the-chat-who-reads-it-and-what-it-keeps.md` 1.11.0 §8, BUILT; `api-reference.md` 1.65.0; `components.md` 1.76.0; `database-schema.md` 2.52.1). Rule 1 moved the entry 1.153.2 to `CLAUDE-history.md`, which takes 1.37.0. **Two commits: the code (`f12cc54`), and this file, which auto mode held for Steven's own word. No migration (head 0046, 545), no route, no environment variable, no audience changed; the terms stay at version 10**, no sentence of either page made false:
   - **CK-117's fix-up, `ca7a180`, which had no entry:** a hidden gathering's link says *, a hidden gathering* only while it is hidden from someone (`hidden_now` on the item), and its photos' link stopped saying *New photos*, which this phase brings back where it is true;
   - **new:** `tests/test_chat_new_photos.py` (17), `routes/chat-new-photos.test.tsx`;
@@ -22,8 +30,7 @@
 
   **1699 backend tests** (1654 before) **and 2352 frontend tests in 111 files** (2270 in 107 before). **53 of 53 mutations caught**, 24 in the backend and 29 in the frontend, each by a named test; two were first missed, a photo's audience and a page mixed into a changed view, until a test was added or made to wait. A browser pass against a local API at 375 and 1440 in both themes, a host's, a guest's, a left-out member's and a photos-only member's chats side by side. **A migration, so the verifier is owed on each deploy**: head 0046, 545. Report: `D:\projects\temp\CK-117-report.md`.
 - **1.153.4** (2026-12-26): CK-116.1's fourth commit — **the quail is denim** — at Steven's word of 2026-12-26. A patch, so no entry moves. The nine quail files in `public/` recoloured, their names, sizes and transparency as they were: `img/covey-keep-quail-640.webp`, `img/covey-keep-quail-head-192.webp`, the three favicons, `apple-touch-icon.png` and the manifest's three. No code changed. **A phone keeps the icon it saved**: CoveyKeep on a home screen may need removing and adding again. **2270 frontend tests in 107 files**, as before. The scripts: `D:\projects\temp\look-options\denim.py` and `denim_files.py`; the Hub keeps the teal originals in `covey-keep/assets/original`.
-- **1.153.3** (2026-12-26): CK-116.1's third commit — **the sign-in pictures wear the app's own mat** — at Steven's asking of 2026-12-26. A patch, so no entry moves. `App.css`'s `.print` takes `var(--mat)`, 4px, at every width, in place of 6px and, from 900px, 10px; its corner 8px and the picture's that less the mat. Pinned in the mat's test in `styles/look.test.tsx`. **2270 frontend tests in 107 files**, as before.
-- *The 80 changelog entries that stood here — versions **1.153.2 down to 1.85.0** (2026-12-26 back to 2026-10-27), Phases CK-78 to CK-116, CK-113.1, CK-115.1 and CK-116.1's first two commits with CK-114's and CK-115's pushes, CK-105's and CK-115's fix-ups, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, 1.149.0, 1.149.1 and 1.150.0 at 1.152.0, 1.151.0 at 1.153.0, 1.151.1, 1.151.2, 1.152.0, 1.153.0 and 1.153.1 at 1.154.0, and 1.153.2 at 1.155.0; nothing in them was rewritten.*
+- *The 81 changelog entries that stood here — versions **1.153.3 down to 1.85.0** (2026-12-26 back to 2026-10-27), Phases CK-78 to CK-116, CK-113.1, CK-115.1 and CK-116.1's first three commits with CK-114's and CK-115's pushes, CK-105's and CK-115's fix-ups, CK-110's first, second and third, CK-111's, CK-112's and CK-113's, the seventh doc audit's first and fifth fix batches and the eighth's fourth — moved VERBATIM to `CLAUDE-history.md`, 1.122.0 to 1.85.0 at 1.126.0, 1.123.0 at 1.127.0, 1.124.0 at 1.128.0, 1.125.0 at 1.128.1, 1.126.0 at 1.129.0, 1.127.0 at 1.130.0, 1.128.0 at 1.131.0, 1.128.1 at 1.131.1, 1.129.0 at 1.132.0, 1.130.0 at 1.132.1, 1.131.0 at 1.133.0, 1.131.1 at 1.133.1, 1.132.0 at 1.134.0, 1.132.1 at 1.134.1, 1.133.0 at 1.135.0, 1.133.1 at 1.136.0, 1.134.0 at 1.137.0, 1.134.1 at 1.138.0, 1.135.0 at 1.139.0, 1.136.0 at 1.140.0, 1.137.0 at 1.141.0, 1.138.0 at 1.142.0, 1.139.0 at 1.143.0, 1.140.0 at 1.144.0, 1.141.0 at 1.145.0, 1.142.0 at 1.146.0, 1.143.0 at 1.147.0, 1.144.0 at 1.148.0, 1.145.0 and 1.146.0 at 1.149.0, 1.147.0 and 1.148.0 at 1.150.0, 1.148.1 at 1.151.0, 1.149.0, 1.149.1 and 1.150.0 at 1.152.0, 1.151.0 at 1.153.0, 1.151.1, 1.151.2, 1.152.0, 1.153.0 and 1.153.1 at 1.154.0, 1.153.2 at 1.155.0, and 1.153.3 at 1.156.0; nothing in them was rewritten.*
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
@@ -573,6 +580,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + past messages (CK-116: the admin's card, its step and refusals, a chat opened or closed under its reader; version 10)
                    # + the timeline and the emoji button (CK-117: a gathering's messages and photos in the group's chat, a hidden one a link, landing at a message, the panel)
                    # + new photos in the chat (CK-118: where it opens, the line, the reading place, the button's dot, what is read out, the Chat card)
+                   # + alerts (CK-119: the card, You → Alerts, a chat's mute, a press's landing, the device kept in step, the service worker; version 11)
 ```
 
 ### Dev database (repo root)
@@ -624,12 +632,15 @@ python scripts/invite_first_account.py   # the first account's invitation (CK-11
                                  # the address, shows it back, writes one row on a y;
                                  # refuses once a real account exists; run once, in the
                                  # production API's Web Shell, at the cutover (Deploys)
+python scripts/make_alert_keys.py   # one deploy's pair for alerts (CK-119), on your own machine: prints the public half,
+                                 # puts the private half on the clipboard and never on screen or in a file; a pair for each deploy
 python scripts/restore_from_backup.py   # the photo backup (CK-114), in a WORKER's Shell: --check
                                  # (default: counts and ids, nothing changed), or --apply --media <id> /
                                  # --all-missing (asks once; puts back lost layers from the backups)
 python -m app.worker             # the ingest worker (CK-35; processing since CK-36):
                                  # poll forever — Render's start command; reads
-                                 # WorkerSettings (seven vars; the two R2_WORKER_*
+                                 # WorkerSettings (seven vars, and the alerts' three
+                                 # while ALERTS_MODE is on; the two R2_WORKER_*
                                  # halves from the SHELL, never .env). Since CK-36
                                  # it decodes, strips EXIF, writes three layers and
                                  # deletes the original AFTER the ready commit.
@@ -688,6 +699,8 @@ python -m app.worker --once      # drain what is claimable now, then exit
                                  # Since CK-102 each sweep pass first DELETES the chat's held messages past REMOVED_BIN, in one statement.
                                  # Since CK-114 each `ready` waits on a BACKUP of the archival layer (R2_BUCKET_BACKUP),
                                  # a destruction deletes it, and an idle poll's backup pass copies what still waits.
+                                 # Since CK-119 the loop that polls forever runs a SECOND TASK beside the photo work, sending alerts
+                                 # (services/alerts.py) while ALERTS_MODE is on; --once never sends one.
 python tests/fixtures/media/make_fixtures.py   # regenerate the GPS-bearing test
                                  # fixtures (synthetic pixels, a public landmark)
 ```
@@ -717,6 +730,7 @@ $env:R2_SERVE_ACCESS_KEY_ID = '00000000000000000000000000000000'; $env:R2_SERVE_
 # Stripe (CK-73): four more required settings; the key must start rk_test_ and the secret whsec_, the shapes the boot check requires
 $env:STRIPE_API_KEY = 'rk_test_placeholder'; $env:STRIPE_WEBHOOK_SECRET = 'whsec_placeholder'
 $env:STRIPE_PRICE_LOOKUP_100K = 'ck_photos_100k_monthly'; $env:STRIPE_PRICE_LOOKUP_300K = 'ck_photos_300k_monthly'
+# alerts need nothing here (CK-119): ALERTS_MODE is off unless set, and off needs no key
 # or, in place of the four Stripe lines (CK-111): plans off, the four then optional and unread
 # $env:BILLING_MODE = 'off'
 ```
@@ -1154,10 +1168,12 @@ is Steven's call, not a session's: `.env` is Steven's file.
   idle interval DELIBERATELY, because picking up the moment the schema
   lands is exactly the behaviour the sentence before this one describes.
   Its environment is **seven
-  variables, exactly, REQUIRED, plus one optional boolean, `SWEEP_ENABLED`,
-  the bin sweep's switch, off by default; neither a bucket's name nor a
+  variables, exactly, REQUIRED, one optional boolean, `SWEEP_ENABLED`,
+  the bin sweep's switch, off by default, and the alerts' three, required
+  while `ALERTS_MODE` is `on` (the alerts bullet); neither a bucket's name nor a
   boolean grants a power — the worker token's scope is what reaches a
-  bucket** (`WorkerSettings` in `config.py`): `DATABASE_URL`
+  bucket, and the alerts' private key opens nothing but the devices that
+  asked** (`WorkerSettings` in `config.py`): `DATABASE_URL`
   (`fromDatabase`), `R2_ENDPOINT_URL` (`sync: false`), the three bucket
   names (quarantine, published and the backup, `R2_BUCKET_BACKUP`),
   `R2_WORKER_ACCESS_KEY_ID` / `R2_WORKER_SECRET_ACCESS_KEY` (`sync: false`)
@@ -1309,8 +1325,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   window (CK-63). **No memorial branch, no type branch, no account branch,
   and NO FIXTURE EXEMPTION** — no id allowlist, no date floor (bin record
   §7.4, §8; each decided). **The worker runs it only when `SWEEP_ENABLED`
-  is on** — `WorkerSettings.sweep_enabled: bool = False` in code, the
-  seventh worker variable; turned on by hand in the worker's dashboard at
+  is on** — `WorkerSettings.sweep_enabled: bool = False` in code;
+  turned on by hand in the worker's dashboard at
   `(gt)`, and `"true"` in `render.yaml` since CK-73.2, so a Blueprint sync
   keeps it on while a local worker and the suite stay dark — and only from
   an idle poll (the queue drains first, always), once per `SWEEP_INTERVAL`
@@ -1822,7 +1838,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   — the membership id is the handle in calls alone. **`/groups/join` and
   `/groups/invitations/accept` are joining's landings** (the CK-79 bullet
   below), routes of their own outside `RequireAuth` that `/groups/:id` never
-  captures, so a join URL keeps its fragment. Not built: notifications, the
+  captures, so a join URL keeps its fragment. Not built: the
   claim flow. Detail: `reference/frontend/components.md`, the Groups on the
   surface convention.
 - Joining on the surface (CK-79; frontend only): **Groups 3b — the group's
@@ -1849,11 +1865,11 @@ is Steven's call, not a session's: `.env` is Steven's file.
   fragment — of a gated page opened signed out, and `AuthCallback` lands
   there after the magic link; a sign-out or a 401 that ends a session parks
   nothing, and a sign-out clears what is parked. **A declined requester is
-  not told, and nobody is notified of anything.** **Building is not using**:
+  not told**; the people who run the group are alerted that someone asked, and
+  the one who asked that they're in (the alerts bullet). **Building is not using**:
   sending the link outside the household is the name gate's. Not built: a
   gathering's share link, texts sent by CoveyKeep, the contact picker, a QR
-  code, notifications, 3c (gatherings in a group — built at CK-80, the
-  bullet below). Detail:
+  code. Detail:
   `reference/frontend/components.md` 1.31.0, the Joining on the surface and
   Sign-in return conventions. Since CK-115 a code and a passkey land by the
   same return (the sign-in codes bullet below).
@@ -1878,9 +1894,11 @@ is Steven's call, not a session's: `.env` is Steven's file.
   each member still kept a surprise; the Invitations section is co-host
   management alone, because every emailed invitation to a group's gathering
   is the 409 `members_only` while its outside invitations are off (the
-  default; the backend since CK-92, the bullet below). **Nobody is told their place**: no
-  notification, email or message exists. Not built: calendar feeds and
-  alerts (the calendar is CK-90's and CK-91's), profile
+  default; the backend since CK-92, the bullet below). **Nobody is told a place but an
+  invitation**: someone invited is alerted that they were, where they have
+  alerts on; no one is ever told they are kept a surprise, only see the photos,
+  or were moved. Not built: calendar feeds and reminders before a date (the
+  calendar is CK-90's and CK-91's), profile
   pictures; the two chats are CK-102's backend and CK-103's screens, and
   sharing outside the group, its setting, the line about who can see it (§6)
   and the alert CK-92's backend and CK-93's screens (their bullets below). Detail:
@@ -2489,7 +2507,8 @@ is Steven's call, not a session's: `.env` is Steven's file.
   entry and Back from a gathering lands on the same day; a group's calendar opens
   at its next date. *Nothing on this day.* waits for the month's answer. A group
   the caller cannot read is the group page's not-found screen. Not built: the
-  feed, alerts and their defaults (the calendars record §3–§5), a group picker
+  feed, and reminders before a date and alerts of a change to one (the calendars
+  record §3–§5; the next phase), a group picker
   beyond *Showing {name} only* and Show all groups, a week or a day view, a
   gathering's panel, and another person's answer followed before the calendar
   next mounts. Detail: `reference/frontend/components.md` 1.50.0, The calendar
@@ -2588,7 +2607,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   (the alert for Got it). **Every list that shows an invited address
   carries `.address-list`**, which wraps a long one inside its card: the
   outside card's and a standalone gathering's *Waiting on*, and the People
-  page's Pending invitations. Not built: notifications; the line in the
+  page's Pending invitations. The line in the
   conversation when the setting changes is the chat's (its bullets below).
   The words the
   kickoff added beside the approved ones are approved as written (Steven,
@@ -2964,7 +2983,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   never reads the new label. Reactions, what is new and typing are the
   bullet after next's, and the messages of a group's gatherings in its own
   chat the timeline bullet's. Not built: photos posted straight to the group, replies,
-  editing, alerts, search, an archived group's chat and export. Detail:
+  editing, search, an archived group's chat and export. Detail:
   `reference/backend/api-reference.md` 1.53.0, the Chat router;
   `reference/backend/database-schema.md` 2.44.0, migration 0038 and
   decision 54.
@@ -3350,28 +3369,27 @@ is Steven's call, not a session's: `.env` is Steven's file.
   before CK-117 on the new API draws a gathering's messages with
   no name above them and nothing for a link, and one from before CK-118 no line above a
   new photo and no way to read past it but a later message. A rollback of the code alone reads
-  and writes as before. **A migration, so the verifier is owed on each deploy**:
-  head 0046, 545. Not built: pictures in a message, the group's album, topics, a
-  mute, notifications. Detail: `reference/backend/api-reference.md` 1.64.0, the
+  and writes as before. Not built: pictures in a message, the group's album, topics.
+  Alerts and a chat's mute are the alerts bullet's. Detail: `reference/backend/api-reference.md` 1.64.0, the
   Chat router, and 1.65.0 for new photos; `reference/frontend/components.md` 1.76.0, the
   timeline and emoji button conventions.
-- The published terms, and asking again (CK-112; version 10 since CK-116):
+- The published terms, and asking again (CK-112; version 11 since CK-119):
   **the Terms of Service at `/tos` and the Privacy
   Policy at `/privacy`, accepted with one checkbox, and every account whose
   newest acceptance is older asked again after sign-in** (Steven's approvals
-  of 2026-12-09, 2026-12-10, 2026-12-22 and 2026-12-24; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  of 2026-12-09, 2026-12-10, 2026-12-22, 2026-12-24 and 2026-12-26; Hub `decisions/2026-08-31-private-alpha-scope.md`
   §3.1 and §4). **The pages** are the Hub drafts
-  `legal-drafts/terms-of-service-draft.md` 0.14.0 and
-  `privacy-policy-draft.md` 0.15.0 at `be6beb2` — version 10, version 9's text
-  with a group's past messages — from the first section
+  `legal-drafts/terms-of-service-draft.md` 0.15.0 and
+  `privacy-policy-draft.md` 0.16.0 at `bae717d` — version 11, version 10's text
+  with alerts — from the first section
   to the last line, word for word; the operator is Paper Goose Co, LLC, doing
-  business as CoveyKeep; the effective date, December 24, 2026, is
+  business as CoveyKeep; the effective date, December 28, 2026, is
   `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
   agree to the Terms of Service, and I've read the Privacy Policy.*
-  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 10** on both sides, its
-  backend home `app/api/deps.py`; the validator still
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 11** on both sides, its
+  backend home `app/services/terms.py`, which the alerts' sender asks too; the validator still
   `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
-  person whose newest acceptance is not 10 with 403 `terms_not_accepted`,
+  person whose newest acceptance is not 11 with 403 `terms_not_accepted`,
   after the 401s and after the slide, the newest read in the statement that
   loads the person, so no request gains a statement;
   `get_auth_context_before_terms` serves exactly seven routes — `GET
@@ -3379,7 +3397,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
   `POST /gatherings/{id}/media/downloads` — and
   `tests/test_terms_acceptance.py` enumerates every route, so another is a
-  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 10}`,
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 11}`,
   a strict integer, one row when the newest is older and nothing when
   current, 204; a sign-in whose link carried a newer version than the
   person's newest writes it too. `/auth/me` carries `terms_current`. **The
@@ -3388,15 +3406,64 @@ is Steven's call, not a session's: `.env` is Steven's file.
   or download the photos you can see (the grid's run, one copy in
   `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
   and the three invitation landings draw it first, their tokens kept; the
-  first-load time zone capture waits for it. **After CK-116's push every dev
+  first-load time zone capture waits for it. **After CK-119's push every dev
   account meets the screen at its next visit, and after its merge every
-  production account**: every one accepted 1 to 9. **The deploy window**:
-  a new bundle on the old API shows no screen to an account at 9, and its
-  sign-in sends 10, a 422 until Render is live; an old bundle on the new API
+  production account**: every one accepted 1 to 10. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 10, and its
+  sign-in sends 11, a 422 until Render is live; an old bundle on the new API
   is refused 403 on nearly every request until the update notice's Reload,
-  and its sign-in sends 9, recorded truly. Detail:
+  and its sign-in sends 10, recorded truly. Detail:
   `reference/backend/api-reference.md` 1.63.0;
   `reference/frontend/components.md` 1.74.0, the terms convention.
+- Alerts (CK-119; migration 0047; backend, the worker, both blueprints, the app's
+  screens and service worker, and the terms): **an alert on a person's own device for
+  a message, someone's photos, an invitation to a gathering in their group, and a
+  request to join — place and who, never what was said unless that device chose it**
+  (Steven's approval of 2026-12-26; Hub `decisions/2026-12-26-alerts.md`;
+  database-schema decision 64). **THE RULE: no alert reaches anyone who couldn't see
+  the thing in the app, and a gathering hidden from anyone is never named in one** —
+  its alerts read *CoveyKeep* · *You have something new*, whatever the device chose.
+  **Who hears is asked at sending and written down nowhere**: an act calls
+  `services/alert_events.py`, which leaves one row naming a message, a photo, a
+  gathering or a request by id, in the act's own transaction and under a savepoint, so
+  it never fails the act; the sender (`services/alerts.py`, the worker's alone) then
+  asks, one person at a time in one snapshot, the very rules the API asks —
+  `chat_news.py` for what is new to them, `chat_timeline.py`, `audience.py`,
+  `terms.py` — **never a copy of one: a new kind of alert, and a change to who can
+  read something, goes in those modules**. **Once, and not too often**: a message
+  waits 10 s and is told of only if still new; photos a minute after the person's last
+  and five after their first at most; after one alert from a place the next waits until
+  they have read that far or 10 minutes; quiet hours, a mute and a kind turned off save
+  nothing up; no row outlives a day. **A device is a row under a sign-in**
+  (`alert_devices`): signing out, a session ended or run out, an email change, deleting
+  the account, or a 404 or 410 from its service ends it; ten a person. **Its address is
+  a URL a client gave us and our server calls**: `https` at `services/push.py`'s listed
+  hosts alone, asked as it is written and again as it is called, no redirect followed;
+  with its keys it is a credential, in no answer, refusal or log line. A new browser
+  maker's host is a line in that list, from the maker's own document. **The routes**
+  (`api/alerts.py`, seven): the caller's own device, choices and mutes; nobody else can
+  see a mute. **The surface**: `lib/alertDevice.ts` alone asks a browser for anything,
+  inside a press; the card on Groups, put away for good by *Not now*
+  (`covey-keep:alerts-put-away`, on the device); You → Alerts; the bell in a chat's
+  header. **The service worker stays the build's one**, with `public/alerts-sw.js`
+  brought in by `workbox.importScripts`; a press opens in the window already open
+  (`components/AlertLanding.tsx`), and signed out parks the page for after the sign-in,
+  never a fragment. An iPhone or iPad takes alerts only from the Home Screen. **The
+  switch, `ALERTS_MODE`**: exactly `off`, the code's default, or `on`, a plain value in
+  each blueprint; off, every route is the 404 of an unknown path, no row is written and
+  the app says nothing of alerts (`/auth/me`'s `alerts_offered`). **Each deploy has its
+  own pair**, from `python scripts/make_alert_keys.py` on Steven's machine:
+  `ALERTS_PUBLIC_KEY` in the API's dashboard and the worker's, `ALERTS_PRIVATE_KEY` in
+  **the worker's alone, never the API's** — **typed in BEFORE the push that declares
+  them**, or both services refuse to boot and Render keeps the last deploy serving.
+  A new pair ends every device's alerts until its owner next opens the app there.
+  **The deploy window**: a new bundle on the old API shows nothing of alerts, and an old
+  bundle on the new API the same; two workers overlap for a minute, and `SKIP LOCKED`
+  gives each row to one. Not built: a changed date, time or place, and reminders before a
+  date (the next phase); alerts by email or text; a number on the icon; muting a whole
+  group. Detail: `reference/backend/api-reference.md` 1.66.0, the Alerts router;
+  `reference/operations/deploy.md` 1.23.0, the Alerts env surface;
+  `reference/frontend/components.md` 1.77.0, the Alerts convention.
 - The photo backup (CK-114; migration 0043; backend, both blueprints and the
   terms): **a copy of every photo's print-size layer in a private third
   bucket the worker alone reaches, written before the photo is `ready` and
@@ -3463,7 +3530,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
   file's; never change it as a side effect of another change. **The
   rollback is that line set back to `console`**, which prints every
   message, real addresses, codes and links included, to the log and makes the
-  Privacy Policy false (version 10 says every email goes through Resend) —
+  Privacy Policy false (version 11 says every email goes through Resend) —
   a rollback that outlasts an incident owes the terms a new version. Console stays the code default,
   so a local run and the suite print.
 - **Verifying a deployed migration (CK-13.1):** a green deploy proves `alembic
@@ -3524,7 +3591,7 @@ is Steven's call, not a session's: `.env` is Steven's file.
 - ⚠️ **A navigation in React Router 7 is a transition; an auth or session change made in the same handler is urgent and renders first, so a guarded route can redirect before the navigation lands — never clear a session in the same tick as navigating away from a guarded route.** `useNavigate()` ends in `MemoryRouter`'s / `BrowserRouter`'s location update, which both wrap in `React.startTransition` (unless `useTransitions === false`), so the new location is low-priority work; `clearToken()` notifies `lib/session.ts`'s listeners and `AuthProvider`'s subscriber calls `setStatus('signedOut')`, an urgent update. React renders the urgent update alone first — the route still the old one — so `RequireAuth` on that route sees signed-out, renders `<Navigate to="/" replace />`, and that navigation supersedes the pending one. From CK-8 to CK-76.1 `Settings.tsx::handleDelete` did exactly this — `navigate('/account-deleted')` then `clearToken()`, with a comment promising one batched render — and a person deleting their account landed on the sign-in form at `/` with no explanation (CK-76's observation 1, six samples; CK-75's checks had seen it and could not tell why). The lockfile has carried `react-router` 7.18.2 and React 19.2.8 since CK-6, so the batching was never real: nothing drove the deletion through the real route table with `RequireAuth` until `routes/account-deleted.test.tsx`, whose red run read `/`, the sign-in form and `signedOut`. Three rules. **(1)** A handler on a guarded route that must end the session navigates and does nothing else; the destination — an unguarded route — ends the session once it has rendered, on a one-shot signal carried in the navigation's state (`ACCOUNT_DELETED_SIGNAL`, `lib/accountDeleted.ts`), and spends the signal by replacing the entry's state, so a reload, Back or a later visit finds none; a direct visit to the destination never signs anyone out. **(2)** A signal in navigation state rides the history entry, which outlives the session it ends: it carries no id, no email and no token, ever (pinned as the exact object and by a source scan). **(3)** A test of a flow that crosses a guard renders the REAL route table with the REAL `AuthProvider` over the real session store — a component rendered alone under a fake context value cannot see the ordering, which is how `routes/settings.test.tsx`'s three stayed green beside the defect — and `useTransitions={false}` on the router is not the fix: it would make every navigation urgent to win one race. The same holds for `authFetch`'s 401 rule: a 401 arriving while a guarded route is on screen clears the token urgently and bounces, so the window between a deletion's 204 and the clear must hold no request (the test's server answers 401 to everything after the deletion, and the log holds nothing after `POST /me/delete`). (CK-76.1.)
 - ⚠️ **A catch-all route that navigates destroys the address it caught — a fragment-carried token included — so it renders and never redirects; and a backend that mints a URL into a route not yet built says only that the route doesn't exist yet, never where the link lands.** From CK-6 to CK-75.1 `App.tsx`'s last route was `<Route path="*" element={<Navigate to="/" replace />} />`: any address the running bundle had no route for was replaced with `/` — path, query and fragment — and `/` sent a signed-in person on to `/home`. Two faces of one line: a route the deploy did not have yet (CK-75's `/groups/invitations/accept#token=…`, which check `(jo)` watched lose its token on a CURRENT bundle, 2026-10-23) and a route a stale bundle did not have yet (`/plan` typed into an open tab at CK-74's checks showed Welcome until the update notice was taken). Since CK-75.1 the catch-all renders `routes/PageNotAvailable.tsx`, which never navigates, never reads the address, asks the one service-worker owner (`components/AppUpdateProvider.tsx`) for an update once on mount, and offers Reload when a newer version has taken control — the reload loads the same address, fragment intact, and the newer bundle routes it. Three rules. **(1)** The catch-all renders; nothing in it may navigate — no `Navigate`, no `navigate()`, no `window.location` assignment — and nothing in it may read, store, log or show the address (pinned by a source scan with comments stripped; the one `window.location` use is `.reload`). **(2)** A router docstring, a kickoff or a record that mints a URL into a route the frontend has not built says only that the route does not exist yet — never *lands on the not-found screen*, never *the `/plan` precedent*: CK-75's kickoff put that claim in two docstrings and three Hub documents, and the app had no such screen. **(3)** The service worker has ONE owner: `useRegisterSW` is called in `AppUpdateProvider.tsx` and nowhere else (pinned by a glob over every source file), `injectRegister` stays `null`, and a new reader of the update state goes through `useAppUpdate()`. Under tests the plugin's virtual module is aliased to an inert stub (`src/test-support/pwaRegister.ts`) in `vitest.config.ts`, because Vite's import analysis refuses an unresolvable import before any `vi.mock()` can intercept it — mock the id, never import the stub. (CK-75.1.)
 - ⚠️ **Checkout's Link is not a payment method the `allowed_payment_method_types` filter governs — and a Stripe parameter's documentation says what a session ACCEPTS, not what Checkout SHOWS.** CK-74.1 sent `allowed_payment_method_types: ["card"]` to turn Stripe Link off, on the strength of the SDK's own words: the key is *a filter on the dynamically computed set of eligible payment methods*, `link` is among its literals, so leaving `link` out would leave Link out. Check `(jh)` on the deploy (2026-10-22) measured otherwise: the filter worked as a filter — Cash App Pay, Klarna and Amazon Pay were gone — and Link stayed whole: the pre-ticked *Save my information with Link for faster checkout* box, the phone-number field beneath it, *By paying, you agree to Link's Terms and Privacy.* and the Link button in the wallet row. Link is a WALLET with a setting of its own — `wallet_options: {"link": {"display": "never"}}` (`SessionCreateParamsWalletOptionsLink.display`, *Specifies whether Checkout should display Link as a payment option*, `auto` or `never`) — which `checkout_url` sends since CK-74.2 beside the filter, the filter now standing as Steven's decision of 2026-10-22 in its own right. Three rules. **(1)** A Checkout change is not done until someone has LOOKED at the sandbox's Checkout page on a fresh throwaway: a probe against the installed SDK proves a parameter exists and what it accepts, never what the hosted page renders. `(jk)` was that look for this one, and it passed on 2026-10-22 — Link gone from Checkout, and *Bank* with it — so the fallback it held ready, the Dashboard's Link switch, was never needed. **(2)** Do not read a payment-method list's literals as the set of things Checkout can show: wallets ride other methods or carry settings of their own — Apple Pay and Google Pay ride `card` and appear in neither list, and Link appears in the `allowed_` list and is governed by `wallet_options` anyway. **(3)** A record that says a surface is off because the code sends a parameter is a claim about the code until a check confirms it on the deploy. CK-74.1's banner, §13 item 7 and DATA-HANDLING said Link was off from the day they were written while the deploy offered it to anyone who pressed Upgrade; CK-74.2 says so beside each of them under new banners rather than rewriting them, and the 1.76.0 entry (in `CLAUDE-history.md` since 1.88.0) stands as written. (CK-74.2.)
-- ⚠️ **`/tos` and `/privacy` are the published terms, version 10 since CK-116 (9 at CK-115, 8 at CK-114, 7 at CK-112), and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/api/deps.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`; CK-114's: `D:\projects\temp\CK-114-work\compare-terms.py`, over the pages rendered by a throwaway test; CK-115's and CK-116's the same, in `CK-115-work` and `CK-116-work`). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112; version 8, CK-114; version 9, CK-115; version 10, CK-116.)
+- ⚠️ **`/tos` and `/privacy` are the published terms, version 11 since CK-119 (10 at CK-116, 9 at CK-115, 8 at CK-114, 7 at CK-112), and they describe what the product does: a phase that stores a new kind of data, changes what deleting an account does, or makes any sentence on either page false owes them a NEW version — and every account is then asked again after sign-in.** `routes/Tos.tsx` and `routes/Privacy.tsx` are the Hub drafts' published text at a named Hub commit, word for word, and the one checkbox records agreement to both by number alone: `TOS_VERSION` on both sides (`app/services/terms.py`, `lib/api.ts`), written into `tos_acceptances` at sign-up, by a sign-in whose link carried a newer number than the person's newest, and by `POST /me/terms-acceptance`. Since CK-112 the number is enforced: the gate refuses every route behind a session but seven to an account whose newest acceptance is older, and the app draws the terms screen. The private test notice that stood at `/tos` before (versions 1 to 6, CK-26 to CK-104; each text in the Hub's `decisions/2026-08-31-private-alpha-scope.md` §3.1) taught the rules: from CK-36 to CK-73.3 it said *"Photo upload doesn't exist yet, so no photos are stored"* while nine phases stored new kinds of data, and a test PINNED the sentence present, so the suite stayed green — a test on a claim about what is NOT built passes until the thing is built and then goes on passing. Four rules. **(1)** A phase that stores a new kind of data about a person, changes what deleting an account leaves behind, or makes a sentence on either page false has the Hub draft revised and approved first, then raises `TOS_VERSION` on both sides and takes the pages from the draft at a named Hub commit, word for word, with `lib/terms.ts::TERMS_EFFECTIVE` set to the day; §3.1 names the draft versions, the commit and the date, and the tests move with it. Every account meets the terms screen at its next visit, which is the point. **(2)** Never rewrite the text under an existing number once any account has accepted it — one number means one text — and never narrow the validator's lower bound (`1 <= value <= TOS_VERSION`): a browser still on an old bundle sends the number of the text it showed, which is the true record, and that account then meets the screen. **(3)** Pin what the pages SAY, word for word: `routes/tos.test.tsx` and `routes/privacy.test.tsx` hold every heading, paragraph, list item and table cell of the drafts as literals, and a phase that changes them compares the rendered text with the drafts by a parser of its own (CK-112's: `D:\projects\temp\CK-112-measure\measure.mjs`; CK-114's: `D:\projects\temp\CK-114-work\compare-terms.py`, over the pages rendered by a throwaway test; CK-115's, CK-116's and CK-119's the same, in `CK-115-work`, `CK-116-work` and `CK-119-work`). **(4)** A sentence that tells a person what they can DO is checked against what the product lets them do (CK-73.4 corrected two of the notice's under one number, before any account had accepted it). (CK-73.3; the published terms and asking again, CK-112; version 8, CK-114; version 9, CK-115; version 10, CK-116; version 11, CK-119.)
 - ⚠️ **The API process configures ONLY the `covey-keep` logger namespace, never the root, and keeps `propagate` True — and until CK-73.1 it configured nothing, so every INFO line the API ever wrote was dropped.** The worker calls `logging.basicConfig(level=INFO, stream=sys.stdout)` in its own entry point (`app/worker.py::main`), which configures the ROOT; the web service has no entry point of its own — uvicorn imports `app.main` — and nothing in it ever configured logging, so Python's root sat at WARNING with no handler, every INFO record from `covey-keep.billing` (and from any other app logger) was dropped before it reached a stream, and WARNING/ERROR lines surfaced only through Python's last-resort handler on stderr. CK-73's check (iq) looked for the webhook's INFO line in Render's log and found uvicorn's access lines alone — the first time anyone had looked for an API INFO line at all. Since CK-73.1 `app/logging_setup.py::configure_logging`, called once at `app.main`'s import, sets the **`covey-keep` namespace** to INFO with ONE marked handler to stdout in the worker's format, idempotent (a reimport or uvicorn's reloader finds the mark and adds nothing). Two rules bind whoever touches it: **(1) never the root** — a root `basicConfig(level=INFO)` makes every library's INFO line visible too, and the `stripe` and `botocore` INFO lines carry request URLs, which is why storage.py and services/billing.py pin those loggers and why only our own namespace is turned on; **(2) never `propagate = False`** — the suite's `caplog` captures at the root, and CK-73's never-log pins ("no URL, no email, no payload in any log record, with the root at DEBUG") read `caplog.records`, so a namespace that stopped propagating would make every one of them pass VACUOUSLY over an empty list; in production the root has no handler (uvicorn configures only `uvicorn.*`, with `disable_existing_loggers: False`), so nothing is written twice. Two consequences: the worker must never import `logging_setup` (a namespace handler beside its root handler would write every worker line twice — its import graph does not load `app.main`, pinned since CK-59 and re-asserted at CK-73.1), and **turning a line on is a data-handling act** — every INFO-or-above call the web import graph reaches was enumerated at CK-73.1 (nine, all on `covey-keep.billing`, ids and plan names only), and a new logger under the namespace is visible on the deploy the moment it is written. A traceback is a record too — uvicorn logs an escaped exception's — so since CK-102's fix-ups every engine under `app/` is built with `hide_parameters=True`, which keeps a statement's parameters out of a database error's, and every `RequestValidationError` is answered by `app/refusals.py`, which drops the value FastAPI's own 422 repeats (`input`) BEFORE anything encodes it and writes ASCII, so no refusal can fail while it is written (both pinned); never answer one any other way. Since CK-107 asyncpg's own words are covered too: a text a route takes refuses a NUL or half a surrogate pair at its field, and an instant with no UTC instant at its (`app/text.py`), so neither reaches the database; and an error that escapes anyway is answered by `app/database_errors.py`, a fixed 500 inside CORS and one line naming its class, SQLSTATE, constraint, method and route template, never its text, its `DETAIL` or the path (all pinned). (CK-73.1.)
 - ⚠️ **A `StripeObject` is NOT a dict in stripe-python 16 — `.get()` and `.items` raise, and subscript is the one spelling.** The SDK's objects no longer subclass `dict`: at 16.0.0 `sub.get("customer")` raises `AttributeError: 'get' is a dict method, but a Subscription is not a dict`, and `sub.items` is refused the same way — so is any field whose name is a dict method's. Read a field as `sub["items"]` / `sub["customer"]` (a missing field is a `KeyError`) or by attribute where the name is safe (`sub.status`, `sub.id`); `services/billing.py::_field` is the one helper, and it is why `sync_subscription` never spells `.get`. Found by the first probe against the installed SDK, before any test ran — and the trap for a TEST is the mirror image: a stub that hands the upsert a plain `dict` passes where the real object fails, which is why every subscription a test hands it is built with the SDK's own `construct_from`, in the pinned API version's shape. (CK-73.)
 - ⚠️ **The lock is universal and must stay so — compile it with `uv pip compile --universal`, never with `pip freeze` or a platform-specific `pip-compile` on Windows, which drops `uvloop` from the Linux deploy.** `uvicorn[standard]` requires `uvloop` only where `sys_platform != 'win32'` (and not on cygwin or PyPy — read from the installed `uvicorn-0.53.0` METADATA), and `pytest` requires `colorama` only ON Windows; a resolve performed on this machine without `--universal` would omit the first and include the second with no marker, and Render would then build without the event loop uvicorn is deployed with — a lock that passes every local check and changes the production runtime. Since CK-72 `requirements.txt` carries environment markers (`uvloop==0.23.0 ; … sys_platform != 'win32'`, `cffi` and `pycparser` excluded on PyPy) so ONE file serves the Linux deploy and the Windows dev machine, and `tests/test_requirements_lock.py` fails if `uvloop` leaves the lock or loses its marker. Two companions: `uv` keeps the versions already in a lock, so a recompile after editing `requirements.in` moves nothing else — a version move is `--upgrade-package <name>`, deliberately, and its own reviewed change — and `requirements.txt` is never edited by hand (the header says how it was made; the test checks the shape of every line). The regeneration commands are in the Commands block. (CK-72.)
@@ -3553,9 +3620,10 @@ covey-keep/            # the code root (this repo)
 │   ├── tsconfig.json      # references the app and node configs
 │   ├── tsconfig.app.json  # compiler options for src/
 │   ├── tsconfig.node.json # compiler options for the Vite config files (nodenext)
-│   ├── vite.config.ts     # React, brandTitle and VitePWA (autoUpdate; the precache adds woff2 and webp to workbox's default), the manifest's icons and colours; injectRegister MUST stay null
+│   ├── vite.config.ts     # React, brandTitle, VitePWA (autoUpdate; woff2 and webp precached), the manifest; injectRegister MUST stay null; importScripts: alerts-sw.js
 │   ├── vitest.config.ts   # jsdom; a 30 s limit on a test; the test-support setup file; aliases virtual:pwa-register/react to the test-support stub; processes ?raw CSS alone (vitest blanks the rest)
 │   ├── public/            # static files served as they are, from the app's own origin
+│   │   ├── alerts-sw.js   # alerts in the app's one service worker (workbox.importScripts): shows what is sent, opens what is pressed; no session, no request
 │   │   ├── favicon.ico, favicon-32x32.png, favicon-16x16.png # the browser tab's icon, the quail's head
 │   │   ├── apple-touch-icon.png # an iPhone's home-screen icon: the quail on off-white, opaque (iOS fills a transparent one with black)
 │   │   ├── icon-192.png, icon-512.png, icon-maskable-512.png # the manifest's icons; maskable is Android's, inside the safe circle
@@ -3601,6 +3669,9 @@ covey-keep/            # the code root (this repo)
 │       │   ├── Icons.tsx             # the mockup's hand-drawn icons, the chat's bubble and Send's among them, 24px, currentColor, aria-hidden; no icon set
 │       │   ├── appUpdate.ts          # the update-state context and its type
 │       │   ├── useAppUpdate.ts       # useAppUpdate(), every reader's hook
+│       │   ├── AlertLanding.tsx      # a pressed alert in a window already open: goes to its address, or parks it for after the sign-in
+│       │   ├── AlertsCard.tsx        # the card on Groups that offers alerts on this device, once; an iPhone's Home Screen steps; the browser asked inside the press
+│       │   ├── AlertsSection.tsx     # You → Alerts: this device, whether it shows what messages say, the four kinds, quiet hours; no switch moves before the answer
 │       │   ├── PwaUpdatePrompt.tsx   # the update notice (Reload, Not now), a reader of the provider
 │       │   ├── app-update.test.tsx   # one registration owner in the tree, the notice, the checks
 │       │   ├── RequireAuth.tsx       # route guard: signed out goes to `/` (parking path + query, never the hash); terms not current, the terms screen
@@ -3623,23 +3694,26 @@ covey-keep/            # the code root (this repo)
 │       │   ├── ChatPhotos.tsx        # someone's photos in a chat, up to four and +N, and the photo viewer over the chat, for viewing only
 │       │   ├── EmojiPanel.tsx        # the box's emoji button and its panel: at the caret, by arrows, focus never moved by a press on a phone
 │       │   ├── keyboard.ts           # hasKeyboard: a mouse and a keyboard's device, where Enter sends; one copy
+│       │   ├── ChatMute.tsx          # the bell in a chat's header, and the strip that says its alerts are muted; useChatMute.ts's state
 │       │   ├── ChatPreview.tsx       # the Chat card, one row: the bubble and its dot, Chat, a line from the open read, Open chat; read again on the dot's turn
 │       │   ├── NewDot.tsx            # the dot: NewWords, its visually hidden words, and NewMark, its aria-hidden mark; drawn from lib/chatsNew.ts's store
 │       │   ├── useChat.ts            # a chat kept current: the open read or one message, later pages, the check, a changed view read again, photos, sending, the place
 │       │   ├── useChat.test.tsx      # the hook on fake timers under StrictMode, every answer given by hand
+│       │   ├── useChatMute.ts        # a chat's alerts, muted by its reader for themselves alone; the button says what a press would do
 │       │   ├── useChatRows.ts        # a chat's elements by message id (rows, React, chips, picker buttons), for focus and for the thread's place
 │       │   ├── useThreadScroll.ts    # where a thread stands: opens at the line, one message or the newest, held still, the caller's send in view, the dot, seen
 │       │   ├── useVisualViewport.ts  # the part of the window that can be seen, a phone's keyboard aside
 │       │   ├── chatArrival.ts        # the context that tells a chat its <h1> is owed focus, where the drawer closed on it
 │       │   ├── OutsideInvitations.tsx # inviting people outside the group: the card (its switch never moved before the server answers; the turn-on step always, the turn-off step only when the preview names someone or something pending; the page's email form and Waiting on handed in) and the alert (Got it posts the dismissal once); after a failed change focus goes back where it can be tried again, and no move takes focus from outside the card or the alert (CK-93.1), on the shared hook since CK-94; reads only what the page hands it — the body decides
 │       │   ├── PastMessages.tsx      # the People page's Past messages card, the admin's: a step to open, one press to close; the switch waits for the server
+│       │   ├── HomeScreenSteps.tsx   # how to add the app to an iPhone's Home Screen: four numbered steps, one copy for the card and You
 │       │   ├── InvitationStep.tsx    # the landings' step for an invitation sent elsewhere: Accept as {name}, or Sign out and use the invited address
 │       │   ├── InviteByEmail.tsx     # CK-25's email form and Waiting on, one copy for a standalone gathering's Invitations section and the outside card; Waiting on's list carries `.address-list`; the page holds the state and the handlers, and the field's and the button's refs (fieldRef, submitRef: where focus goes after an answer, CK-94); since CK-96 a failed Revoke's line beneath that row's Revoke, an alert, and each Revoke a ref
 │       │   ├── useFocusRequest.ts    # THE ONE FOCUS MECHANISM after an answer (CK-94, lifted from CK-93.1's card): requestFocus(target), the request held in state and spent after the render that draws its target, and only from the body or inside the act's section (mayTakeFocus); firstFieldWithError, useRefMap
 │       │   ├── useFocusRequest.test.tsx # the hook: state spent once after the render that draws its target, the container rule, the same target twice, a function target and container read when spent
 │       │   └── PhotoViewer.tsx       # the photo viewer, a modal dialog: the bar (Close, Full screen, Download), the web layer, the words and acts, the strip; TagList, LazyThumbnail
 │       ├── lib/           # API types, calls, copy and helpers, one module per subject
-│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 10, never renumbered
+│       │   ├── api.ts                # API_URL, apiFetch, authFetch (a 401 clears the session); TOS_VERSION = 11, never renumbered
 │       │   ├── session.ts            # the session token in localStorage
 │       │   ├── timezone.ts           # IANA zone helpers: zone names, never offsets
 │       │   ├── datetime.ts           # wall clock ↔ instant in an explicit IANA zone (the profile zone); formatDay, formatWeekdayDay, formatTime, formatDayWithYear, badgeParts; formatInstantRange, When's line with its weekday
@@ -3689,6 +3763,10 @@ covey-keep/            # the code root (this repo)
 │       │   ├── timeline.test.ts      # the rows, the joining, new and read, where a row ends, a day between, the photos of a range and what arrived, every line
 │       │   ├── emoji.ts              # the emoji panel's six groups, 150 of the device's own, each with its name
 │       │   ├── emoji.test.ts         # the groups and that no emoji or name is there twice
+│       │   ├── alerts.ts             # alerts: the caller's choices, device and mutes in memory, every call and line; a device kept in step with the sign-in
+│       │   ├── alertDevice.ts        # what this device's browser can do, its address (never kept, shown or logged), Not now; the one asker of a browser
+│       │   ├── alertDevice.test.ts   # what each browser can do, the address given, asked again or let go of, Not now kept
+│       │   ├── alertsWorker.test.ts  # alerts-sw.js run as served, against a stand-in worker: what it shows, what a press opens, what it closes
 │       │   ├── chatsNew.ts           # THE DOT'S STORE, in memory: GET /chats/new beside the menu's reads, every 60 s while visible; emptied with the session
 │       │   ├── chatsNew.test.ts      # the pace on fake timers, hidden and back, never two at once, a change of session, the open chat kept out
 │       │   ├── gatheringsView.ts     # THE ONE MODULE that names Your gatherings' view key (covey-keep:gatherings-view): exactly calendar is the Calendar view; a refused choice held for the load; a subscription
@@ -3722,17 +3800,18 @@ covey-keep/            # the code root (this repo)
 │       │   ├── InvitationAccept.tsx         # `/invitations/accept`: once per auth state, opening accepts when sent to the caller, else the step; Try again
 │       │   ├── Settings.tsx                 # `/settings`: profile, Your plan where offered, sign-in email, passkeys, the delete card (asks for the link); focus
 │       │   ├── Plan.tsx                     # `/plan` where plans are offered, else the catch-all's screen: the plan, usage, the other plans, Checkout's wait
-│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 10 — the Hub draft at be6beb2 word for word (the Gotcha)
-│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 10 — the Hub draft at be6beb2 word for word, tables with header cells
+│       │   ├── Tos.tsx                      # `/tos`: the Terms of Service, version 11 — the Hub draft at bae717d word for word (the Gotcha)
+│       │   ├── Privacy.tsx                  # `/privacy`: the Privacy Policy, version 11 — the Hub draft at bae717d word for word, tables with header cells
 │       │   ├── EmailChangeResult.tsx        # `/email-change`: an email-change confirmation's outcome
 │       │   ├── AccountDeletion.tsx          # `/account-deletion`: the link's page; the fragment read once and dropped, a preview, deletion on the press alone
 │       │   ├── AccountDeleted.tsx           # `/account-deleted`: ends the session once rendered, on the deletion's one-shot signal alone
 │       │   ├── PageNotAvailable.tsx         # `*`: keeps the address, reads nothing from it, offers Reload when a newer version waits
 │       │   ├── Calendar.tsx                 # `/calendar`: the Calendar tab, and a group's calendar at ?group=<id> (its name read first, its opening day from its gatherings only with no day; Showing … only and Show all groups; the group page's not-found screen for a group the caller cannot read); Try again landing on the <h1> or the new Try again (CK-96)
-│       │   ├── You.tsx                      # `/you`: the person, Menu layout and Appearance, Settings, Your plan where offered, Sign out; Try again
+│       │   ├── You.tsx                      # `/you`: the person, Menu layout and Appearance, Alerts, Settings, Your plan where offered, Sign out; Try again
 │       │   ├── account-deleted.test.tsx     # the deletion from its link, real route table, lands on /account-deleted, then signs out
 │       │   ├── account-deletion.test.tsx    # the card asks, deletes nothing, says to download first; the page: preview, fragment gone, each state, its list
 │       │   ├── add-another-date.test.tsx    # Add another date on the new date's Starts, on both New gathering forms; a person elsewhere keeping their place
+│       │   ├── alerts.test.tsx             # alerts, real route table: the card, You → Alerts, a chat's mute, a press's landing, the device in step with the sign-in
 │       │   ├── calendar.test.tsx            # the calendar through the real route table: the tab, a group's calendar and the Calendar view; the read, the days, the moves and the address, the day's list, the states, the frame's fourth section, the panel's row, the switch
 │       │   ├── Chat.tsx                    # `/groups/:id/chat` and `/gatherings/:id/chat`: ChatView, keyed by its place, at one message (?at=) or ready to answer
 │       │   ├── chat-emoji.test.tsx        # the emoji button: at the caret, focus by device, the arrows, what closes it, what is sent
@@ -3808,6 +3887,7 @@ covey-keep/            # the code root (this repo)
 │           ├── chatWorld.ts  # the fake server behind the chat tests (a view, photos, one message), the app around it, stage, the clock stopped
 │           ├── photos.ts      # the fake server behind the photos' focus tests (CK-95): a gathering's photos, their acts, the viewer's layers, the uploads, the covers and a group's page, each answer changing the world as the backend would; photosWorld.answer refuses an act, photosWorld.hold holds it; a second gathering (CK-97), with its own detail and photos and a log of every list read (CK-98)
 │           ├── world96.ts     # the fake server behind CK-96's focus tests: sign-in, the plan, the join landing, the menu, the calendar, the lists, a gathering's and a group's pages, the People page, Settings' passkeys; world96.answer refuses a read or an act, world96.hold holds it, world96.inflight counts what is still in flight; the two invitation pages' preview and accept (CK-97)
+│           ├── push.ts        # a browser that takes alerts: its registration, the address it gives, its one question answered as a test says
 │           ├── pwaRegister.ts # the inert virtual:pwa-register/react the tests resolve to; never imported by app code
 │           └── testingLibrary.ts # the one setup file: a 5 s limit on a findBy or a waitFor
 ├── backend/           # Python 3.13 + FastAPI; Render builds both services from it, the API and the worker
@@ -3821,19 +3901,19 @@ covey-keep/            # the code root (this repo)
 │   ├── requirements-dev.txt # GENERATED: the dev lock; never edited — compile it from requirements-dev.in
 │   ├── app/                 # the FastAPI application and the ingest worker
 │   │   ├── __init__.py      # __version__, carried in the outbound email User-Agent
-│   │   ├── main.py          # the FastAPI app: CORS (a two-hour preflight), GET /health, 16 routers, the refusal handler and backstop, logging
+│   │   ├── main.py          # the FastAPI app: CORS (a two-hour preflight), GET /health, 17 routers, the refusal handler and backstop, logging
 │   │   ├── logging_setup.py # the API's logging: the covey-keep namespace at INFO to stdout; never the root, propagate kept True (the Gotcha)
 │   │   ├── refusals.py      # the 422 for what FastAPI refuses, on every route: never the refused value, written in ASCII, logged nowhere
 │   │   ├── database_errors.py # the backstop for a database error that escapes a route: a fixed 500 inside CORS and one line, never its text or the path
 │   │   ├── text.py          # Text, SavableJson, Instant: a NUL or half a surrogate pair, or an instant with no UTC instant, refused at its field; no logger
-│   │   ├── worker.py        # the worker (python -m app.worker [--once]): claims, processes, destroys; the backup pass; sweeps when on
+│   │   ├── worker.py        # the worker (python -m app.worker [--once]): claims, processes, destroys; the backup pass; sweeps when on; alerts beside it
 │   │   ├── brand.py         # PRODUCT_NAME and FROM_DISPLAY_NAME — the only backend home for user-visible brand strings
-│   │   ├── config.py        # Settings (the API's) and WorkerSettings (seven + SWEEP_ENABLED); the R2 endpoint, key ids, email and billing modes checked at boot
+│   │   ├── config.py        # Settings (the API's) and WorkerSettings (seven, SWEEP_ENABLED, the alerts' three); endpoint, key ids and the three modes checked at boot
 │   │   ├── db.py            # the async engine (hide_parameters=True, as the worker's) and session factory (expire_on_commit=False)
 │   │   ├── security.py      # token hashing, the sign-in code's keyed hash, the stdlib HS256 session JWT, the group link's derived token (never stored)
 │   │   ├── api/             # the routers, registered in main.py
 │   │   │   ├── __init__.py          # empty package marker
-│   │   │   ├── deps.py              # TOS_VERSION; get_auth_context (slides, refuses terms not current) and the seven routes' get_auth_context_before_terms
+│   │   │   ├── deps.py              # get_auth_context (slides, refuses terms not current) and the seven routes' get_auth_context_before_terms
 │   │   │   ├── auth.py              # /auth: request-link, verify and verify-code (one redeem, five tries), email-change, deletion link, me, logout
 │   │   │   ├── profile.py           # /me: profile, email change, accepting the terms, asking for the deletion link (the account's own address)
 │   │   │   ├── passkeys.py          # /me/passkeys enrolment and usernameless /auth/passkey sign-in
@@ -3849,11 +3929,17 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── calendar.py          # the calendar: every date in a range of every gathering the caller hosts, co-hosts or is invited to, and one group's; the invited tier exactly; one statement; published_count through _visible_media, never photo_count; no logger
 │   │   │   ├── chat.py              # the chat by each door's audience, a group's its timeline: read, poll, send, remove, hold, reactions, read place, new, typing
 │   │   │   ├── chat_photos.py       # the photos beside a chat's messages: by range, one entry a run, and which are new; _visible_media ANDed; no URL, no logger
+│   │   │   ├── alerts.py            # /me/alerts: this device, the kinds, quiet hours; a chat's mute; the caller's own alone, never an address in an answer; no logger
 │   │   │   └── billing.py           # GET /billing, checkout, portal, the Stripe webhook; never imports stripe itself
 │   │   ├── services/        # logic the routers and the worker share
 │   │   │   ├── __init__.py    # empty package marker
 │   │   │   ├── account_deletion.py # the deletion contract: close_billing (Stripe first), delete_account (every leg, never commits)
+│   │   │   ├── alert_devices.py # the devices alerts go to and what ends one: one address one person, ten a person; no logger
+│   │   │   ├── alert_events.py # one row for something that may be told of, naming what and never who, in the act's transaction; it never fails the act
+│   │   │   ├── alerts.py      # worker-only: who hears of each event, asked at sending by the API's own rules; the waits, the words, the sending, the clearing
+│   │   │   ├── audience.py    # who sees what, as SQL, asked by the routers and the worker: visible_media, moderates, who runs and who is in a group
 │   │   │   ├── billing.py     # THE one module that imports stripe: sessions, fetch-and-upsert, close_customer; stripe logger at WARNING
+│   │   │   ├── chat_news.py   # what is new to one reader, a message or a photo: the dots, the counts, where a chat opens, and what alerts
 │   │   │   ├── chat_reading.py # how far a person has read: mark_read, and end_chat_access, the one function every path that ends their reading calls
 │   │   │   ├── chat_timeline.py # what a group's chat shows of its gatherings, as SQL: who can read, hidden then and now, read in either; every subquery correlated by name
 │   │   │   ├── chat_typing.py # who is typing: a store in memory, read for six seconds; one process, no row, no line
@@ -3887,13 +3973,14 @@ covey-keep/            # the code root (this repo)
 │   │       ├── rsvp.py         # RSVP and RSVPCompanion (names, not people)
 │   │       ├── media.py        # Media (a photograph and its job), MediaDerivative (one row per layer, no state of its own), MediaTag
 │   │       ├── cover_image.py  # CoverImage: one uploaded cover and its job — a sibling of Media, never a kind of it; no key column
-│   │       ├── billing.py      # BillingCustomer and Subscription; no allowance column and no is-paid boolean, ever
+│   │       ├── alert.py        # Alerts: devices, choices, muted chats, waiting events, what was settled, the waits; no words, no names
+│       ├── billing.py      # BillingCustomer and Subscription; no allowance column and no is-paid boolean, ever
 │   │       ├── consent.py      # ConsentRecord
 │   │       ├── attendance.py   # AttendanceRecord: who was actually there
 │   │       ├── items.py        # ItemSlot and ItemClaim: what to bring to a date
 │   │       ├── post.py         # Post (a message or the chat's own line; removal, reaction, hidden stamps), PostReaction, ChatReadPosition (a message's or a photo's place), ChatTimeline
 │   │       └── next_step.py    # the next-step suggestion tables
-│   ├── alembic/             # migrations; head 0046, applied by the API's pre-deploy step alone
+│   ├── alembic/             # migrations; head 0047, applied by the API's pre-deploy step alone
 │   │   ├── README         # Alembic's stock note
 │   │   ├── env.py         # the async env, its engine hiding parameters; fileConfig keeps app loggers enabled; no include_object hook
 │   │   ├── script.py.mako # a new migration's template
@@ -3943,10 +4030,12 @@ covey-keep/            # the code root (this repo)
 │   │       ├── 0043_media_backed_up_at.py # media.backed_up_at: when a photo's backup was written, nothing backfilled (CK-114)
 │   │       ├── 0044_a_sign_in_code_on_the_sign_in_record.py # magic_link_tokens.code_hash and code_attempts, nothing backfilled (CK-115)
 │   │       ├── 0045_a_groups_past_messages_opened_to_its_members.py # groups.chat_history_opened_at and _by_person_id, two post_kind labels (CK-116)
-│   │       └── 0046_a_message_keeps_whether_its_gathering_was_hidden.py # posts.hidden_when_sent, gatherings.shown_again_at, chat_timeline (CK-117)
+│   │       ├── 0046_a_message_keeps_whether_its_gathering_was_hidden.py # posts.hidden_when_sent, gatherings.shown_again_at, chat_timeline (CK-117)
+│   │       └── 0047_alerts.py # alert_devices, alert_settings, chat_mutes, alert_events, alert_settled, alert_holds (CK-119)
 │   ├── scripts/             # operator scripts, run from backend/
-│   │   ├── verify_schema.py         # the read-only verifier: head 0046, 545 assertions; run after every migration on Render
+│   │   ├── verify_schema.py         # the read-only verifier: head 0047, 592 assertions; run after every migration on Render
 │   │   ├── invite_first_account.py  # the first account's invitation: one row on a y, refused once a real account exists; run once at the cutover
+│   │   ├── make_alert_keys.py       # one deploy's pair for alerts: prints the public half, the private half to the clipboard alone; no settings, no network
 │   │   ├── restore_from_backup.py   # the photo backup's check and restore, in a worker's Shell: --check changes nothing; --apply asks once
 │   │   ├── verify_email_delivery.py # sends one message, no link, to an inbox the operator types; run from the Render Web Shell after a key or DNS change
 │   │   └── verify_r2_credentials.py # proves the R2 credential split against live R2 (one generated object); run from the Render Web Shell
@@ -3961,6 +4050,8 @@ covey-keep/            # the code root (this repo)
 │       │       └── make_fixtures.py # regenerates the four fixtures
 │       ├── test_account_deletion.py      # deleting an account through its link: anonymization, retained contributions, every leg; the helper
 │       ├── test_account_deletion_link.py # the ask, its email and fragment, the preview, the confirm, the email change's void, 0041, the verifier
+│       ├── test_alert_devices.py        # the routes by seat, the hosts, one address one person, what ends a device, off and on at boot, 0047, the verifier
+│       ├── test_alerts.py               # who hears of each kind and who never does, once, the waits, hidden, the words, retries, the claim
 │       ├── test_auth.py                  # magic-link sign-in, ToS versions, rate limits
 │       ├── test_backup.py                # the photo backup: the bucket, the key, before ready, the pass, deleted with its photo, both races
 │       ├── test_billing.py               # paid plans, offline: allowance, config shapes, checkout, portal, webhook, deletion's Stripe leg
@@ -4020,6 +4111,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_production_blueprint.py  # production's blueprint: names, main, values, boot; internal connections; the backup the workers' alone
 │       ├── test_profile.py               # GET and PATCH /me/profile
 │       ├── test_publication.py           # the publication ladder, pure
+│       ├── test_push.py                 # one alert to one device: each standard's own example, the hosts, no redirect, an answer's outcome, nothing secret in an error
 │       ├── test_r2_endpoint.py           # the R2 endpoint at boot: a measured corpus, never looser than botocore, the message, the Shell check, the scripts
 │       ├── test_race_backstops.py        # race backstops that survive their own rollback (staged races; the competitor bounded, and the places route's two held behind its lock)
 │       ├── test_refusals.py              # a refusal never carries the value it refused, and one that can't be written back is a 422 that prints nothing

@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide: history (moved from `CLAUDE.md`)
 
-**Version:** 1.37.0
-**Last Updated:** 2026-12-26
+**Version:** 1.38.0
+**Last Updated:** 2026-12-28
 **Source:** Moved from the code-root `CLAUDE.md` v1.87.0 (`23bc47d`) at its 1.88.0 (2026-10-28) — the sixth doc audit's condensing proposal (Hub `covey-keep/audits/2026-10-28-doc-audit.md` 1.2.0 §19), applied at Steven's go. The `**Source:**` line and 87 changelog entries — versions 1.84.0 down to 1.0.0 (2026-10-25 back to 2026-08-17) — moved here byte for byte and in their original order.
 **Audience:** Any session that needs why the code-root `CLAUDE.md` changed, and when. Not auto-loaded: Claude Code loads `CLAUDE.md` alone.
 
 **Changelog:**
+- **1.38.0** (2026-12-28): Two sections appended at the code-root `CLAUDE.md` 1.156.0 (Phase CK-119): under its rule 1 — the changelog keeps its newest four entries — the entry 1.153.3 (2026-12-26, CK-116.1's third commit), as it stood in v1.155.0; and the Deploys bullet on version 10 of the terms, as it stood in v1.155.0, before 1.156.0 rewrote it to say version 11 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version and date lines and the two section headings are new.
 - **1.37.0** (2026-12-26): One section appended at the code-root `CLAUDE.md` 1.155.0 (Phase CK-118), under its rule 1 — the changelog keeps its newest four entries: the entry 1.153.2 (2026-12-26, CK-116.1's second commit), as it stood in v1.154.0. Verbatim; above it only this entry, the version line and the section heading are new.
 - **1.36.0** (2026-12-26): Five sections appended at the code-root `CLAUDE.md` 1.154.0 (Phase CK-117), under its rule 1 — the changelog keeps its newest four entries: the entries 1.151.1 (2026-12-23, CK-115's fix-up), 1.151.2 (2026-12-24, CK-115's push), 1.152.0 (2026-12-24, Phase CK-115.1), 1.153.0 (2026-12-24, Phase CK-116) and 1.153.1 (2026-12-25, Phase CK-116.1), as they stood in v1.153.4, five because 1.153.1 to 1.153.4, patches, moved none. Verbatim; above them only this entry, the version and date lines and the five section headings are new.
 - **1.35.0** (2026-12-24): Two sections appended at the code-root `CLAUDE.md` 1.153.0 (Phase CK-116): under its rule 1 — the changelog keeps its newest four entries — the entry 1.151.0 (2026-12-23, Phase CK-115), as it stood in v1.152.0; and the Deploys bullet on version 9, as it stood in v1.152.0, before 1.153.0 rewrote it to say version 10 under its rule 2, the 1.89.0 method. Verbatim; above them only this entry, the version and date lines, the paragraph saying what the Deploys bullet held and the two section headings are new.
@@ -1592,3 +1593,52 @@ What 1.153.0 rewrote: the drafts' versions and commit, the number on both sides,
 ## Changelog entry 1.153.2, as it stood in `CLAUDE.md` v1.154.0
 
 - **1.153.2** (2026-12-26): CK-116.1's second commit — **a holiday table is the middle picture on sign-in** — Steven's picture of 2026-12-26 in place of the AI-generated picnic. A patch, so no entry moves. `public/img/holiday-table-print.webp` (576 by 864, 52 KB, in place of `family-picnic-print.webp`'s 174 KB), its edges darkened in the file and the food left lit, so no colour is named and no style changed; `components/AuthArt.tsx` names it, and `styles/look.test.tsx`'s list with it. **2270 frontend tests in 107 files**, as before. The image's script: `D:\projects\temp\look-options\pic.py`.
+
+## Changelog entry 1.153.3, as it stood in `CLAUDE.md` v1.155.0
+
+- **1.153.3** (2026-12-26): CK-116.1's third commit — **the sign-in pictures wear the app's own mat** — at Steven's asking of 2026-12-26. A patch, so no entry moves. `App.css`'s `.print` takes `var(--mat)`, 4px, at every width, in place of 6px and, from 900px, 10px; its corner 8px and the picture's that less the mat. Pinned in the mat's test in `styles/look.test.tsx`. **2270 frontend tests in 107 files**, as before.
+
+## The Deploys bullet on version 10 of the terms, as it stood in `CLAUDE.md` v1.155.0
+
+- The published terms, and asking again (CK-112; version 10 since CK-116):
+  **the Terms of Service at `/tos` and the Privacy
+  Policy at `/privacy`, accepted with one checkbox, and every account whose
+  newest acceptance is older asked again after sign-in** (Steven's approvals
+  of 2026-12-09, 2026-12-10, 2026-12-22 and 2026-12-24; Hub `decisions/2026-08-31-private-alpha-scope.md`
+  §3.1 and §4). **The pages** are the Hub drafts
+  `legal-drafts/terms-of-service-draft.md` 0.14.0 and
+  `privacy-policy-draft.md` 0.15.0 at `be6beb2` — version 10, version 9's text
+  with a group's past messages — from the first section
+  to the last line, word for word; the operator is Paper Goose Co, LLC, doing
+  business as CoveyKeep; the effective date, December 24, 2026, is
+  `lib/terms.ts::TERMS_EFFECTIVE`; the checkbox reads *I'm 18 or older, I
+  agree to the Terms of Service, and I've read the Privacy Policy.*
+  (`components/TermsLabel.tsx`). **`TOS_VERSION` is 10** on both sides, its
+  backend home `app/api/deps.py`; the validator still
+  `1 <= value <= TOS_VERSION`. **The gate**: `get_auth_context` refuses a
+  person whose newest acceptance is not 10 with 403 `terms_not_accepted`,
+  after the 401s and after the slide, the newest read in the statement that
+  loads the person, so no request gains a statement;
+  `get_auth_context_before_terms` serves exactly seven routes — `GET
+  /auth/me`, `POST /auth/logout`, `POST /me/terms-acceptance`, `POST
+  /me/account-deletion`, `GET /gatherings`, `GET /gatherings/{id}/media` and
+  `POST /gatherings/{id}/media/downloads` — and
+  `tests/test_terms_acceptance.py` enumerates every route, so another is a
+  decision. **Accepting**: `POST /me/terms-acceptance` with `{"version": 10}`,
+  a strict integer, one row when the newest is older and nothing when
+  current, 204; a sign-in whose link carried a newer version than the
+  person's newest writes it too. `/auth/me` carries `terms_current`. **The
+  screen** (`components/TermsScreen.tsx`): `RequireAuth` draws it in place
+  of every signed-in page while `terms_current` is exactly false — accept,
+  or download the photos you can see (the grid's run, one copy in
+  `components/useDownloadRun.ts`), ask for the deletion link, or sign out —
+  and the three invitation landings draw it first, their tokens kept; the
+  first-load time zone capture waits for it. **After CK-116's push every dev
+  account meets the screen at its next visit, and after its merge every
+  production account**: every one accepted 1 to 9. **The deploy window**:
+  a new bundle on the old API shows no screen to an account at 9, and its
+  sign-in sends 10, a 422 until Render is live; an old bundle on the new API
+  is refused 403 on nearly every request until the update notice's Reload,
+  and its sign-in sends 9, recorded truly. Detail:
+  `reference/backend/api-reference.md` 1.63.0;
+  `reference/frontend/components.md` 1.74.0, the terms convention.
