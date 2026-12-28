@@ -21,7 +21,6 @@ import {
   choose,
   FIRST_QUIET_HOURS,
   FROM,
-  HOME_SCREEN_LINE,
   homeScreenHeading,
   KIND_LABELS,
   KINDS,
@@ -41,6 +40,7 @@ import {
   type Alerts,
   type QuietHours,
 } from '../lib/alerts'
+import { HomeScreenSteps } from './HomeScreenSteps'
 import { useFocusRequest, useRefMap } from './useFocusRequest'
 
 const SAVE_AFTER_MS = 700
@@ -152,9 +152,9 @@ function Settings({ alerts, section }: { alerts: Alerts; section: React.RefObjec
         row('words', SHOW_WORDS, device.shows_words, () => showWords(!device.shows_words), SHOW_WORDS_HINT)}
       {can === 'refused' && <p role="status">{REFUSED_LINE}</p>}
       {can === 'homeScreen' && (
-        <div>
+        <div className="you-alert-steps">
           <h3>{homeScreenHeading(homeScreenDevice())}</h3>
-          <p>{HOME_SCREEN_LINE}</p>
+          <HomeScreenSteps />
         </div>
       )}
       <div className="you-alert-kinds">

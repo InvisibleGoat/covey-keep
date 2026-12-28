@@ -16,7 +16,6 @@ import {
   ASK_HEADING,
   ASK_LINE,
   changeLine,
-  HOME_SCREEN_LINE,
   homeScreenHeading,
   NOT_NOW,
   REFUSED_LINE,
@@ -24,6 +23,7 @@ import {
   turnOnHere,
   useAlerts,
 } from '../lib/alerts'
+import { HomeScreenSteps } from './HomeScreenSteps'
 import { useFocusRequest } from './useFocusRequest'
 
 export function AlertsCard({ onGone }: { onGone: () => void }) {
@@ -71,8 +71,10 @@ export function AlertsCard({ onGone }: { onGone: () => void }) {
       <h2 id={headingId}>{can === 'homeScreen' ? homeScreenHeading(homeScreenDevice()) : ASK_HEADING}</h2>
       {refused ? (
         <p role="alert">{REFUSED_LINE}</p>
+      ) : can === 'homeScreen' ? (
+        <HomeScreenSteps />
       ) : (
-        <p>{can === 'homeScreen' ? HOME_SCREEN_LINE : ASK_LINE}</p>
+        <p>{ASK_LINE}</p>
       )}
       <div className="alerts-card-acts">
         {can === 'can' && !refused && (

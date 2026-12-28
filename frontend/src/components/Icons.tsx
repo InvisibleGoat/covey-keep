@@ -36,6 +36,9 @@ export type IconName =
   | 'download'
   | 'bell'
   | 'bellOff'
+  | 'share'
+  | 'addToHome'
+  | 'dots'
 
 const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
   groups: {
@@ -205,6 +208,25 @@ const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
       </>
     ),
   },
+  // The three marks an iPhone and an iPad draw on the buttons the Home Screen
+  // steps name: Share, Add to Home Screen, and the three dots Share can be behind.
+  share: {
+    paths: (
+      <>
+        <path d="M12 15V3.5M8.2 7 12 3.2 15.8 7" />
+        <path d="M8.5 10.5H7a2 2 0 0 0-2 2V19a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-6.5a2 2 0 0 0-2-2h-1.5" />
+      </>
+    ),
+  },
+  addToHome: {
+    paths: (
+      <>
+        <rect x="4" y="4" width="16" height="16" rx="4" />
+        <path d="M12 8.5v7M8.5 12h7" />
+      </>
+    ),
+  },
+  dots: { paths: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" />, width: 3 },
   // The switch's Cards (CK-91; the mockup's `cards`).
   cards: {
     paths: (

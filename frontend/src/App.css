@@ -3615,6 +3615,88 @@ body.menu-open {
   max-width: 62ch;
 }
 
+/* The Home Screen steps, there and on You: a tinted panel, a numbered mark a
+   step with an arrow down to the next, and what to press in the accent. */
+.steps {
+  display: grid;
+  gap: 1.125rem;
+  max-width: 62ch;
+  margin: 0;
+  padding: 1rem;
+  border-radius: 12px;
+  background: var(--ck-tint);
+  list-style: none;
+  counter-reset: step;
+}
+
+.steps li {
+  position: relative;
+  min-height: 1.75rem;
+  padding: 0.125rem 0 0 2.625rem;
+  counter-increment: step;
+}
+
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 50%;
+  background: var(--pg-events-accent);
+  color: var(--pg-events-accent-ink);
+  font-size: 0.875rem;
+  font-weight: 700;
+}
+
+.steps li:not(:last-child)::after {
+  content: '↓' / '';
+  position: absolute;
+  top: calc(1.75rem + (100% - 1.75rem + 1.125rem) / 2);
+  left: 0;
+  width: 1.75rem;
+  color: var(--ck-active-ink);
+  font-size: 1.25rem;
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  transform: translateY(-50%);
+}
+
+.steps .step-key {
+  color: var(--ck-active-ink);
+  font-weight: 700;
+}
+
+.steps .ico {
+  width: 1.25rem;
+  height: 1.25rem;
+  margin-right: 0.25rem;
+  vertical-align: -0.25rem;
+}
+
+.steps em .ico {
+  margin: 0;
+}
+
+.steps em {
+  display: block;
+  color: var(--ck-muted);
+  font-size: 0.875rem;
+}
+
+.you-alert-steps {
+  display: grid;
+  gap: 0.75rem;
+}
+
+.you-alert-steps > * {
+  margin: 0;
+}
+
 .alerts-card-acts {
   display: flex;
   flex-wrap: wrap;

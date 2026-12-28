@@ -41,6 +41,14 @@ const UNREACHABLE = "⚠ Couldn't reach the server. Check your connection and tr
 const REFUSED = "Alerts are blocked for CoveyKeep in this device's settings. Allow them there, then come back."
 const MUTED = 'Alerts are muted. Nobody else can see this.'
 
+const HOME_SCREEN_STEPS = [
+  "Press Share. Don't see it? Press the three dots first.",
+  'Press Add to Home Screen, then Add. Don\'t see it? Scroll down.',
+  'Open CoveyKeep from your Home Screen and sign in with the 6-digit code from your email.',
+  'Press Turn on alerts.',
+]
+const HOME_SCREEN_KEYS = ['Share', 'the three dots', 'Add to Home Screen', 'Add', 'Home Screen', '6-digit code', 'Turn on alerts']
+
 const card = () => screen.queryByRole('region', { name: /^Get alerts on/ })
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
 const switchOf = (name: string) => screen.getByRole<HTMLButtonElement>('switch', { name })
@@ -183,9 +191,9 @@ describe('the card on Groups', () => {
     stubDevice(IPHONE, 5)
     await openAt('/groups', 'Groups')
     expect(within(card()!).getByRole('heading', { level: 2 }).textContent).toBe('Get alerts on your iPhone')
-    expect(card()!.querySelector('p')?.textContent).toBe(
-      'Add CoveyKeep to your Home Screen first: press Share, then Add to Home Screen. Open it from there, sign in, and turn on alerts.',
-    )
+    expect(card()!.querySelector('p')?.textContent).toBe('Add CoveyKeep to your Home Screen first:')
+    expect(within(card()!).getAllByRole('listitem').map((one) => one.textContent)).toEqual(HOME_SCREEN_STEPS)
+    expect([...card()!.querySelectorAll('.step-key')].map((one) => one.textContent)).toEqual(HOME_SCREEN_KEYS)
     expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Not now'])
     cleanup()
     stubDevice(IPAD, 5)
@@ -363,7 +371,8 @@ describe('You → Alerts', () => {
     haveAlerts()
     stubDevice(IPHONE, 5)
     await openAt('/you', 'You')
-    expect(screen.getByRole('heading', { level: 3, name: 'Get alerts on your iPhone' })).toBeTruthy()
+    const steps = screen.getByRole('heading', { level: 3, name: 'Get alerts on your iPhone' }).parentElement!
+    expect(within(steps).getAllByRole('listitem').map((one) => one.textContent)).toEqual(HOME_SCREEN_STEPS)
     expect(screen.queryByRole('switch', { name: 'On this device' })).toBeNull()
     expect(on('Messages')).toBe('true')
     cleanup()

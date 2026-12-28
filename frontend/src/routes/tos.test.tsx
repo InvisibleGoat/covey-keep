@@ -289,7 +289,7 @@ test("the last line is the effective date and the version, in the draft's form",
   // The day of the commit that publishes the version, the one value the draft
   // left. Version 11's is the day of CK-119's commit. THE PIN MOVED, with its
   // reason: version 10's was December 24, 2026.
-  expect(TERMS_EFFECTIVE).toBe('December 27, 2026')
+  expect(TERMS_EFFECTIVE).toBe('December 28, 2026')
   const paragraphs = text().querySelectorAll('p')
   expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 11`)
 })

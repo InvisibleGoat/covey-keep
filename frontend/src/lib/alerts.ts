@@ -224,7 +224,17 @@ export const NOT_NOW = 'Not now'
 export function homeScreenHeading(device: 'iPhone' | 'iPad'): string {
   return `Get alerts on your ${device}`
 }
-export const HOME_SCREEN_LINE = `Add ${PRODUCT_NAME} to your Home Screen first: press Share, then Add to Home Screen. Open it from there, sign in, and turn on alerts.`
+// The steps beneath it, components/HomeScreenSteps.tsx's: what to press stands
+// out, and a hint says what to do where it can't be seen.
+export const HOME_SCREEN_LINE = `Add ${PRODUCT_NAME} to your Home Screen first:`
+export const SHARE = 'Share'
+// The three dots are drawn, and said to who can't see them.
+export const SHARE_HINT = ["Don't see it? Press", 'the three dots', 'first.'] as const
+export const ADD_TO_HOME_SCREEN = 'Add to Home Screen'
+export const ADD = 'Add'
+export const ADD_HINT = "Don't see it? Scroll down."
+export const HOME_SCREEN = 'Home Screen'
+export const CODE = '6-digit code'
 
 export const REFUSED_LINE = `Alerts are blocked for ${PRODUCT_NAME} in this device's settings. Allow them there, then come back.`
 
