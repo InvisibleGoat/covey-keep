@@ -1,7 +1,7 @@
 // How to add the app to an iPhone's or an iPad's Home Screen, the only place
 // alerts can work there (CK-119): four numbered steps to follow at a glance, what
 // to press in the accent with the mark the device draws on it. One copy, for the
-// card on Groups and for You → Alerts.
+// card on Groups and for You → Alerts. More detailed instructions open beneath.
 //
 // The code and not the email's link: a link opens the browser, never the app on
 // the Home Screen, which has a sign-in of its own.
@@ -18,6 +18,7 @@ import {
   SHARE_HINT,
   TURN_ON,
 } from '../lib/alerts'
+import { DetailedSteps } from './DetailedSteps'
 import { Icon, type IconName } from './Icons'
 
 function Key({ icon, children }: { icon?: IconName; children: ReactNode }) {
@@ -29,7 +30,8 @@ function Key({ icon, children }: { icon?: IconName; children: ReactNode }) {
   )
 }
 
-export function HomeScreenSteps() {
+// `level` is the detailed steps' headings'.
+export function HomeScreenSteps({ level }: { level?: 3 | 4 }) {
   return (
     <>
       <p>{HOME_SCREEN_LINE}</p>
@@ -55,6 +57,7 @@ export function HomeScreenSteps() {
           Press <Key icon="bell">{TURN_ON}</Key>.
         </li>
       </ol>
+      <DetailedSteps from="homeScreen" level={level} />
     </>
   )
 }

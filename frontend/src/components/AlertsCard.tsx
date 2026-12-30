@@ -23,6 +23,7 @@ import {
   turnOnHere,
   useAlerts,
 } from '../lib/alerts'
+import { DetailedSteps } from './DetailedSteps'
 import { HomeScreenSteps } from './HomeScreenSteps'
 import { useFocusRequest } from './useFocusRequest'
 
@@ -107,6 +108,7 @@ export function AlertsCard({ onGone }: { onGone: () => void }) {
           {changeLine(problem)}
         </p>
       )}
+      {can === 'can' && <DetailedSteps key={refused ? 'blocked' : 'groups'} from={refused ? 'blocked' : 'groups'} />}
     </section>
   )
 }

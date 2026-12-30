@@ -16,7 +16,7 @@
 // the address and takes away what is still on the screen.
 //
 // Every line of copy is here, the approved words (Steven, 2026-12-26) as
-// written. Nothing is logged, and no address is kept, shown or said.
+// written, but for the detailed steps', which are lib/alertSteps.ts's. Nothing is logged, and no address is kept, shown or said.
 import { useSyncExternalStore } from 'react'
 import type { Person } from '../auth/context'
 import { PRODUCT_NAME } from '../brand'

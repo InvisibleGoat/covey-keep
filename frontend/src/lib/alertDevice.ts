@@ -62,6 +62,53 @@ export function homeScreenDevice(): 'iPhone' | 'iPad' {
   return appleDevice() ?? 'iPhone'
 }
 
+// Which browser this is, as far as it says, for the detailed steps
+// (lib/alertSteps.ts): what a person has to look for differs in each. A guess
+// from what the browser calls itself, so every step also says what to do where
+// the screen looks different.
+//
+// Safari moved Share twice: behind three dots in 26, and behind three short
+// lines in 27. Its own version is read, never the system's, which it no longer
+// says truly.
+export type Browser =
+  | 'safariLines'
+  | 'safariDots'
+  | 'safariShare'
+  | 'safariIPad'
+  | 'chromeApple'
+  | 'otherApple'
+  | 'homeScreenApple'
+  | 'chromeAndroid'
+  | 'samsung'
+  | 'otherAndroid'
+  | 'homeScreenAndroid'
+  | 'computer'
+
+export function browserHere(): Browser {
+  const { userAgent } = navigator
+  const apple = appleDevice()
+  if (apple !== null) {
+    if (fromTheHomeScreen()) return 'homeScreenApple'
+    if (/CriOS\//.test(userAgent)) return 'chromeApple'
+    // Safari alone gives a version and names nothing else; a page opened inside
+    // another app gives none.
+    const version = /Version\/(\d+)/.exec(userAgent)
+    if (version === null || /FxiOS|EdgiOS|OPiOS|OPT\/|GSA\/|DuckDuckGo|YaBrowser|FBA[NV]|Instagram/.test(userAgent)) {
+      return 'otherApple'
+    }
+    if (apple === 'iPad') return 'safariIPad'
+    const major = Number(version[1])
+    return major >= 27 ? 'safariLines' : major === 26 ? 'safariDots' : 'safariShare'
+  }
+  if (/Android/.test(userAgent)) {
+    if (fromTheHomeScreen()) return 'homeScreenAndroid'
+    if (/SamsungBrowser\//.test(userAgent)) return 'samsung'
+    if (/Firefox\/|EdgA\/|OPR\//.test(userAgent)) return 'otherAndroid'
+    return /Chrome\//.test(userAgent) ? 'chromeAndroid' : 'otherAndroid'
+  }
+  return 'computer'
+}
+
 export type Subscription = PushSubscription
 
 // How long a first visit's worker has to be ready before a press gives up.

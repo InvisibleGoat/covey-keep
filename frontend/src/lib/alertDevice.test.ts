@@ -4,14 +4,17 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import {
   ALERTS_KEY,
+  ANDROID,
   IPAD,
   IPHONE,
+  IPHONE_27,
   OTHER_KEY,
   stubDevice,
   stubPush,
   unstubPush,
 } from '../test-support/push'
 import {
+  browserHere,
   deviceCan,
   forgetHere,
   givenAddress,
@@ -61,6 +64,36 @@ describe('what this device can do', () => {
 
   test('any other browser without them has nothing to offer', () => {
     expect(deviceCan()).toBe('cannot')
+  })
+})
+
+describe('which browser this is', () => {
+  const inApp = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+  test.each([
+    ['Safari 27 on an iPhone', IPHONE_27, 'safariLines'],
+    ['Safari 26', IPHONE, 'safariDots'],
+    ['Safari 18', IPHONE.replace('Version/26.1', 'Version/18.6'), 'safariShare'],
+    ['Safari on an iPad', IPAD, 'safariIPad'],
+    ['Chrome on an iPhone', IPHONE.replace('Version/26.1', 'CriOS/143.0.0.0'), 'chromeApple'],
+    ['Firefox on an iPhone', IPHONE.replace('Version/26.1', 'FxiOS/145.0'), 'otherApple'],
+    ['another app’s own browser', inApp, 'otherApple'],
+    ['Chrome on Android', ANDROID, 'chromeAndroid'],
+    ['Samsung Internet', ANDROID.replace('Chrome/', 'SamsungBrowser/29.0 Chrome/'), 'samsung'],
+    ['Edge on Android', `${ANDROID} EdgA/143.0.0.0`, 'otherAndroid'],
+    ['Firefox on Android', 'Mozilla/5.0 (Android 16; Mobile; rv:145.0) Gecko/145.0 Firefox/145.0', 'otherAndroid'],
+  ])('%s', (_, userAgent, browser) => {
+    stubDevice(userAgent, 5)
+    expect(browserHere()).toBe(browser)
+  })
+
+  test('a computer, a Mac among them, and the app opened from a Home Screen', () => {
+    stubDevice(IPAD, 0)
+    expect(browserHere()).toBe('computer')
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(display-mode: standalone)' }))
+    stubDevice(IPHONE_27, 5)
+    expect(browserHere()).toBe('homeScreenApple')
+    stubDevice(ANDROID, 5)
+    expect(browserHere()).toBe('homeScreenAndroid')
   })
 })
 

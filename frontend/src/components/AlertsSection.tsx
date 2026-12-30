@@ -40,6 +40,7 @@ import {
   type Alerts,
   type QuietHours,
 } from '../lib/alerts'
+import { DetailedSteps } from './DetailedSteps'
 import { HomeScreenSteps } from './HomeScreenSteps'
 import { useFocusRequest, useRefMap } from './useFocusRequest'
 
@@ -147,14 +148,16 @@ function Settings({ alerts, section }: { alerts: Alerts; section: React.RefObjec
     <>
       {can === 'can' &&
         row('device', ON_THIS_DEVICE, device.on, () => (device.on ? turnOffHere() : turnOnHere(alerts.public_key)))}
+      {can === 'can' && !device.on && <DetailedSteps from="you" />}
       {can === 'can' &&
         device.on &&
         row('words', SHOW_WORDS, device.shows_words, () => showWords(!device.shows_words), SHOW_WORDS_HINT)}
       {can === 'refused' && <p role="status">{REFUSED_LINE}</p>}
+      {can === 'refused' && <DetailedSteps from="blocked" />}
       {can === 'homeScreen' && (
         <div className="you-alert-steps">
           <h3>{homeScreenHeading(homeScreenDevice())}</h3>
-          <HomeScreenSteps />
+          <HomeScreenSteps level={4} />
         </div>
       )}
       <div className="you-alert-kinds">

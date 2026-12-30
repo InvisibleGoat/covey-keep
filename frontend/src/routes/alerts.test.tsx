@@ -28,8 +28,10 @@ import {
 import { dropFocusToBody, gate, pressHeld } from '../test-support/focus'
 import {
   ALERTS_KEY,
+  ANDROID,
   IPAD,
   IPHONE,
+  IPHONE_27,
   OTHER_KEY,
   stubDevice,
   stubPush,
@@ -48,6 +50,9 @@ const HOME_SCREEN_STEPS = [
   'Press Turn on alerts.',
 ]
 const HOME_SCREEN_KEYS = ['Share', 'the three dots', 'Add to Home Screen', 'Add', 'Home Screen', '6-digit code', 'Turn on alerts']
+
+const MORE = 'More detailed instructions'
+const parts = () => [...document.querySelectorAll('.detail-parts > :is(h3, h4)')].map((one) => one.textContent)
 
 const card = () => screen.queryByRole('region', { name: /^Get alerts on/ })
 const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name })
@@ -104,7 +109,7 @@ describe('the card on Groups', () => {
     expect(card()!.querySelector('p')?.textContent).toBe(
       'Hear about new messages, photos and invitations. An alert says where and who, not what a message says, unless you choose that.',
     )
-    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Turn on alerts', 'Not now'])
+    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Turn on alerts', 'Not now', MORE])
     // Moved about, and read again: still nothing asked.
     await go('/gatherings')
     await quiet()
@@ -155,7 +160,7 @@ describe('the card on Groups', () => {
     await openAt('/groups', 'Groups')
     await press(button('Turn on alerts'))
     expect(within(card()!).getByRole('alert').textContent).toBe(REFUSED)
-    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Not now'])
+    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Not now', MORE])
     expect(document.activeElement).toBe(button('Not now'))
     expect(writes()).toEqual([])
   })
@@ -194,7 +199,7 @@ describe('the card on Groups', () => {
     expect(card()!.querySelector('p')?.textContent).toBe('Add CoveyKeep to your Home Screen first:')
     expect(within(card()!).getAllByRole('listitem').map((one) => one.textContent)).toEqual(HOME_SCREEN_STEPS)
     expect([...card()!.querySelectorAll('.step-key')].map((one) => one.textContent)).toEqual(HOME_SCREEN_KEYS)
-    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual(['Not now'])
+    expect(within(card()!).getAllByRole('button').map((one) => one.textContent)).toEqual([MORE, 'Not now'])
     cleanup()
     stubDevice(IPAD, 5)
     await openAt('/groups', 'Groups')
@@ -230,6 +235,76 @@ describe('the card on Groups', () => {
     expect(card()).not.toBeNull()
     await press(button('Not now'))
     expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'No groups yet' }))
+  })
+})
+
+describe('More detailed instructions', () => {
+  test('closed at first; a press opens the steps for this iPhone and another puts them away, the short ones as they were', async () => {
+    haveAlerts()
+    stubDevice(IPHONE_27, 5)
+    await openAt('/groups', 'Groups')
+    expect(button(MORE).getAttribute('aria-expanded')).toBe('false')
+    expect(parts()).toEqual([])
+    await press(button(MORE))
+    expect(button(MORE).getAttribute('aria-expanded')).toBe('true')
+    expect(document.activeElement).toBe(button(MORE))
+    expect(parts()).toEqual([
+      'Put CoveyKeep on your Home Screen',
+      'Open CoveyKeep from your Home Screen',
+      'Turn on alerts',
+      "Pressed Don't Allow by mistake?",
+    ])
+    const steps = within(card()!).getAllByRole('listitem').map((one) => one.textContent)
+    expect(steps.slice(0, 4)).toEqual(HOME_SCREEN_STEPS)
+    expect(steps[4]).toContain('Press the three short lines on its left.')
+    // The words' own marks are never shown, and a picture is never read out.
+    expect(card()!.textContent).not.toContain('**')
+    for (const picture of card()!.querySelectorAll('.step-pic')) expect(picture.getAttribute('aria-hidden')).toBe('true')
+    await press(button(MORE))
+    expect(parts()).toEqual([])
+  })
+
+  test('on an Android phone: how to turn them on, and what to do where they are blocked', async () => {
+    haveAlerts()
+    stubDevice(ANDROID, 5)
+    const push = stubPush({ answer: 'denied' })
+    await openAt('/groups', 'Groups')
+    await press(button(MORE))
+    expect(parts()).toEqual([
+      'Turn on alerts',
+      'If alerts are blocked',
+      'Still no alerts?',
+      'Want CoveyKeep beside your other apps?',
+    ])
+    expect(push.ask).not.toHaveBeenCalled()
+    // Told no: closed again, and then what to do about that alone.
+    await press(button('Turn on alerts'))
+    expect(parts()).toEqual([])
+    await press(button(MORE))
+    expect(parts()).toEqual(['If alerts are blocked', 'Still no alerts?'])
+  })
+
+  test('on You: beside the switch while it is off, and where alerts are blocked', async () => {
+    haveAlerts()
+    stubDevice(ANDROID, 5)
+    stubPush()
+    await openAt('/you', 'You')
+    await press(button(MORE))
+    expect(screen.getByRole('region', { name: 'Alerts' }).textContent).toContain('press the switch beside On this device')
+    await press(switchOf('On this device'))
+    expect(screen.queryByRole('button', { name: MORE })).toBeNull()
+    cleanup()
+    stubPush({ permission: 'denied' })
+    await openAt('/you', 'You')
+    await press(button(MORE))
+    expect(parts()).toEqual(['If alerts are blocked', 'Still no alerts?'])
+    cleanup()
+    unstubPush()
+    vi.stubGlobal('PushManager', undefined)
+    stubDevice(IPHONE_27, 5)
+    await openAt('/you', 'You')
+    await press(button(MORE))
+    expect(document.querySelectorAll('.detail-parts > h4')).toHaveLength(4)
   })
 })
 

@@ -3688,6 +3688,133 @@ body.menu-open {
   font-size: 0.875rem;
 }
 
+/* More detailed instructions, beneath: a press opens the parts, each a heading
+   and its own steps, and a small picture of the button a step names. */
+.detail,
+.detail-parts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+/* A web address to type has nowhere to break. */
+.detail-parts .step-key {
+  overflow-wrap: anywhere;
+}
+
+.detail-parts > * {
+  margin: 0;
+}
+
+.detail-parts > * + :is(h3, h4) {
+  margin-top: 0.75rem;
+}
+
+.detail-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 44px;
+  justify-self: start;
+}
+
+.detail-toggle .ico {
+  width: 1.25rem;
+  height: 1.25rem;
+  transition: transform 0.2s;
+}
+
+.detail-toggle[aria-expanded='true'] .ico {
+  transform: rotate(180deg);
+}
+
+.step-pic {
+  display: block;
+  margin: 0.625rem 0;
+  color: var(--pg-text);
+  font-size: 0.875rem;
+  line-height: 1.25;
+}
+
+.step-pic .ico {
+  flex: none;
+  margin: 0;
+}
+
+.pic-bar,
+.pic-row,
+.pic-rounds,
+.pic-answers {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.pic-bar,
+.pic-row,
+.pic-rounds,
+.pic-ask {
+  max-width: 17rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--pg-surface-edge);
+  border-radius: 14px;
+  background: var(--pg-surface);
+}
+
+.pic-bar,
+.pic-rounds {
+  justify-content: space-between;
+}
+
+.pic-address {
+  flex: 1;
+  color: var(--ck-muted);
+  text-align: center;
+}
+
+.pic-ring {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.5rem;
+  border-radius: 10px;
+  outline: 3px solid var(--ck-active-ink);
+  font-weight: 600;
+}
+
+.pic-rounds {
+  gap: 0.5rem;
+}
+
+.pic-rounds .pic-ring {
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.pic-round {
+  display: grid;
+  place-items: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  background: var(--ck-tint);
+}
+
+.pic-ask {
+  display: grid;
+  gap: 0.75rem;
+  text-align: center;
+}
+
+.pic-answers {
+  justify-content: space-around;
+}
+
+.pic-icon {
+  display: block;
+  border-radius: 13px;
+}
+
 .you-alert-steps {
   display: grid;
   gap: 0.75rem;

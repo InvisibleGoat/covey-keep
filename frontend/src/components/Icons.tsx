@@ -39,6 +39,8 @@ export type IconName =
   | 'share'
   | 'addToHome'
   | 'dots'
+  | 'pageMenu'
+  | 'dotsUp'
 
 const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
   groups: {
@@ -227,6 +229,10 @@ const ICONS: Record<IconName, { paths: ReactNode; width?: number }> = {
     ),
   },
   dots: { paths: <path d="M5.5 12h.01M12 12h.01M18.5 12h.01" />, width: 3 },
+  // Two more the detailed steps name: Safari's three short lines, and Chrome's
+  // three dots on an Android phone, one above the other.
+  pageMenu: { paths: <path d="M4 7h16M4 12h16M4 17h9" />, width: 2 },
+  dotsUp: { paths: <path d="M12 5.5h.01M12 12h.01M12 18.5h.01" />, width: 3 },
   // The switch's Cards (CK-91; the mockup's `cards`).
   cards: {
     paths: (
