@@ -30,6 +30,16 @@ function Key({ icon, children }: { icon?: IconName; children: ReactNode }) {
   )
 }
 
+// A mark alone, its name for who can't see it.
+function Mark({ icon, children }: { icon: IconName; children: ReactNode }) {
+  return (
+    <strong className="step-key">
+      <Icon name={icon} />
+      <span className="visually-hidden">{children}</span>
+    </strong>
+  )
+}
+
 // `level` is the detailed steps' headings'.
 export function HomeScreenSteps({ level }: { level?: 3 | 4 }) {
   return (
@@ -39,12 +49,8 @@ export function HomeScreenSteps({ level }: { level?: 3 | 4 }) {
         <li>
           Press <Key icon="share">{SHARE}</Key>.{' '}
           <em>
-            {SHARE_HINT[0]}{' '}
-            <strong className="step-key">
-              <Icon name="dots" />
-              <span className="visually-hidden">{SHARE_HINT[1]}</span>
-            </strong>{' '}
-            {SHARE_HINT[2]}
+            {SHARE_HINT[0]} <Mark icon="pageMenu">{SHARE_HINT[1]}</Mark> {SHARE_HINT[2]}{' '}
+            <Mark icon="dots">{SHARE_HINT[3]}</Mark> {SHARE_HINT[4]}
           </em>
         </li>
         <li>

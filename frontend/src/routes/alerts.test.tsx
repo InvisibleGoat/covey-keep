@@ -44,12 +44,12 @@ const REFUSED = "Alerts are blocked for CoveyKeep in this device's settings. All
 const MUTED = 'Alerts are muted. Nobody else can see this.'
 
 const HOME_SCREEN_STEPS = [
-  "Press Share. Don't see it? Press the three dots first.",
+  "Press Share. Don't see it? Press the three short lines or the three dots beside the web address first.",
   'Press Add to Home Screen, then Add. Don\'t see it? Scroll down.',
   'Open CoveyKeep from your Home Screen and sign in with the 6-digit code from your email.',
   'Press Turn on alerts.',
 ]
-const HOME_SCREEN_KEYS = ['Share', 'the three dots', 'Add to Home Screen', 'Add', 'Home Screen', '6-digit code', 'Turn on alerts']
+const HOME_SCREEN_KEYS = ['Share', 'the three short lines', 'the three dots', 'Add to Home Screen', 'Add', 'Home Screen', '6-digit code', 'Turn on alerts']
 
 const MORE = 'More detailed instructions'
 const parts = () => [...document.querySelectorAll('.detail-parts > :is(h3, h4)')].map((one) => one.textContent)

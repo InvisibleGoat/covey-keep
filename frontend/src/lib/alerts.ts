@@ -15,8 +15,9 @@
 // off. A session that ends — a sign-out, or one the server ended — lets go of
 // the address and takes away what is still on the screen.
 //
-// Every line of copy is here, the approved words (Steven, 2026-12-26) as
-// written, but for the detailed steps', which are lib/alertSteps.ts's. Nothing is logged, and no address is kept, shown or said.
+// Every line of copy is here, the approved words (Steven, 2026-12-26, and
+// Share's hint 2026-12-30) as written, but for the detailed steps', which are
+// lib/alertSteps.ts's. Nothing is logged, and no address is kept, shown or said.
 import { useSyncExternalStore } from 'react'
 import type { Person } from '../auth/context'
 import { PRODUCT_NAME } from '../brand'
@@ -228,8 +229,9 @@ export function homeScreenHeading(device: 'iPhone' | 'iPad'): string {
 // out, and a hint says what to do where it can't be seen.
 export const HOME_SCREEN_LINE = `Add ${PRODUCT_NAME} to your Home Screen first:`
 export const SHARE = 'Share'
-// The three dots are drawn, and said to who can't see them.
-export const SHARE_HINT = ["Don't see it? Press", 'the three dots', 'first.'] as const
+// Safari hides Share behind three short lines in 27 and three dots in 26. Both
+// are drawn, and said to who can't see them.
+export const SHARE_HINT = ["Don't see it? Press", 'the three short lines', 'or', 'the three dots', 'beside the web address first.'] as const
 export const ADD_TO_HOME_SCREEN = 'Add to Home Screen'
 export const ADD = 'Add'
 export const ADD_HINT = "Don't see it? Scroll down."
