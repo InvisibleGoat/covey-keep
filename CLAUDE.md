@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.156.0
-**Last Updated:** 2026-12-28
+**Version:** 1.156.1
+**Last Updated:** 2026-12-31
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.156.1** (2026-12-31): **Every session gets the latest from GitHub first**, at Steven's word of 2026-12-31: a new section, *First, get the latest from GitHub*, above *Keeping this file small*. The Hub's `CLAUDE.md` 2.30.0 carries the same rule. A patch, so no entry moves. No code changed.
 - **1.156.0** (2026-12-28): Phase CK-119 — **alerts** — Steven's approval of 2026-12-26, Q1 place and who with a switch for the words, the design and the words as drafted (Hub `decisions/2026-12-26-alerts.md` 1.0.0, new; `api-reference.md` 1.66.0; `database-schema.md` 2.53.0, migration 0047 and decision 64; `components.md` 1.77.1; `deploy.md` 1.23.0; `media-pipeline.md` 1.39.0). Rule 1 moved the entry 1.153.3 to `CLAUDE-history.md`, which takes 1.38.0 and the version 10 terms bullet as it stood. **Three commits: the code (`cba7f1b`), the iPhone steps made to stand out and version 11's date (`fec2bab`), and this file, which waited for Steven's own word. One migration (head 0047, 592), one router of seven routes, three environment variables; the terms take version 11**, the drafts at Hub `bae717d`:
   - **new, backend:** `services/alerts.py` (the sender, the worker's), `alert_events.py`, `alert_devices.py`, `push.py`, `api/alerts.py`, `models/alert.py`, `alembic/versions/0047_alerts.py`, `scripts/make_alert_keys.py`; and three modules the API's own rules moved into, unchanged, so the worker asks them and copies none: `services/audience.py`, `chat_news.py`, `terms.py`;
   - **new, frontend:** `public/alerts-sw.js`, `lib/alerts.ts`, `lib/alertDevice.ts`, `components/AlertsCard.tsx`, `AlertsSection.tsx`, `HomeScreenSteps.tsx`, `AlertLanding.tsx`, `ChatMute.tsx`, `useChatMute.ts`;
@@ -34,6 +35,14 @@
 - *The 87 changelog entries that stood here — versions **1.84.0 down to 1.0.0** (2026-10-25 back to 2026-08-17) — moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); nothing in them was rewritten.*
 
 ---
+
+## First, get the latest from GitHub
+
+Some work reaches GitHub from outside this PC. At the start of every session, before reading or changing anything else, run `git fetch` and then `git status` here and in `D:\projects\Project-Hub` (skip a folder this machine does not have). In each one:
+
+- **Nothing new on GitHub:** carry on, uncommitted edits or not.
+- **Something new, and no uncommitted edits:** run `git pull --ff-only`, and read this file again if it changed.
+- **Something new and uncommitted edits, or a fetch or pull that fails:** stop, and tell Steven in plain words what is new and what is unfinished. Never discard, overwrite, stash, merge or rebase work to get past it without Steven's word.
 
 ## Keeping this file small
 
