@@ -30,6 +30,7 @@ MISSING = "00000000-0000-0000-0000-000000000000"
 BODY_KEYS = {
     "id",
     "name",
+    "description",  # CK-119.2
     "group_type",
     "admin_person_id",
     # CK-75: `backup_admin_person_id` left every body (retired by the

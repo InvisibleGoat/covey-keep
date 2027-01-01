@@ -40,6 +40,9 @@ export type GroupRole = 'admin' | 'co_admin' | 'member'
 export interface Group {
   id: string
   name: string
+  // What the group is, in the words of the people who run it (CK-119.2); null
+  // is none. Optional, because an older API answers without it.
+  description?: string | null
   group_type: string
   admin_person_id: string | null
   member_count: number
@@ -222,44 +225,55 @@ export async function readGroupMedia(
 
 export type GroupFormOutcome = { ok: true; group: Group } | { ok: false; errors: FormErrors }
 
-const NAME_FIELDS = ['name']
+const GROUP_FIELDS = ['name', 'description']
+
+// A group's description (CK-119.2): the server's own limit, and its hint.
+export const MAX_DESCRIPTION = 500
+export const DESCRIPTION_HINT =
+  "A few words about the group. People you invite see it, and the group's picture, before they join."
 
 // Starting a group: the body is exactly `{"name"}` — never `group_type`,
 // which the API accepts for one value (HOUSEHOLD, its default) and refuses
 // for every other, so offering or sending it would be a control the API
 // rejects (the CK-18 lesson). A 201 is the new group; a blank or over-long
 // name the server refuses lands on `name` through the mapper.
-export async function createGroup(name: string): Promise<GroupFormOutcome> {
+// The description goes only where there is one: a new group starts with none.
+export async function createGroup(name: string, description = ''): Promise<GroupFormOutcome> {
   try {
     const response = await authFetch('/groups', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(description.trim() === '' ? { name } : { name, description }),
     })
     if (response.status === 201) return { ok: true, group: (await response.json()) as Group }
-    return { ok: false, errors: await errorsFromResponse(response, NAME_FIELDS) }
+    return { ok: false, errors: await errorsFromResponse(response, GROUP_FIELDS) }
   } catch {
     return { ok: false, errors: networkErrors() }
   }
 }
 
-// Renaming: `{"name"}` as typed — a blanked field goes out as "" so the
+// Changing the name or the description (CK-119.2), each sent only where it
+// changed: `null` removes a description, never "". A name goes as typed — a
+// blanked field goes out as "" so the
 // server's own refusal renders (never null: `name` is not clearable). A 404
 // means the caller no longer organises the group; it is not a validation
 // outcome, so it carries the refusal line rather than the mapper's generic
 // one.
-export async function renameGroup(groupId: string, name: string): Promise<GroupFormOutcome> {
+export async function updateGroup(
+  groupId: string,
+  changes: { name?: string; description?: string | null },
+): Promise<GroupFormOutcome> {
   try {
     const response = await authFetch(`/groups/${groupId}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name }),
+      body: JSON.stringify(changes),
     })
     if (response.ok) return { ok: true, group: (await response.json()) as Group }
     if (response.status === 404) {
       return { ok: false, errors: { fields: {}, form: [groupRefusalMessage('not_found', '')] } }
     }
-    return { ok: false, errors: await errorsFromResponse(response, NAME_FIELDS) }
+    return { ok: false, errors: await errorsFromResponse(response, GROUP_FIELDS) }
   } catch {
     return { ok: false, errors: networkErrors() }
   }
@@ -377,16 +391,16 @@ export function groupRefusalMessage(code: string, name: string, act?: GroupAct):
 // CK-79), and the reserved set as what stays with "you" (the admin is the
 // reader).
 export const CO_ADMIN_HINT =
-  'A co-admin can rename the group, invite people, approve requests to join, and remove members. Only you choose co-admins, remove them, and make someone else the admin.'
+  "A co-admin can change the group's name and description, invite people, approve requests to join, and remove members. Only you choose co-admins, remove them, and make someone else the admin."
 
 // The second steps — each act but Make co-admin is deliberate, because the
 // person loses their controls (or their place) the moment it lands.
 export function removeCoAdminSentence(name: string): string {
-  return `${name} will no longer be able to rename the group, invite people, approve requests to join or remove members.`
+  return `${name} will no longer be able to change the group's name and description, invite people, approve requests to join or remove members.`
 }
 
 export const STEP_DOWN_SENTENCE =
-  "You'll no longer be able to rename the group, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again."
+  "You'll no longer be able to change the group's name and description, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again."
 
 export function makeAdminSentence(name: string): string {
   return `${name} will be the admin at once, and you'll be a member. Only ${name} can make you the admin again.`

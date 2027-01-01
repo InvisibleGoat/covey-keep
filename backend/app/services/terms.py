@@ -19,12 +19,13 @@ from app.models import Person, TosAcceptance
 # 7 with the photo backup and the database's backups (CK-114); 9 = version 8
 # with the 6-digit sign-in code (CK-115); 10 = version 9 with a group's past
 # messages, which its admin can open to every member (CK-116); 11 = version 10
-# with alerts (CK-119). The sign-in validator keeps accepting every version from 1 up to this one: a browser
+# with alerts (CK-119); 12 = version 11 with a group's description, and its
+# picture and description shown to someone invited (CK-119.2). The sign-in validator keeps accepting every version from 1 up to this one: a browser
 # still on an old bundle showed its user that version's text, and the number
 # it sends is then the TRUE record of what they agreed to. Never renumber an
 # existing version, and never narrow the lower bound
 # (decisions/2026-08-31-private-alpha-scope.md §3, §3.1).
-TOS_VERSION = 11
+TOS_VERSION = 12
 
 
 def newest_acceptance():

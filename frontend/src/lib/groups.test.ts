@@ -14,6 +14,8 @@ import {
   addCoAdmin,
   callerRoleLine,
   CO_ADMIN_HINT,
+  DESCRIPTION_HINT,
+  MAX_DESCRIPTION,
   createGroup,
   groupRefusalMessage,
   groupRoleFlags,
@@ -33,7 +35,7 @@ import {
   removeCoAdminSentence,
   removeMember,
   removeMemberSentence,
-  renameGroup,
+  updateGroup,
   roleLabel,
   STEP_DOWN_SENTENCE,
 } from './groups'
@@ -210,9 +212,9 @@ test("createGroup: the server's 422 on name lands on the field; a network failur
   expect(offline).toEqual({ ok: false, errors: networkErrors() })
 })
 
-test('renameGroup: a PATCH of {"name"} as typed — a blank goes out as "" — and a 200 is the group', async () => {
+test('updateGroup: a PATCH of {"name"} as typed — a blank goes out as "" — and a 200 is the group', async () => {
   const mock = stubOnce(json(200, { ...GROUP, name: 'The Lee Family' }))
-  expect(await renameGroup('g-1', 'The Lee Family')).toEqual({
+  expect(await updateGroup('g-1', { name: 'The Lee Family' })).toEqual({
     ok: true,
     group: { ...GROUP, name: 'The Lee Family' },
   })
@@ -224,15 +226,39 @@ test('renameGroup: a PATCH of {"name"} as typed — a blank goes out as "" — a
   const blank = stubOnce(
     json(422, { detail: [{ loc: ['body', 'name'], msg: 'Value error, name cannot be empty', type: 'value_error' }] }),
   )
-  const refused = await renameGroup('g-1', '')
+  const refused = await updateGroup('g-1', { name: '' })
   expect(JSON.parse(String(onlyCall(blank)[1].body))).toEqual({ name: '' })
   expect(refused.ok).toBe(false)
   if (!refused.ok) expect(refused.errors.fields.name).toBe('Name cannot be empty')
 })
 
-test('renameGroup: a 404 is the no-longer-allowed line, never a validation message', async () => {
+test('a description (CK-119.2): sent with a new group only where there is one, changed alone, removed with null, its 422 on its field', async () => {
+  for (const [typed, body] of [
+    ['', { name: 'The Lees' }],
+    ['   ', { name: 'The Lees' }],
+    ['Cousins and dogs', { name: 'The Lees', description: 'Cousins and dogs' }],
+  ] as const) {
+    const made = stubOnce(json(201, GROUP))
+    await createGroup('The Lees', typed)
+    expect(JSON.parse(String(onlyCall(made)[1].body))).toEqual(body)
+  }
+  for (const changes of [{ description: 'Cousins' }, { description: null }]) {
+    const sent = stubOnce(json(200, GROUP))
+    await updateGroup('g-1', changes)
+    expect(JSON.parse(String(onlyCall(sent)[1].body))).toEqual(changes)
+  }
+  stubOnce(json(422, { detail: [{ loc: ['body', 'description'], msg: 'Value error, description is too long', type: 'value_error' }] }))
+  const refused = await updateGroup('g-1', { description: 'x' })
+  expect(!refused.ok && refused.errors.fields.description).toBe('Description is too long')
+  expect(DESCRIPTION_HINT).toBe(
+    "A few words about the group. People you invite see it, and the group's picture, before they join.",
+  )
+  expect(MAX_DESCRIPTION).toBe(500)
+})
+
+test('updateGroup: a 404 is the no-longer-allowed line, never a validation message', async () => {
   stubOnce(json(404, { detail: 'No such group.' }))
-  const outcome = await renameGroup('g-1', 'The Lees')
+  const outcome = await updateGroup('g-1', { name: 'The Lees' })
   expect(outcome).toEqual({
     ok: false,
     errors: { fields: {}, form: ["You can't make that change any more — refresh the page."] },
@@ -364,13 +390,13 @@ test('groupRefusalMessage: one line per code, each saying what is true and the w
 
 test('the hint, the four step sentences and the leave copy, as literals', () => {
   expect(CO_ADMIN_HINT).toBe(
-    'A co-admin can rename the group, invite people, approve requests to join, and remove members. Only you choose co-admins, remove them, and make someone else the admin.',
+    "A co-admin can change the group's name and description, invite people, approve requests to join, and remove members. Only you choose co-admins, remove them, and make someone else the admin.",
   )
   expect(removeCoAdminSentence('Bea')).toBe(
-    'Bea will no longer be able to rename the group, invite people, approve requests to join or remove members.',
+    "Bea will no longer be able to change the group's name and description, invite people, approve requests to join or remove members.",
   )
   expect(STEP_DOWN_SENTENCE).toBe(
-    "You'll no longer be able to rename the group, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again.",
+    "You'll no longer be able to change the group's name and description, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again.",
   )
   expect(makeAdminSentence('Bea')).toBe(
     "Bea will be the admin at once, and you'll be a member. Only Bea can make you the admin again.",

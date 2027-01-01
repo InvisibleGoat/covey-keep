@@ -80,7 +80,7 @@ async def test_a_person_who_lost_the_link_finds_it_and_gets_in(
 
     before = await _snapshot(db_session_factory, world)
     [item] = await _mine(client, me)
-    assert set(item) == {"id", "kind", "name", "invited_by"}
+    assert set(item) == {"id", "kind", "name", "description", "cover", "invited_by"}
     assert (item["kind"], item["name"]) == (_said(world), world.name)
     inviter = (await client.get("/auth/me", headers=world.inviter)).json()
     assert item["invited_by"] == inviter["display_name"]

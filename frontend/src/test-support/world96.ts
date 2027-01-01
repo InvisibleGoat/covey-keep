@@ -34,13 +34,14 @@ export type Key =
   | 'requestLink'
   | 'passkeyBegin'
   | 'preview'
-  | 'join'
   | 'media'
   // CK-97: the two invitation pages' preview and acceptance.
   | 'groupInvitationPreview'
   | 'groupInvitationAccept'
   | 'invitationPreview'
   | 'invitationAccept'
+  // CK-119.2: a link opened.
+  | 'openInvitation'
 
 export interface Answer {
   status: number | 'network'
@@ -88,7 +89,7 @@ export interface World96 {
   billing: Record<string, unknown>
   passkeys: unknown[]
   preview: { status: string; group_name: string | null }
-  joinAnswer: { status: string; group_id: string | null }
+  opened: { status: string; id: string | null; name: string | null }
   hold: Partial<Record<Key, Gate>>
   // A persistent failure: every request on the key answers it until cleared.
   fail: Partial<Record<Key, Answer>>
@@ -168,7 +169,7 @@ export function resetWorld96() {
     billing: FREE_BILLING,
     passkeys: [],
     preview: { status: 'valid', group_name: GROUP.name },
-    joinAnswer: { status: 'requested', group_id: null },
+    opened: { status: 'waiting', id: null, name: null },
     hold: {},
     fail: {},
     answer: {},
@@ -216,7 +217,7 @@ export function stubWorld96() {
       if (p === '/auth/request-link' && method === 'POST') return reply('requestLink', () => json(202, { request_id: '11111111-1111-4111-8111-111111111111' }))
       if (p === '/auth/passkey/begin' && method === 'POST') return reply('passkeyBegin', () => json(500, {}))
       if (p === '/group-links/preview' && method === 'POST') return reply('preview', () => json(200, w.preview))
-      if (p === '/group-links/join' && method === 'POST') return reply('join', () => json(200, w.joinAnswer))
+      if (p === '/me/invitations/open' && method === 'POST') return reply('openInvitation', () => json(200, w.opened))
       if (p === '/group-invitations/preview' && method === 'POST') {
         return reply('groupInvitationPreview', () => json(200, { status: 'valid', group_name: GROUP.name }))
       }

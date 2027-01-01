@@ -146,6 +146,10 @@ router = APIRouter(prefix="", tags=["groups"])
 # The gathering title's rule (CK-16): a name is trimmed, non-blank, ≤ 200.
 MAX_NAME_LENGTH = 200
 
+# A description is a few sentences, no longer than a photograph's caption
+# (CK-119.2; the table's own CHECK says the same).
+MAX_DESCRIPTION_LENGTH = 500
+
 # The one seeded capability profile (migration 0001), looked up by its
 # UNIQUE name — never a hardcoded id, and never created here. The group's
 # own type and the profile's must agree (verifier-asserted on every row;
@@ -216,6 +220,18 @@ def _clean_name(value: str) -> str:
     return value
 
 
+def _clean_description(value: Optional[str]) -> Optional[str]:
+    # None is none. Words are trimmed; a blank is refused, never stored as "".
+    if value is None:
+        return None
+    value = value.strip()
+    if not value:
+        raise ValueError("a description cannot be blank — send null to remove it")
+    if len(value) > MAX_DESCRIPTION_LENGTH:
+        raise ValueError(f"a description is limited to {MAX_DESCRIPTION_LENGTH} characters")
+    return value
+
+
 class GroupCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -225,11 +241,17 @@ class GroupCreate(BaseModel):
     # the validator below with a field-level 422 — so the refusal lands on
     # `group_type` exactly where an unknown value would.
     group_type: GroupType = GroupType.HOUSEHOLD
+    description: Optional[Text] = None
 
     @field_validator("name")
     @classmethod
     def _name(cls, value: str) -> str:
         return _clean_name(value)
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, value: Optional[str]) -> Optional[str]:
+        return _clean_description(value)
 
     @field_validator("group_type")
     @classmethod
@@ -243,13 +265,20 @@ class GroupCreate(BaseModel):
 
 
 class GroupPatch(BaseModel):
-    # The patchable surface is `name` ONLY: unknown fields are a 422, never a
+    # The patchable surface is `name` and `description`: unknown fields are a 422, never a
     # silent no-op (the /me/profile convention). `group_type` is not
     # patchable — a group's type is fixed at creation, and changing it would
     # move the row across the rung-2 gate the create validator enforces.
     model_config = ConfigDict(extra="forbid")
 
     name: Optional[Text] = None
+    # Absent leaves it alone; an explicit null removes it (CK-22).
+    description: Optional[Text] = None
+
+    @field_validator("description")
+    @classmethod
+    def _description(cls, value: Optional[str]) -> Optional[str]:
+        return _clean_description(value)
 
     @field_validator("name")
     @classmethod
@@ -264,10 +293,9 @@ class GroupPatch(BaseModel):
     @model_validator(mode="after")
     def _something_to_patch(self) -> "GroupPatch":
         # Presence, not value (CK-22): a patch is empty when no field was
-        # PROVIDED. (With one non-clearable field the two tests coincide
-        # today; the presence form is the convention every PATCH follows.)
+        # PROVIDED; `{"description": null}` is a real one.
         if not self.model_fields_set:
-            raise ValueError("nothing to update — provide name")
+            raise ValueError("nothing to update — provide name and/or description")
         return self
 
 
@@ -382,6 +410,7 @@ def _group_body(group: Group, member_count: int, caller_role: str) -> dict:
     return {
         "id": str(group.id),
         "name": group.name,
+        "description": group.description,
         "group_type": group.group_type.value,
         "admin_person_id": str(group.admin_person_id) if group.admin_person_id else None,
         "member_count": member_count,
@@ -508,6 +537,7 @@ async def create_group(
         group_type=body.group_type,
         capability_profile_id=profile.id,
         name=body.name,
+        description=body.description,
         admin_person_id=ctx.person.id,
         # The creator is the first keeper (record §8) — an ACCOUNT fact on a
         # row whose other facts are people, and it authorizes nothing here.
@@ -580,7 +610,7 @@ async def patch_group(
     ctx: AuthContext = Depends(get_auth_context),
     db: AsyncSession = Depends(get_db),
 ) -> dict:
-    """Renaming is DELEGABLE (record §6): the admin or a co-admin; an
+    """Renaming, and describing (CK-119.2), is DELEGABLE (record §6): the admin or a co-admin; an
     ordinary member and a stranger draw the group 404."""
     group = await _group_for_organiser(db, ctx, group_id)
     # Merge patch (CK-22): a field applies iff it was PRESENT in the body.
@@ -588,6 +618,8 @@ async def patch_group(
     # provided value is always a real, cleaned name.
     if "name" in body.model_fields_set:
         group.name = body.name
+    if "description" in body.model_fields_set:
+        group.description = body.description
     # Stamped on every successful patch and only by patches.
     group.updated_at = datetime.now(timezone.utc)
     await db.commit()

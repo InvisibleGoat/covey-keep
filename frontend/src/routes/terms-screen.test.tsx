@@ -167,9 +167,7 @@ function stubServer() {
           timezone: 'America/Chicago',
           updated_at: '2026-12-09T12:00:00+00:00',
         })
-      if (key === 'POST /invitations/accept')
-        return json(200, { status: 'accepted', gathering_id: 'g-1', gathering_title: 'Sunday Supper' })
-      if (key === 'POST /group-invitations/accept') return json(200, { status: 'accepted', group_id: 'grp-1' })
+      if (key === 'POST /me/invitations/open') return json(200, { status: 'waiting', id: null, name: null })
       if (key === 'POST /group-links/preview') return json(200, { status: 'valid', group_name: 'The Lees' })
       if (key === 'POST /invitations/preview') return json(200, { status: 'valid', gathering_title: 'Sunday Supper' })
       if (key === 'POST /group-invitations/preview') return json(200, { status: 'valid', group_name: 'The Lees' })
@@ -293,7 +291,7 @@ test("the screen's words: the heading, the lede, the label with its two links, A
 
 // --- accepting ---------------------------------------------------------------------------
 
-test('Accept and continue posts {"version": 11} once, says Accepting… while it waits, then the page the address names renders', async () => {
+test('Accept and continue posts {"version": 12} once, says Accepting… while it waits, then the page the address names renders', async () => {
   renderAppAt('/groups')
   await theScreen()
   world.acceptHold = gate()
@@ -306,8 +304,8 @@ test('Accept and continue posts {"version": 11} once, says Accepting… while it
   fireEvent.click(waiting)
   await act(async () => world.acceptHold?.release())
   expect(await screen.findByRole('heading', { level: 1, name: 'No groups yet' })).toBeTruthy()
-  // The current version, 11 since CK-119 (10 at CK-116, 9 at CK-115, 8 at CK-114, 7 at CK-112): the screen accepts TOS_VERSION.
-  expect(world.accepted).toEqual([{ version: 11 }])
+  // The current version, 12 since CK-119.2 (11 at CK-119, 10 at CK-116, 9 at CK-115, 8 at CK-114, 7 at CK-112): the screen accepts TOS_VERSION.
+  expect(world.accepted).toEqual([{ version: 12 }])
   expect(where()).toBe('/groups')
   expect(screen.queryByText(HEADING)).toBeNull()
   // The first-load time zone capture, held while the terms waited, runs now.
@@ -411,42 +409,41 @@ async function acceptHere() {
   fireEvent.click(screen.getByRole('button', { name: 'Accept and continue' }))
 }
 
-test('a gathering invitation opened signed in waits for the screen, its token kept, then accepts as today', async () => {
+test('a gathering invitation opened signed in waits for the screen, its token kept, then goes on to Groups with nothing accepted', async () => {
   window.history.replaceState(null, '', '/invitations/accept#token=inv-abc')
   renderAppAt('/invitations/accept')
   await theScreen()
   await settle()
-  expect(world.log.some((key) => key.startsWith('POST /invitations/'))).toBe(false)
+  expect(world.log).not.toContain('POST /me/invitations/open')
   expect(localStorage.getItem('covey-keep:invitation-token')).toBe('inv-abc')
   await acceptHere()
-  await waitFor(() => expect(where()).toBe('/gatherings/g-1'))
-  expect(world.log).toContain('POST /invitations/accept')
+  await waitFor(() => expect(where()).toBe('/groups'))
+  expect(world.log).toContain('POST /me/invitations/open')
 })
 
-test('an emailed group invitation opened signed in waits for the screen, its token kept, then accepts as today', async () => {
+test('an emailed group invitation opened signed in waits for the screen, its token kept, then goes on to Groups with nothing accepted', async () => {
   window.history.replaceState(null, '', '/groups/invitations/accept#token=ginv-abc')
   renderAppAt('/groups/invitations/accept')
   await theScreen()
   await settle()
-  expect(world.log.some((key) => key.startsWith('POST /group-invitations/'))).toBe(false)
+  expect(world.log).not.toContain('POST /me/invitations/open')
   expect(localStorage.getItem('covey-keep:group-invitation-token')).toBe('ginv-abc')
   await acceptHere()
-  await waitFor(() => expect(where()).toBe('/groups/grp-1'))
-  expect(world.log).toContain('POST /group-invitations/accept')
+  await waitFor(() => expect(where()).toBe('/groups'))
+  expect(world.log).toContain('POST /me/invitations/open')
 })
 
-test("a group's link opened signed in waits for the screen, its token kept, then asks to join as today", async () => {
+test("a group's link opened signed in waits for the screen, its token kept, then goes on to Groups with nothing asked", async () => {
   window.history.replaceState(null, '', '/groups/join#token=link-abc')
   renderAppAt('/groups/join')
   await theScreen()
   await settle()
-  expect(world.log.some((key) => key.startsWith('POST /group-links/'))).toBe(false)
+  expect(world.log).not.toContain('POST /me/invitations/open')
   expect(localStorage.getItem('covey-keep:group-link-token')).toBe('link-abc')
   await acceptHere()
-  const main = await screen.findByRole('heading', { level: 1, name: 'Join The Lees?' })
-  expect(within(main.closest('main') as HTMLElement).getByRole('button', { name: 'Ask to join' })).toBeTruthy()
+  await waitFor(() => expect(where()).toBe('/groups'))
   // Asking to join is still a press, never an opening.
-  expect(world.log).not.toContain('POST /group-links/join')
+  expect(world.log.filter((key) => key.startsWith('POST /group-links/'))).toEqual([])
 })
 
 // --- the screen's spacing (CK-112's fix-up) -----------------------------------------------

@@ -175,7 +175,7 @@ describe('the card on the People page', () => {
     await pressHeld(control, world.hold, movedTo)
   }
 
-  test('is the admin’s alone, after Invite people and before Rename the group', async () => {
+  test('is the admin’s alone, after Invite people and before Name and description', async () => {
     await openPage()
     const titles = screen.getAllByRole('heading', { level: 2 }).map((heading) => heading.textContent)
     expect(titles).toEqual([
@@ -183,7 +183,7 @@ describe('the card on the People page', () => {
       'Requests to join',
       'Invite people',
       'Past messages',
-      'Rename the group',
+      'Name and description',
       'Leave this group',
     ])
     expect(within(card()).getByText(CLOSED_HINT)).toBeTruthy()

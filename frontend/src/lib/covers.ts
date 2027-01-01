@@ -35,7 +35,13 @@ import {
 import { subscribe } from './session'
 import { possessive } from './possessive'
 
-export type CoverSubject = 'gathering' | 'group'
+// An invitation waiting on Groups shows the picture of what it is to, through
+// a route of its own (CK-119.2; lib/myInvitations.ts): its reader isn't in yet,
+// so the group's and the gathering's own routes answer them a 404.
+export type CoverSubject =
+  | 'gathering'
+  | 'group'
+  | `invitation/${'group' | 'gathering' | 'group_link' | 'join_request'}`
 
 // `cover` on every gathering and group body, list items included (CK-83a,
 // CK-83b): `{"source": "photo", "media_id", "set_at"}` on a gathering whose
@@ -54,7 +60,9 @@ export interface CoverBody {
 }
 
 function subjectPath(subject: CoverSubject, id: string): string {
-  return subject === 'gathering' ? `/gatherings/${id}` : `/groups/${id}`
+  if (subject === 'gathering') return `/gatherings/${id}`
+  if (subject === 'group') return `/groups/${id}`
+  return `/me/invitations/${subject.slice('invitation/'.length)}/${id}`
 }
 
 // ---------------------------------------------------------------------------

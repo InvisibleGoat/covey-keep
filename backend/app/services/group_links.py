@@ -20,11 +20,14 @@ LOG — no logger is named in this module.
 
 from datetime import datetime
 from typing import Optional
+from uuid import UUID
 
+from sqlalchemy import delete, exists, or_, select
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.config import settings
-from app.models import GroupLink
+from app.models import Group, GroupJoinRequest, GroupLink, GroupLinkOpening, Membership
 from app.security import parse_group_link_token
 
 VALID = "valid"
@@ -54,3 +57,40 @@ async def resolve_link_token(
         return "invalid", None
     row = await db.get(GroupLink, link_id)
     return link_status(row, now), row
+
+
+async def remember_opening(db: AsyncSession, link: GroupLink, person_id: UUID) -> None:
+    """That this person opened this live link (CK-119.2), so Groups can show
+    them the group from any browser. Nothing for someone already in the group,
+    or already waiting for a yes. Idempotent; the caller commits. It asks for
+    nothing and joins nothing."""
+    settled = await db.scalar(
+        select(
+            or_(
+                exists().where(Group.id == link.group_id, Group.admin_person_id == person_id),
+                exists().where(Membership.group_id == link.group_id, Membership.person_id == person_id),
+                exists().where(
+                    GroupJoinRequest.group_id == link.group_id,
+                    GroupJoinRequest.person_id == person_id,
+                    GroupJoinRequest.decided_at.is_(None),
+                ),
+            )
+        )
+    )
+    if settled:
+        return
+    await db.execute(
+        pg_insert(GroupLinkOpening)
+        .values(link_id=link.id, person_id=person_id)
+        .on_conflict_do_nothing(index_elements=["link_id", "person_id"])
+    )
+
+
+async def forget_openings(db: AsyncSession, group_id: UUID, person_id: UUID) -> None:
+    """Every link of this group this person opened: they asked, or are in."""
+    await db.execute(
+        delete(GroupLinkOpening).where(
+            GroupLinkOpening.person_id == person_id,
+            GroupLinkOpening.link_id.in_(select(GroupLink.id).where(GroupLink.group_id == group_id)),
+        )
+    )

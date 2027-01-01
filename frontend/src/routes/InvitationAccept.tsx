@@ -14,6 +14,7 @@ import {
   type AcceptResult,
   type InvitationPreview,
 } from '../lib/invitations'
+import { openInvitation, SIGN_IN_LINE, SIGN_IN_TO_SEE } from '../lib/myInvitations'
 import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
@@ -23,9 +24,10 @@ import { termsPending } from '../lib/terms'
 // not reach server logs or Referer). Deliberately NOT behind RequireAuth: a
 // signed-out invitee must see what they were invited to and where to sign in.
 //
-// Signed in: opening sends the acceptance (the CK-9 email-change
-// precedent), the server accepts it when the invitation was sent to the
-// signed-in account's own address, and success navigates straight to the
+// Signed in: opening ACCEPTS NOTHING since CK-119.2 (Steven, 2027-01-01) —
+// the server says what the link is, and one sent to the signed-in account's
+// own address lands on Groups, where its card waits with Accept
+// (components/WaitingInvitations.tsx); someone already invited in lands on the
 // gathering. Signed out: an unauthenticated preview renders the
 // invitation's state — dead tokens get their DISTINGUISHED screens before
 // anyone is pushed through a pointless sign-in — and a valid one parks the
@@ -34,7 +36,7 @@ import { termsPending } from '../lib/terms'
 //
 // Since CK-97 a failed check says one sentence, an alert, and offers Try
 // again, which runs the same call once more on the token still held — the
-// preview signed out, the acceptance signed in. Focus lands on the new
+// preview signed out, the opening signed in. Focus lands on the new
 // screen's <h1>, or on the new Try again where it fails again; a landing
 // that navigates needs nothing.
 //
@@ -132,34 +134,26 @@ export function InvitationAccept() {
     async function act(resolved: string) {
       try {
         if (authStatus === 'signedIn') {
-          const outcome = await acceptInvitation(resolved)
+          const opened = await openInvitation('gathering', resolved)
           if (!alive.current) return
-          if (!outcome.ok) {
+          if (opened.status === 'failed') {
             show({ status: 'failed' })
             return
           }
-          const result = outcome.result
-          if (
-            (result.status === 'accepted' || result.status === 'already_accepted') &&
-            result.gathering_id
-          ) {
-            clearInvitationToken()
-            // The invitee ends up signed in and looking at the gathering.
-            navigate(`/gatherings/${result.gathering_id}`, { replace: true })
-            return
-          }
-          if (result.status === 'other_address' && result.gathering_title) {
+          if (opened.status === 'other_address') {
             // Nothing was written or spent: the token stays parked for either
             // answer, and focus goes to the step's heading, never a button.
             setStepFailed(false)
-            setScreen({ status: 'otherAddress', title: result.gathering_title })
+            setScreen({ status: 'otherAddress', title: opened.name })
             requestFocus(headingRef)
             return
           }
-          // A dead token is spent for good — unpark it so the callback stops
-          // routing back here.
+          // The rest is settled, and the token spent here: its card waits on
+          // Groups, they are in already, or it is dead.
           clearInvitationToken()
-          show({ status: deadScreen(result.status) })
+          if (opened.status === 'waiting') navigate('/groups', { replace: true })
+          else if (opened.status === 'in') navigate(opened.path, { replace: true })
+          else show({ status: opened.status })
         } else {
           const response = await apiFetch('/invitations/preview', {
             method: 'POST',
@@ -274,13 +268,13 @@ export function InvitationAccept() {
           <div className="auth-head">
             <h1 ref={headingRef} tabIndex={-1}>You're invited</h1>
             {screen.title !== null && <p>You've been invited to "{screen.title}".</p>}
-            <p>Sign in (or create your account) to accept — you'll come right back here.</p>
+            <p>{SIGN_IN_LINE}</p>
           </div>
           {/* The press clears an older request still waiting
               (lib/pendingSignIn.ts), so `/` draws the form and not that
               request's card. */}
           <Link to="/" className="btn btn-primary" onClick={clearPendingSignIn}>
-            Sign in to accept
+            {SIGN_IN_TO_SEE}
           </Link>
         </div>
       </main>

@@ -646,6 +646,13 @@ async def gathering_cover_url(
     member shared with it. Refusals in order: the gathering 404 for anyone
     else; 422 for `archival`; 409 `no_cover`. No id in the answer."""
     gathering, _view = await _gathering_for_memory(db, ctx, gathering_id)
+    return await serve_gathering_cover(db, gathering.id, layer)
+
+
+async def serve_gathering_cover(db: AsyncSession, gathering_id: UUID, layer: MediaLayer) -> dict:
+    """One layer of a gathering's cover, for a caller the route has already
+    let in: its read audience (above), or someone holding an invitation to it
+    (api/my_invitations.py). 409 `no_cover`; no id in the answer."""
     _servable(layer)
     # ONE statement: the pointer, either source's state, and the layer's
     # facts — so nothing committing between two reads can pass for an
@@ -660,7 +667,7 @@ async def gathering_cover_url(
                 and_(MediaDerivative.media_id == Media.id, MediaDerivative.layer == layer),
             )
             .outerjoin(CoverImage, CoverImage.id == Gathering.cover_image_id)
-            .where(Gathering.id == gathering.id)
+            .where(Gathering.id == gathering_id)
         )
     ).one()
     if media_id is None and image_id is None:
@@ -668,8 +675,8 @@ async def gathering_cover_url(
     if image_id is not None:
         if image is None:
             raise _integrity_failure("gathering")
-        return _serve_image(image, image.gathering_id == gathering.id, layer, "gathering")
-    if photo is None or not _published(photo) or photo.gathering_id != gathering.id or derivative is None:
+        return _serve_image(image, image.gathering_id == gathering_id, layer, "gathering")
+    if photo is None or not _published(photo) or photo.gathering_id != gathering_id or derivative is None:
         raise _integrity_failure("gathering")
     return _presigned(derivative.storage_key, layer, derivative.content_type, derivative.size_bytes)
 
@@ -746,6 +753,13 @@ async def group_cover_url(
     order: the group 404 for anyone else; 422 for `archival`; 409
     `no_cover`. No id in the answer."""
     group = await _group_for_read(db, ctx, group_id)
+    return await serve_group_cover(db, group.id, layer)
+
+
+async def serve_group_cover(db: AsyncSession, group_id: UUID, layer: MediaLayer) -> dict:
+    """One layer of a group's cover, for a caller the route has already let
+    in: a member (above), or someone holding an invitation to the group
+    (api/my_invitations.py). 409 `no_cover`; no id in the answer."""
     _servable(layer)
     media_id, image_id, photo, owning_group_id, derivative, image = (
         await db.execute(
@@ -767,7 +781,7 @@ async def group_cover_url(
                 and_(MediaDerivative.media_id == Media.id, MediaDerivative.layer == layer),
             )
             .outerjoin(CoverImage, CoverImage.id == Group.cover_image_id)
-            .where(Group.id == group.id)
+            .where(Group.id == group_id)
         )
     ).one()
     if media_id is None and image_id is None:
@@ -775,7 +789,7 @@ async def group_cover_url(
     if image_id is not None:
         if image is None:
             raise _integrity_failure("group")
-        return _serve_image(image, image.group_id == group.id, layer, "group")
-    if photo is None or not _published(photo) or owning_group_id != group.id or derivative is None:
+        return _serve_image(image, image.group_id == group_id, layer, "group")
+    if photo is None or not _published(photo) or owning_group_id != group_id or derivative is None:
         raise _integrity_failure("group")
     return _presigned(derivative.storage_key, layer, derivative.content_type, derivative.size_bytes)

@@ -52,6 +52,9 @@ import { useNearViewport } from './useNearViewport'
 //   gathering on many days and in the day's list is one fetch; sized by its
 //   container — 17px among a phone's marks, 20px in a chip from 640px — and
 //   the empty cover where none is set.
+//   `variant="invite"` (CK-119.2): the picture at the top of an invitation's
+//   card on Groups, 2:1 and 3:1 from 640px, its words beneath it and none over
+//   it. NEVER the empty cover: with none set the card starts with its words.
 // - THE LAYER FOLLOWS THE VARIANT AND NOTHING ELSE (`LAYER`, below): the
 //   thumbnail for a thumb, a tile or a mark, the web layer for a wide card, a
 //   hero, a banner or a panel — so no caller can ask for a print master
@@ -69,7 +72,7 @@ import { useNearViewport } from './useNearViewport'
 //   The cache owns every object URL: this component never revokes one.
 //   Nothing here ever holds a presigned URL — only the `blob:` reference.
 
-export type CoverVariant = 'thumb' | 'wide' | 'hero' | 'tile' | 'banner' | 'panel' | 'mark'
+export type CoverVariant = 'thumb' | 'wide' | 'hero' | 'tile' | 'banner' | 'panel' | 'mark' | 'invite'
 
 const LAYER: Record<CoverVariant, ServableLayer> = {
   thumb: 'thumbnail',
@@ -79,6 +82,7 @@ const LAYER: Record<CoverVariant, ServableLayer> = {
   hero: 'web',
   banner: 'web',
   panel: 'web',
+  invite: 'web',
 }
 
 // The date badge (the mockup's `dateBadge()`; CK-85, beside the cover since
@@ -172,6 +176,15 @@ export function Cover({
     if (empty) return <EmptyCover className="nthumb" />
     if (objectUrl !== null) return <img className="nthumb" src={objectUrl} alt="" onError={failed} />
     return <span className="nthumb cover-ground" aria-hidden="true" />
+  }
+
+  if (variant === 'invite') {
+    if (empty) return null
+    return (
+      <div className="invite-photo cover-ground">
+        {objectUrl !== null && <img src={objectUrl} alt="" onError={failed} />}
+      </div>
+    )
   }
 
   if (variant === 'mark') {

@@ -164,15 +164,17 @@ async def test_the_202_is_byte_identical_across_every_new_case(client, capsys, d
     assert all(_same_headers(a) == _same_headers(live) for a in answers)
 
 
-async def test_the_link_is_read_only_for_an_address_not_otherwise_admitted(client, capsys, db_session_factory):
+async def test_the_link_is_remembered_for_an_address_admitted_on_its_own_too(client, capsys, db_session_factory):
+    """MOVED AT CK-119.2, with its reason: the link was read only for an
+    address admitted no other way, so someone with an account who came from a
+    group's link and finished in another browser lost it. It admits nobody
+    who was admitted already; the sign-in remembers where they were going."""
     _, group_id, token = await _group_with_link(client, capsys)
-    # An account and a reserved address are admitted on their own: the row
-    # names no link.
     for address in (ADMIN, "throwaway@example.com"):
         response, out = await _ask(client, capsys, address, token)
         assert LINK_RE.search(out)
         rows = await _token_rows(db_session_factory, address)
-        assert rows[-1].group_link_id is None, address
+        assert rows[-1].group_link_id == UUID(token.split(".", 1)[0]), address
 
 
 async def test_no_token_reaches_any_log_record(client, capsys, caplog, db_session_factory):

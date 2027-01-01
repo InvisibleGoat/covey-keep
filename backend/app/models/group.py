@@ -33,6 +33,11 @@ class Group(Base):
             "num_nonnulls(chat_history_opened_at, chat_history_opened_by_person_id) IN (0, 2)",
             name="chat_history_both_or_neither",
         ),
+        # A DESCRIPTION (0048, CK-119.2): none, or words, at most 500.
+        CheckConstraint(
+            "description IS NULL OR (btrim(description) <> '' AND char_length(description) <= 500)",
+            name="description_length",
+        ),
         # The clearing statement's reader (services/covers.py). Partial.
         Index(
             "ix_groups_cover_media_id",
@@ -56,6 +61,10 @@ class Group(Base):
         ForeignKey("capability_profiles.id"), nullable=False
     )
     name: Mapped[str] = mapped_column(Text, nullable=False)
+    # What the group is, in the words of the people who run it (0048,
+    # CK-119.2); NULL is none. Seen by its members, and by someone holding an
+    # invitation to it, before they join (api/my_invitations.py).
+    description: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     # Renamed from steward_person_id at CK-13, per the CK-11 narrowing of
     # stewardship to admin. Nullable is the "needs an admin" state — the same
     # encoding gatherings.host_account_id uses for the claimable condition.
@@ -279,6 +288,26 @@ class GroupLink(Base):
     revoked_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+
+
+class GroupLinkOpening(Base):
+    """That a signed-in person opened a group's link, or signed in from it
+    (0048, CK-119.2), so Groups can show them the group and let them ask,
+    whichever browser they finish in. The link's id, NEVER its token. One a
+    person and a link; it goes when they ask, say Not now or delete their
+    account, and with the link's own row."""
+
+    __tablename__ = "group_link_openings"
+    __table_args__ = (
+        Index("uq_group_link_openings_link_id_person_id", "link_id", "person_id", unique=True),
+    )
+
+    id: Mapped[UUID] = uuid_pk()
+    link_id: Mapped[UUID] = mapped_column(
+        ForeignKey("group_links.id", ondelete="CASCADE"), nullable=False
+    )
+    person_id: Mapped[UUID] = mapped_column(ForeignKey("people.id"), nullable=False, index=True)
+    created_at: Mapped[datetime] = created_at_col()
 
 
 class GroupJoinRequest(Base):

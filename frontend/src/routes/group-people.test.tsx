@@ -588,7 +588,7 @@ test('Remove as co-admin: the first click asks, Keep as co-admin does nothing, t
   // Moved pin (CK-94): a step is named by its sentence, aria-labelledby, where until CK-94 an aria-label named it — focus lands on the step, so it reads what the step says.
   const step = screen.getByRole('group', { name: removeCoAdminSentence('Bea') })
   expect(within(step).getByText(
-    'Bea will no longer be able to rename the group, invite people, approve requests to join or remove members.',
+    "Bea will no longer be able to change the group's name and description, invite people, approve requests to join or remove members.",
   )).toBeTruthy()
   expect(WRITES(mock)).toBe(0)
 
@@ -621,7 +621,7 @@ test('Step down: the first click asks, Stay a co-admin does nothing, the confirm
   const step = screen.getByRole('group', { name: STEP_DOWN_SENTENCE })
   expect(within(step).getByText(STEP_DOWN_SENTENCE)).toBeTruthy()
   expect(STEP_DOWN_SENTENCE).toBe(
-    "You'll no longer be able to rename the group, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again.",
+    "You'll no longer be able to change the group's name and description, invite people, approve requests to join or remove members. Only the admin can make you a co-admin again.",
   )
   fireEvent.click(within(step).getByRole('button', { name: 'Stay a co-admin' }))
   expect(WRITES(mock)).toBe(0)
@@ -1745,7 +1745,7 @@ for (const [seat, label, roleLine] of [
   ['ada', 'the admin', "You're the admin."],
   ['bea', 'a co-admin', "You're a co-admin."],
 ] as const) {
-  test(`${label}: People, the count and the role line beneath it, then Members, Requests to join, Invite people, Rename the group and Leave this group, in that order`, async () => {
+  test(`${label}: People, the count and the role line beneath it, then Members, Requests to join, Invite people, Name and description and Leave this group, in that order`, async () => {
     stubServer(makeServer(seat))
     renderPage()
     await loaded()
@@ -1756,7 +1756,7 @@ for (const [seat, label, roleLine] of [
       'Members',
       'Requests to join',
       'Invite people',
-      'Rename the group',
+      'Name and description',
       'Leave this group',
     ])
     // Leaving is last on the page.

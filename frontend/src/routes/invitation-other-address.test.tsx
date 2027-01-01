@@ -6,8 +6,8 @@
 // FINDING 1 of CK-100's switch checks: a phone still signed in to one
 // account opened an invitation sent to another address, and the landing
 // accepted it on opening. Since CK-101 the server compares the address and,
-// when it differs and nothing confirms it, answers `other_address` and
-// writes nothing; the landing then draws THE STEP:
+// when it differs, answers `other_address` and writes nothing (to the opening,
+// since CK-119.2); the landing then draws THE STEP:
 // - its words as approved (Q4), naming the signed-in account's own name and
 //   address and never the invited address (Q1), with the fallback words when
 //   the person has not loaded;
@@ -18,11 +18,11 @@
 //   button, and the next press clears the line;
 // - Sign out and use the invited address ends the session and leaves the
 //   parked token where it is, so the landing shows its signed-out screen —
-//   the preview, then Sign in to accept, which parks the sign-in return —
+//   the preview, then Sign in, which parks the sign-in return —
 //   with focus on that screen's <h1>; the gathering landing re-runs on the
 //   sign-out as the group landing does.
-// A match still accepts on opening with no step, and an answer the screen
-// does not know still reads as `invalid`.
+// A match goes on to Groups with no step and nothing accepted (CK-119.2), and
+// an answer the screen does not know still reads as `invalid`.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
@@ -53,7 +53,8 @@ const PAGES = [
     preview: 'groupInvitationPreview' as Key,
     acceptUrl: '/group-invitations/accept',
     previewUrl: '/group-invitations/preview',
-    other: { status: 'other_address', group_id: null, group_name: GROUP.name },
+    kind: 'group',
+    other: { status: 'other_address', id: null, name: GROUP.name },
     accepted: { status: 'accepted', group_id: GROUP.id },
     second: `You're signed in as Ada Test (ada@example.com). The invitation to join ${GROUP.name} was sent to another address.`,
     secondUnloaded: `You're signed in on this device. The invitation to join ${GROUP.name} was sent to another address.`,
@@ -68,7 +69,8 @@ const PAGES = [
     preview: 'invitationPreview' as Key,
     acceptUrl: '/invitations/accept',
     previewUrl: '/invitations/preview',
-    other: { status: 'other_address', gathering_id: null, gathering_title: 'The Party' },
+    kind: 'gathering',
+    other: { status: 'other_address', id: null, name: 'The Party' },
     accepted: { status: 'accepted', gathering_id: 'g-1' },
     second: 'You\'re signed in as Ada Test (ada@example.com). The invitation to "The Party" was sent to another address.',
     secondUnloaded: 'You\'re signed in on this device. The invitation to "The Party" was sent to another address.',
@@ -122,7 +124,7 @@ describe('the step on both landings', () => {
 
   for (const page of PAGES) {
     async function openStep() {
-      world96.answer[page.accept] = { status: 200, body: page.other }
+      world96.opened = page.other
       window.location.hash = '#token=tok-abc'
       renderAt(page.path)
       const h1 = await screen.findByRole('heading', { level: 1, name: HEADING })
@@ -142,8 +144,9 @@ describe('the step on both landings', () => {
         expect(button.className).not.toMatch(/primary/)
         expect(button.getAttribute('type')).toBe('button')
       }
-      // The first acceptance sent today's body exactly, with no confirmation.
-      expect(bodiesTo(page.acceptUrl)).toEqual([{ token: 'tok-abc' }])
+      // Opened once, and nothing was sent to accept it.
+      expect(bodiesTo('/me/invitations/open')).toEqual([{ kind: page.kind, token: 'tok-abc' }])
+      expect(bodiesTo(page.acceptUrl)).toEqual([])
       // Nothing was spent, and the token stays parked for either answer.
       expect(page.parked()).toBe('tok-abc')
       // The one address on the step is the signed-in account's own (Q1).
@@ -172,7 +175,7 @@ describe('the step on both landings', () => {
       world96.answer[page.accept] = { status: 200, body: page.accepted }
       fireEvent.click(screen.getByRole('button', { name: 'Accept as Ada Test' }))
       await screen.findByRole('heading', { level: 1, name: page.landed })
-      expect(bodiesTo(page.acceptUrl)).toEqual([{ token: 'tok-abc' }, { token: 'tok-abc', confirm_other_address: true }])
+      expect(bodiesTo(page.acceptUrl)).toEqual([{ token: 'tok-abc', confirm_other_address: true }])
       expect(page.parked()).toBeNull()
     })
 
@@ -211,12 +214,12 @@ describe('the step on both landings', () => {
       expect(getToken()).toBeNull()
       expect(page.parked()).toBe('tok-abc')
       // The landing re-ran on the sign-out: the preview went out once, after
-      // the acceptance, with the token still held.
+      // the opening, with the token still held.
       expect(bodiesTo(page.previewUrl)).toEqual([{ token: 'tok-abc' }])
-      expect(world96.log.lastIndexOf(page.preview)).toBeGreaterThan(world96.log.indexOf(page.accept))
-      // Sign in to accept parks the sign-in return, so the invited address
-      // comes back here and accepts on opening.
-      fireEvent.click(screen.getByRole('link', { name: 'Sign in to accept' }))
+      expect(world96.log.lastIndexOf(page.preview)).toBeGreaterThan(world96.log.indexOf('openInvitation'))
+      // Sign in parks the sign-in return, so the invited address comes back
+      // here and on to its card.
+      fireEvent.click(screen.getByRole('link', { name: 'Sign in to see the invitation' }))
       await waitFor(() => {
         const parked = JSON.parse(localStorage.getItem(RETURN_PATH_KEY) ?? '{}') as { path?: string }
         expect(parked.path).toBe(page.path)
@@ -224,7 +227,7 @@ describe('the step on both landings', () => {
       expect(page.parked()).toBe('tok-abc')
     })
 
-    test(`${page.name}: a match accepts on opening, with no step`, async () => {
+    test(`${page.name}: a match goes on to Groups with nothing accepted, and no step`, async () => {
       const headings: string[] = []
       const watch = new MutationObserver(() => {
         document.querySelectorAll('h1').forEach((h) => headings.push(h.textContent ?? ''))
@@ -232,15 +235,16 @@ describe('the step on both landings', () => {
       watch.observe(document.body, { childList: true, subtree: true, characterData: true })
       window.location.hash = '#token=tok-abc'
       renderAt(page.path)
-      await screen.findByRole('heading', { level: 1, name: page.landed })
+      await screen.findByRole('heading', { level: 1, name: 'Groups' })
       watch.disconnect()
       expect(headings).not.toContain(HEADING)
       expect(screen.queryByRole('button', { name: SIGN_OUT })).toBeNull()
-      expect(bodiesTo(page.acceptUrl)).toEqual([{ token: 'tok-abc' }])
+      expect(bodiesTo(page.acceptUrl)).toEqual([])
+      expect(page.parked()).toBeNull()
     })
 
     test(`${page.name}: an answer the screen does not know still reads as invalid`, async () => {
-      world96.answer[page.accept] = { status: 200, body: { status: 'something_new' } }
+      world96.opened = { status: 'something_new', id: null, name: null }
       window.location.hash = '#token=tok-abc'
       renderAt(page.path)
       await screen.findByRole('heading', { level: 1, name: "That invitation link didn't work" })

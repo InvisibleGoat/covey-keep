@@ -130,8 +130,8 @@ function stubServer() {
           return reply({ status: 200, body: { status: 'valid', group_name: 'The Lees' } })
         case 'POST /invitations/preview':
           return reply({ status: 200, body: invitation })
-        case 'POST /invitations/accept':
-          return reply({ status: 200, body: { status: 'used', gathering_id: null } })
+        case 'POST /me/invitations/open':
+          return reply({ status: 200, body: { status: 'used', id: null, name: null } })
         default:
           return reply({ status: 404, body: { detail: 'Not Found' } })
       }
@@ -522,9 +522,9 @@ test('a sign-in of any kind clears it: the code, the link and the passkey', asyn
 // the invite-only note, which has no code, and it never carried the group's
 // link, so its card is the wrong place to land.
 const LANDINGS = [
-  { at: '/groups/join', link: 'Sign in to ask to join', token: 'covey-keep:group-link-token' },
-  { at: '/groups/invitations/accept', link: 'Sign in to accept', token: 'covey-keep:group-invitation-token' },
-  { at: '/invitations/accept', link: 'Sign in to accept', token: 'covey-keep:invitation-token' },
+  { at: '/groups/join', link: 'Sign in to see the invitation', token: 'covey-keep:group-link-token' },
+  { at: '/groups/invitations/accept', link: 'Sign in to see the invitation', token: 'covey-keep:group-invitation-token' },
+  { at: '/invitations/accept', link: 'Sign in to see the invitation', token: 'covey-keep:invitation-token' },
 ]
 
 async function landing({ at, link }: (typeof LANDINGS)[number]) {

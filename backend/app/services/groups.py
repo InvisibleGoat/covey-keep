@@ -63,6 +63,7 @@ from app.models import (
     Group,
     GroupCoAdmin,
     GroupJoinRequest,
+    GroupLinkOpening,
     MemberPlace,
     Membership,
     Occurrence,
@@ -145,6 +146,8 @@ async def lapse_group_roles(db: AsyncSession, person_id: UUID) -> None:
                 )
             )
     await db.execute(delete(GroupCoAdmin).where(GroupCoAdmin.person_id == person_id))
+    # And the group links they opened and have not asked through (CK-119.2).
+    await db.execute(delete(GroupLinkOpening).where(GroupLinkOpening.person_id == person_id))
     await db.execute(
         delete(GroupJoinRequest).where(
             GroupJoinRequest.person_id == person_id, GroupJoinRequest.decided_at.is_(None)

@@ -51,6 +51,7 @@ from app.models.group import (
     GroupInvitationPending,
     GroupJoinRequest,
     GroupLink,
+    GroupLinkOpening,
     SubGroup,
 )
 from app.models.household import Household, Person
@@ -97,6 +98,7 @@ __all__ = [
     "GroupInvitationPending",
     "GroupJoinRequest",
     "GroupLink",
+    "GroupLinkOpening",
     "GroupType",
     "Household",
     "InvitationChannel",

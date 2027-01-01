@@ -303,23 +303,19 @@ describe('on world96', () => {
       name: 'a group invitation',
       path: '/groups/invitations/accept',
       preview: 'groupInvitationPreview' as Key,
-      accept: 'groupInvitationAccept' as Key,
       invited: `You're invited to join ${GROUP.name}`,
-      landed: GROUP.name,
     },
     {
       name: 'a gathering invitation',
       path: '/invitations/accept',
       preview: 'invitationPreview' as Key,
-      accept: 'invitationAccept' as Key,
       invited: "You're invited",
-      landed: 'The Party',
     },
   ]
 
   async function failedPage(page: (typeof PAGES)[number], signedIn: boolean) {
     window.location.hash = '#token=tok-abc'
-    world96.fail[signedIn ? page.accept : page.preview] = { status: 500 }
+    world96.fail[signedIn ? 'openInvitation' : page.preview] = { status: 500 }
     render96(page.path, signedIn)
     await screen.findByRole('heading', { level: 1, name: 'Something went wrong' })
     await settled()
@@ -328,7 +324,7 @@ describe('on world96', () => {
   for (const page of PAGES) {
     for (const signedIn of [false, true]) {
       const who = signedIn ? 'signed in' : 'signed out'
-      const key = signedIn ? page.accept : page.preview
+      const key = signedIn ? ('openInvitation' as Key) : page.preview
 
       test(`§5 ${page.name}, ${who}: the failed screen's line is one sentence, an alert`, async () => {
         await failedPage(page, signedIn)
@@ -338,12 +334,12 @@ describe('on world96', () => {
         expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy()
       })
 
-      test(`§5 ${page.name}, ${who}: Try again landing ${signedIn ? 'navigates to the page invited to' : "puts focus on the new screen's <h1>"}`, async () => {
+      test(`§5 ${page.name}, ${who}: Try again landing ${signedIn ? 'goes on to Groups' : "puts focus on the new screen's <h1>"}`, async () => {
         await failedPage(page, signedIn)
         const before = world96.log.filter((k) => k === key).length
         await press(screen.getByRole('button', { name: 'Try again' }), [key], false)
         if (signedIn) {
-          await screen.findByRole('heading', { level: 1, name: page.landed })
+          await screen.findByRole('heading', { level: 1, name: 'Groups' })
         } else {
           const h1 = await screen.findByRole('heading', { level: 1, name: page.invited })
           await waitFor(() => expect(document.activeElement).toBe(h1))

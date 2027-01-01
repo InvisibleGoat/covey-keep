@@ -3,7 +3,7 @@
 // held on a released promise and focus dropped to the body while it waits, as
 // Chrome drops it from a disabled control (test-support/focus.ts). The values
 // under test (the kickoff's §3, a group's People page), each section its own
-// container — Members, Requests to join, Invite people, Rename the group,
+// container — Members, Requests to join, Invite people, Name and description,
 // Leave this group:
 // - a 422 puts focus on the field it names;
 // - any other failure puts focus back on the control pressed, or on the
@@ -314,7 +314,7 @@ test('opening the People page moves no focus', async () => {
 })
 
 // ---------------------------------------------------------------------------
-// Rename the group
+// Name and description
 // ---------------------------------------------------------------------------
 
 test("rename's 422 on the name puts focus on the name field", async () => {

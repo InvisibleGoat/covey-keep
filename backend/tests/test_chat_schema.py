@@ -85,7 +85,7 @@ NEW_LINES = len(SHAPE) + len(DATA)
 # seven on past messages (tests/test_chat_history.py) to 535; CK-117's ten on
 # the timeline (tests/test_chat_timeline.py) to 545.
 assert 458 + NEW_LINES == 484
-assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 + 7 + 10 + 47 == 592
+assert VERIFIER_TOTAL == 458 + NEW_LINES + 24 + 8 + 5 + 7 + 7 + 10 + 47 + 7 == 599
 
 
 async def _sql(db_session_factory, sql: str, params: dict | None = None) -> None:
@@ -174,7 +174,7 @@ async def test_0038_round_trip_leaves_the_label_and_keeps_what_has_a_body(
     # being 0040, at CK-109, the head being 0041, and at CK-111, 0042.
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0047",
+        "head": "0048",
         "columns": {"kind:NO", "body:YES", "removed_by_person_id:YES"},
         "post_kind": 1,
         "label": 1,

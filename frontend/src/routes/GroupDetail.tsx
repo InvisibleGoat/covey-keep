@@ -258,6 +258,9 @@ export function GroupDetail() {
         <p className="cover-card-meta">{memberCountLabel(group.member_count)}</p>
       </PageCover>
 
+      {/* What the group is, where the people who run it have said (CK-119.2). */}
+      {group.description && <p className="group-description">{group.description}</p>}
+
       <div className="group-actions">
         <Link className="btn btn-primary" to={`/groups/${group.id}/gatherings/new`}>
           <Icon name="plus" />

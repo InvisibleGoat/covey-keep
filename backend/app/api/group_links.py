@@ -87,6 +87,7 @@ from app.models import Group, GroupJoinRequest, GroupLink, JoinRequestOutcome, M
 from app.security import group_link_token
 from app.services import alert_events
 from app.services.group_chat import write_join_line
+from app.services.group_links import forget_openings
 from app.services.group_links import resolve_link_token as _resolve_link_token
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
 from app.services.retention import purge_stale
@@ -285,7 +286,13 @@ async def join_through_link(
     group = await db.get(Group, row.group_id)
     if group is None:
         return {"status": "invalid", "group_id": None}
+    return await ask_to_join(db, ctx, group, now)
 
+
+async def ask_to_join(db: AsyncSession, ctx: AuthContext, group: Group, now: datetime) -> dict:
+    """THE ASKING ITSELF, one copy for its two ways in: the link's token
+    (above) and the card on Groups (api/my_invitations.py). The caller has
+    already found the link live."""
     member = await db.scalar(
         select(Membership.id).where(
             Membership.group_id == group.id, Membership.person_id == ctx.person.id
@@ -314,11 +321,14 @@ async def join_through_link(
     if recent >= MAX_JOIN_REQUESTS_PER_GROUP:
         raise HTTPException(429, "Too many requests to join this group just now. Try again later.")
 
-    asked = GroupJoinRequest(group_id=group.id, person_id=ctx.person.id)
+    group_id, person_id = group.id, ctx.person.id
+    asked = GroupJoinRequest(group_id=group_id, person_id=person_id)
     db.add(asked)
     try:
         await db.flush()
         await alert_events.asked_to_join(db, asked.id)
+        # Groups shows the request now, in place of the link they opened.
+        await forget_openings(db, group_id, person_id)
         await db.commit()
     except IntegrityError:
         # Two joins by one person racing: the partial unique held, so an

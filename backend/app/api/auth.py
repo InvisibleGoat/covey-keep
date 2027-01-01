@@ -47,7 +47,7 @@ from app.security import encode_session_jwt, hash_token, sign_in_code_hash
 from app.services import account_deletion, billing, code_limit
 from app.services.alert_devices import end_devices
 from app.services.email import is_reserved_address, send_email
-from app.services.group_links import VALID, link_status, resolve_link_token
+from app.services.group_links import VALID, link_status, remember_opening, resolve_link_token
 from app.services.retention import purge_stale
 from app.text import Text
 
@@ -65,7 +65,7 @@ MAX_REQUESTS_PER_IP = 20
 # them the code is dead and the link in the same email still works. The day's
 # limit for an address, across its emails, is services/code_limit.py's.
 MAX_CODE_ATTEMPTS = 5
-# TOS_VERSION — the terms the sign-in form presents today, 11 since CK-119 (10 at CK-116, 9 at CK-115, 8
+# TOS_VERSION — the terms the sign-in form presents today, 12 since CK-119.2 (11 at CK-119, 10 at CK-116, 9 at CK-115, 8
 # since CK-114), the published Terms of Service and Privacy Policy — lives in
 # app/api/deps.py, whose gate reads it, and is imported above. Verify records
 # it for a new account, and for an existing one whose link carried a newer
@@ -315,14 +315,16 @@ async def request_link(
     ).one()
     may_sign_in = has_person or invited or is_reserved_address(body.email)
 
-    # A GROUP'S LIVE LINK (CK-111; THE DESIGN B.6–B.7): read only for an
-    # address admitted no other way. Live is the link routes' own test
+    # A GROUP'S LIVE LINK (CK-111; THE DESIGN B.6–B.7): it admits an address
+    # admitted no other way, and since CK-119.2 it is read for every address
+    # that carries one, so the sign-in remembers which group the person was on
+    # their way to, whichever browser it finishes in. Live is the link routes' own test
     # (services/group_links.py). The token row records the LINK'S ID and
     # never the token, so verify can ask again whether that link still
     # works. A dead, forged or malformed token admits nothing — the note, as
     # for anyone else, and the same answer: never a refusal.
     group_link_id = None
-    if not may_sign_in and body.group_link_token:
+    if body.group_link_token:
         status, link = await resolve_link_token(db, body.group_link_token, now)
         if status == VALID and link is not None:
             group_link_id = link.id
@@ -504,6 +506,13 @@ async def _redeem(
                 # sign in as. The uniform error; the session's close rolls the
                 # consume and the account back, so the link is untouched.
                 return None
+
+    if group_link_id is not None:
+        # The group's link they came through (CK-119.2), while it still works:
+        # Groups shows them the group, and asking to join stays their press.
+        link = await db.get(GroupLink, group_link_id)
+        if link is not None and link_status(link, now) == VALID:
+            await remember_opening(db, link, person.id)
 
     jwt = await mint_session(db, person, request, now)
     await db.commit()

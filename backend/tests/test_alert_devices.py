@@ -475,7 +475,7 @@ NEW_LINES = 47
 
 
 def test_the_verifier_counts_forty_seven_lines_more():
-    assert VERIFIER_TOTAL == 545 + NEW_LINES == 592
+    assert VERIFIER_TOTAL == 545 + NEW_LINES + 7 == 599
 
 
 async def test_the_verifiers_lines_pass_and_each_fails_on_its_plant(client, capsys, db_session_factory, on):
@@ -579,11 +579,11 @@ async def test_0047_round_trip_leaves_the_chat_as_it_was_and_begins_empty(
     await _mute(client, family.host, f"groups/{family.group}")
     said = await _sent(await _gsend(client, family.host, family.group, "Kept through"))
     six = {"alert_devices", "alert_settings", "chat_mutes", "alert_events", "alert_settled", "alert_holds"}
-    assert await _tables(db_session_factory) == ("0047", six, 1)
+    assert await _tables(db_session_factory) == ("0048", six, 1)
     await _migrate("downgrade", "0046", capsys)
     assert await _tables(db_session_factory) == ("0046", set(), 0)
     await _migrate("upgrade", "head", capsys)
-    assert await _tables(db_session_factory) == ("0047", six, 1)
+    assert await _tables(db_session_factory) == ("0048", six, 1)
     # Nothing backfilled: what was written before is told to no one.
     for table in sorted(six):
         async with db_session_factory() as db:

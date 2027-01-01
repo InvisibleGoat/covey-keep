@@ -325,7 +325,7 @@ function listRow() {
 }
 
 async function rename(to: string) {
-  const form = await screen.findByRole('form', { name: 'Rename the group' })
+  const form = await screen.findByRole('form', { name: 'Name and description' })
   fireEvent.change(within(form).getByLabelText('Group name'), { target: { value: to } })
   fireEvent.click(within(form).getByRole('button', { name: 'Save' }))
 }

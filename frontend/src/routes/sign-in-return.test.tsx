@@ -94,7 +94,7 @@ function stubServer(over: Record<string, Responder> = {}) {
         return Promise.resolve(json(500, {}))
       case 'GET /me/passkeys':
         return Promise.resolve(json(200, []))
-      case 'POST /invitations/accept':
+      case 'POST /me/invitations/open':
         return Promise.resolve(json(200, { status: 'used', gathering_id: null }))
       default:
         return Promise.resolve(json(404, { detail: 'Not Found' }))
@@ -291,21 +291,22 @@ test('a stored session that fails its first check is a signed-out visit: /groups
   expect(locationText()).toBe('/groups/g-1')
 })
 
-test('the join landing’s return: signed out at /groups/join with a link, Sign in to ask to join parks /groups/join, and the sign-in link brings the holder back to ask — nothing asked on the way', async () => {
+test('the join landing’s return: signed out at /groups/join with a link, Sign in parks /groups/join, and the sign-in link brings the holder back to open it and on to Groups — nothing asked on the way', async () => {
   const { calls } = stubServer({
     'POST /group-links/preview': () => json(200, { status: 'valid', group_name: 'The Lees' }),
+    'POST /me/invitations/open': () => json(200, { status: 'waiting', id: null, name: null }),
   })
   window.location.hash = '#token=tok-link'
   renderAppAt('/groups/join')
-  await screen.findByRole('heading', { level: 1, name: 'Join The Lees' })
-  fireEvent.click(screen.getByRole('link', { name: 'Sign in to ask to join' }))
+  await screen.findByRole('heading', { level: 1, name: "You're invited to join The Lees" })
+  fireEvent.click(screen.getByRole('link', { name: 'Sign in to see the invitation' }))
   await waitFor(() => expect(locationText()).toBe('/'))
   expect(parked()?.path).toBe('/groups/join')
   cleanup()
 
   await openSignInLink()
-  await screen.findByRole('heading', { level: 1, name: 'Join The Lees?' })
-  expect(locationText()).toBe('/groups/join')
+  await waitFor(() => expect(calls).toContain('POST /me/invitations/open'))
+  await waitFor(() => expect(locationText()).toBe('/groups'))
   expect(calls).not.toContain('POST /group-links/join')
-  expect(calls.filter((call) => call === 'POST /group-links/preview')).toHaveLength(2)
+  expect(calls.filter((call) => call === 'POST /group-links/preview')).toHaveLength(1)
 })

@@ -64,7 +64,7 @@ except Exception as exc:  # pragma: no cover - operator-facing guidance
     )
 
 # The migration revision this verifier is written against.
-EXPECTED_REVISION = "0047"
+EXPECTED_REVISION = "0048"
 
 LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 
@@ -3899,6 +3899,57 @@ async def verify(conn, ck: Checks) -> None:
     else:
         for label in (hid, again):
             ck.check(False, label, "posts.hidden_when_sent or gatherings.shown_again_at missing")
+
+    # --- A group's description, and the links a person opened (CK-119.2, 0048) --
+    # A few words about a group, or none; and that a person opened a group's
+    # link, by the link's id and never its token (database-schema decision 65).
+    print("\n-- a group's description and the links a person opened (CK-119.2, 0048) --")
+    assert_columns(ck, columns, "groups", nullable=("description",))
+    ck.check(
+        "ck_groups_description_length" in check_constraints,
+        "CHECK ck_groups_description_length exists",
+        "constraint missing",
+    )
+    opening_columns = columns.get("group_link_openings", {})
+    ck.check(
+        opening_columns == {"id": False, "link_id": False, "person_id": False, "created_at": False},
+        "group_link_openings holds id, link_id, person_id and created_at, and nothing else",
+        f"found {opening_columns!r}",
+    )
+    opening_link = await fk_rule(conn, "fk_group_link_openings_link_id")
+    opening_person = await fk_rule(conn, "fk_group_link_openings_person_id")
+    ck.check(
+        opening_link is not None
+        and tuple(opening_link[:2]) == ("group_links", "c")
+        and opening_person is not None
+        and tuple(opening_person[:2]) == ("people", "a"),
+        "group_link_openings goes with its link, and nothing cascades from its person",
+        f"found {opening_link!r}, {opening_person!r}",
+    )
+    opening_unique = await index_shape(conn, "uq_group_link_openings_link_id_person_id")
+    ck.check(
+        opening_unique is not None
+        and "UNIQUE" in opening_unique[1]
+        and opening_unique[1].endswith("(link_id, person_id)"),
+        "a person opened a link once: group_link_openings (link_id, person_id) is unique",
+        f"found {opening_unique!r}",
+    )
+    opening_index = await index_shape(conn, "ix_group_link_openings_person_id")
+    ck.check(
+        opening_index is not None and opening_index[1].endswith("(person_id)"),
+        "index ix_group_link_openings_person_id is on group_link_openings (person_id)",
+        f"found {opening_index!r}",
+    )
+    opened_by_gone = "no opened link is kept for a deleted account"
+    if {"group_link_openings", "people"} <= tables:
+        kept = await scalar(
+            conn,
+            "SELECT count(*) FROM group_link_openings o JOIN people p ON p.id = o.person_id "
+            "WHERE p.anonymized_at IS NOT NULL",
+        )
+        ck.check(kept == 0, opened_by_gone, f"{kept} kept")
+    else:
+        ck.check(False, opened_by_gone, "a table is missing")
 
     # --- Alerts (CK-119, 0047) -------------------------------------------------
     # The devices that asked, what each person chose, the chats they muted, and

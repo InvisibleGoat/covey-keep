@@ -3,10 +3,10 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Privacy Policy, version 11 (CK-119; version 10 was CK-116's): published
+// The Privacy Policy, version 12 (CK-119.2; version 11 was CK-119's): published
 // beside the Terms of Service (routes/Tos.tsx) and accepted with them, by one
-// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.16.0
-// at commit bae717d, from its first section to its last line, WORD FOR WORD;
+// checkbox. The text is the Hub's legal-drafts/privacy-policy-draft.md 0.17.0
+// at commit e8a6f2d, from its first section to its last line, WORD FOR WORD;
 // the only thing set here is the effective date (lib/terms.ts). The tables'
 // first rows are header cells; the addresses are mailto links and nothing
 // else is a link. decisions/2026-08-31-private-alpha-scope.md §3.1 records
@@ -14,8 +14,8 @@ import { APP_ADDRESS, PRIVACY_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 //
 // THIS PAGE DESCRIBES WHAT THE PRODUCT STORES. A phase that stores a new kind
 // of data about a person, or changes what deleting an account does, owes it
-// a new version — and once any account has accepted 11, a changed word is
-// version 12, never a rewrite under this number (CLAUDE.md's Gotcha).
+// a new version — and once any account has accepted 12, a changed word is
+// version 13, never a rewrite under this number (CLAUDE.md's Gotcha).
 //
 // Frameless, outside RequireAuth: readable signed out, and from the terms
 // screen.
@@ -61,16 +61,16 @@ export function Privacy() {
           <p>{PRODUCT_NAME} is open by invitation. When someone asks for a sign-in link, we check whether the address they typed already has an account, holds a live emailed invitation to a group or a gathering, or came through a group's link a member shared. (The very first account, which is ours, comes by an invitation we write for its address ourselves.) If it does none of these, we email that address a short note saying {PRODUCT_NAME} is open by invitation, and no account is made. We keep the record of the request either way (below), so that we can limit how often links are asked for.</p>
           <h3>Signing in, and keeping you signed in</h3>
           <ul>
-            <li>When anyone asks for a sign-in link, we record the address they typed, <strong>the network (IP) address they asked from</strong>, and the time. If the address came through a group's link, we also record which link, never the code in it. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. The email also carries a 6-digit code. We store it only as a hash made with a secret key our server holds, and we count wrong tries at it. For a day, in our server's memory alone, we also count the wrong codes tried for an address. Both counts are there to stop guessing. Section 5 says how long the record lasts.</li>
+            <li>When anyone asks for a sign-in link, we record the address they typed, <strong>the network (IP) address they asked from</strong>, and the time. If the address came through a group's link, we also record which link, never the code in it, so that the group is there to look at once they sign in. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. The email also carries a 6-digit code. We store it only as a hash made with a secret key our server holds, and we count wrong tries at it. For a day, in our server's memory alone, we also count the wrong codes tried for an address. Both counts are there to stop guessing. Section 5 says how long the record lasts.</li>
             <li>When you make your account, we record which version of the Terms you accepted, when, and <strong>the IP address you accepted from</strong>.</li>
             <li>Each sign-in is a record holding when it began, when it ends, when it was last used, and <strong>your browser's description of itself</strong> (which browser and operating system). This is what lets us end your other sign-ins when your email address changes.</li>
             <li>If you add a <strong>passkey</strong>, we store its public key, its identifier, a name for it, which ways it can connect, whether it syncs between your devices, a counter used to spot a copied key, and when it was made and last used.</li>
           </ul>
           <p><strong>We never receive or store biometric data.</strong> Your fingerprint or face is used by your own device to unlock the key kept there. It never leaves that device. People often assume otherwise, which is why we say it.</p>
           <h3>Groups</h3>
-          <p>For each group: its name, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.</p>
+          <p>For each group: its name, its description if it has one, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.</p>
           <ul>
-            <li><strong>Joining by link.</strong> A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. Someone who opens it and asks to join is recorded as asking until one of the people who run the group says yes or no.</li>
+            <li><strong>Joining by link.</strong> A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. When someone who is signed in opens it, we record that they did, so that the group is there on their Groups page to look at. Nobody in the group is told. Someone who asks to join is recorded as asking until one of the people who run the group says yes or no.</li>
             <li><strong>Joining by email.</strong> When someone who runs a group invites a person by email, we hold <strong>the address they typed for someone else</strong>, along with the group, who sent it, and when it runs out. The email we send names the person inviting and the group.</li>
           </ul>
           <h3>Gatherings and invitations</h3>
@@ -129,6 +129,7 @@ export function Privacy() {
           <ul>
             <li><strong>Your name</strong> is shown beside what you add: photos, messages, reactions, answers. Everyone in a group sees its member list, by the names people chose. A gathering shows how many people are invited.</li>
             <li><strong>Photos.</strong> A published photo, with its caption, tags and file name, is seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. A photo waiting for review is seen only by the person who added it and the host. A group's cover is seen by everyone in the group, including people who can't see the gathering the photo came from.</li>
+            <li><strong>Before someone joins.</strong> Someone invited by email, someone signed in who has opened a group's link, and someone waiting for a yes each see the group's or gathering's name, its cover, a group's description, and who invited them by email. They see nothing else of it until they are in.</li>
             <li><strong>Downloads.</strong> Anyone who can see a photo in its gathering can download it at full size, without its location or other camera details. A downloaded copy is outside {PRODUCT_NAME}, so deleting the photo here, or deleting your account, doesn't reach it.</li>
             <li><strong>The chat.</strong> Messages and reactions are seen by everyone who can read that chat (section 2). Who is typing is shown to the others in it. How far you've read is seen by nobody else.</li>
             <li><strong>Alerts.</strong> Nobody else can see whether you have alerts on, or what you have muted.</li>
@@ -229,6 +230,10 @@ export function Privacy() {
                 <td>It works for 7 days, or until it is replaced or turned off. Its record is cleared an hour after it stops working, on the next new link; the code in it is never stored</td>
               </tr>
               <tr>
+                <td>That you opened a group's link</td>
+                <td>Until you join, ask to join or press Not now, or you delete your account, and never longer than the link's own record</td>
+              </tr>
+              <tr>
                 <td>Invitations by email, to a group or a gathering</td>
                 <td>The link works for 7 days, once. The record, with the address typed, is cleared an hour after it runs out, on the next invitation anyone sends</td>
               </tr>
@@ -281,7 +286,7 @@ export function Privacy() {
           <h2>6. What deleting your account does</h2>
           <p>Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.</p>
           <p>Deleting your account is <strong>anonymization</strong>, not erasure of everything you touched. The difference matters, and we would rather over-explain it.</p>
-          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; and any request to join a group still waiting.</p>
+          <p><strong>Deleted outright:</strong> every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; any record that you opened a group's link; and any request to join a group still waiting.</p>
           <p><strong>Erased from your record:</strong> your email address and your timezone. Your name becomes "a former member."</p>
           <p><strong>Kept, under "a former member":</strong> every photo, message and answer you added (with the names of anyone you said you were bringing), any cover you uploaded, and your group memberships, which no longer show in any member list. We keep them because deleting them would let one person hollow out every group and gathering they were ever in, which is worse for everyone else and can't be undone. Also kept: the record of which versions of the Terms you accepted, when, and from what IP address; and a bare internal record that your account existed, holding no name and no address, which what you left behind points at.</p>
           <p><strong>Copies already downloaded</strong> are outside {PRODUCT_NAME}. Anyone who could see your photos may have downloaded them, and deleting your account doesn't reach those copies.</p>
@@ -356,7 +361,7 @@ export function Privacy() {
           <h2>12. Contact</h2>
           <p><a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> · 4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 11</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 12</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

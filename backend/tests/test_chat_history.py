@@ -642,7 +642,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
         await _set(client, cast.admin, cast.group_id, on)
     head = await _shape(db_session_factory)
     assert head == {
-        "head": "0047",
+        "head": "0048",
         "columns": {
             "chat_history_opened_at YES timestamp with time zone",
             "chat_history_opened_by_person_id YES uuid",
@@ -671,7 +671,7 @@ async def test_0045_round_trip_closes_every_chat_deletes_its_lines_and_leaves_th
 
 
 def test_the_verifier_counts_seven_lines_more():
-    assert VERIFIER_TOTAL == 528 + NEW_LINES + 10 + 47 == 592
+    assert VERIFIER_TOTAL == 528 + NEW_LINES + 10 + 47 + 7 == 599
 
 
 async def test_the_verifiers_lines_pass_and_each_fails_on_its_plant(client, capsys, db_session_factory):

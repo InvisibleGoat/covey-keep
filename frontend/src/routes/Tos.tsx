@@ -3,19 +3,19 @@ import { PRODUCT_NAME } from '../brand'
 import { BrandMark } from '../components/AuthArt'
 import { APP_ADDRESS, PRIVACY_EMAIL, SUPPORT_EMAIL, TERMS_EFFECTIVE } from '../lib/terms'
 
-// The Terms of Service, version 11 (CK-119; version 10 was CK-116's): the
+// The Terms of Service, version 12 (CK-119.2; version 11 was CK-119's): the
 // published terms, beside the
 // Privacy Policy (routes/Privacy.tsx), both accepted with the one checkbox on
 // sign-in and, for an account that accepted an older version, on the terms
 // screen after sign-in (components/TermsScreen.tsx). The text is the Hub's
-// legal-drafts/terms-of-service-draft.md 0.15.0 at commit bae717d,
+// legal-drafts/terms-of-service-draft.md 0.16.0 at commit e8a6f2d,
 // from its first section to its last line, WORD FOR WORD; the only thing set
 // here is the effective date (lib/terms.ts). The two addresses are mailto
 // links and nothing else is a link. decisions/2026-08-31-private-alpha-scope.md
 // §3.1 records which draft, at which commit, beside every earlier version.
 //
-// One number means one text: once any account has accepted version 11, a
-// change to a word here is version 12 — TOS_VERSION raised on both sides, the
+// One number means one text: once any account has accepted version 12, a
+// change to a word here is version 13 — TOS_VERSION raised on both sides, the
 // text recorded beside the others, every account asked again after sign-in.
 // Never a rewrite under this number (CLAUDE.md's Gotcha on the terms).
 //
@@ -55,7 +55,7 @@ export function Tos() {
           <h2>5. Groups, gatherings, and the people who run them</h2>
           <p><strong>Groups.</strong> Anyone with an account can start a group, such as a family. The person who starts it is its <strong>admin</strong>. The admin can make other members <strong>co-admins</strong>.</p>
           <ul>
-            <li>The admin and co-admins run the group. They can rename it, invite people by email, make, replace and turn off its link, say yes or no to people asking to join, and remove members.</li>
+            <li>The admin and co-admins run the group. They can rename it, write its description, invite people by email, make, replace and turn off its link, say yes or no to people asking to join, and remove members.</li>
             <li>Only the admin can make or remove co-admins, open or close the chat's past messages, and hand the group to someone else.</li>
             <li>Every member can see the group, its member list (by the names people chose), and its link, and can share the link.</li>
             <li>You can leave a group at any time. An admin hands the group to someone else first, unless they are its only member.</li>
@@ -88,7 +88,7 @@ export function Tos() {
           <p><strong>It does not extend to anything else.</strong> We do not sell what you add. We do not license it to anyone. We do not use it to train artificial-intelligence models. We do not use it in advertising. If any of that were ever to change, section 4 governs: notice first, and <strong>no new use reaches back to what you have already added</strong> without your agreement.</p>
           <p><strong>Photos.</strong> A photo you add to a gathering is published as soon as it is processed, unless the host has turned on review. Then it waits, seen only by you and the host, until the host publishes it or declines it. Nobody at {PRODUCT_NAME} looks at photos before they are published.</p>
           <p>A published photo, with any caption, tags and file name, can be seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. <strong>Anyone who can see a photo in its gathering can download it at full size</strong> (section 9). Invited people can add photos. People shown the photos only can't.</p>
-          <p><strong>Covers.</strong> A group or a gathering can have a cover picture, chosen by the people who run it.</p>
+          <p><strong>Covers.</strong> A group or a gathering can have a cover picture, chosen by the people who run it. Someone invited by email sees it before they accept, and so does someone signed in who opens a group's link. They see the group's description too.</p>
           <ul>
             <li>A cover can be one of the gathering's published photos. A group's cover can be a photo from any of its gatherings, and <strong>everyone in the group sees it, including people who can't see the gathering the photo came from.</strong> A photo stops being a cover when it is taken down or deleted.</li>
             <li>Or they can upload a cover picture. An uploaded cover isn't one of the photos. It stays until one of them changes or removes it, even if the person who uploaded it has deleted their account.</li>
@@ -165,7 +165,7 @@ export function Tos() {
           <p>Questions about these terms or your account: <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>. Questions about your data: <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.</p>
           <p>4920 Evergreen Way # 1016, Everett, WA 98203-2827</p>
           <hr />
-          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 11</p>
+          <p className="terms-effective"><strong>Effective:</strong> {TERMS_EFFECTIVE} · <strong>Version:</strong> 12</p>
         </article>
         <Link to="/">Back to sign-in</Link>
       </div>

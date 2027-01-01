@@ -431,7 +431,7 @@ function renderNew() {
   )
 }
 
-test('starting a group: one field and no type control, the button waiting for a non-blank character', () => {
+test('starting a group: a name, an optional description and no type control, the button waiting for a non-blank character', () => {
   vi.stubGlobal('fetch', vi.fn(() => Promise.reject(new Error('no request expected'))))
   renderNew()
   // MOVED AT CK-86, with its reason: the form is headed *New group*, the
@@ -441,7 +441,13 @@ test('starting a group: one field and no type control, the button waiting for a 
   expect(screen.queryByRole('heading', { name: 'Start a group' })).toBeNull()
   const input = screen.getByLabelText('Name') as HTMLInputElement
   expect(input.maxLength).toBe(200)
-  expect(screen.getAllByRole('textbox')).toHaveLength(1)
+  // Two since CK-119.2: the name, and an optional description.
+  expect(screen.getAllByRole('textbox')).toHaveLength(2)
+  const words = screen.getByLabelText('Description (optional)') as HTMLTextAreaElement
+  expect(words.maxLength).toBe(500)
+  expect(document.getElementById(words.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+    "A few words about the group. People you invite see it, and the group's picture, before they join.",
+  )
   expect(screen.queryByRole('combobox')).toBeNull()
   expect(screen.queryByRole('radio')).toBeNull()
   expect(document.body.textContent).not.toMatch(/household|congregation|team|club|type/i)

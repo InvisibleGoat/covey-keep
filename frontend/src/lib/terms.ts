@@ -1,7 +1,7 @@
-// Version 11 (CK-119; version 10 was CK-116's): the Terms of Service at /tos and
+// Version 12 (CK-119.2; version 11 was CK-119's): the Terms of Service at /tos and
 // the Privacy Policy at /privacy, copied word for word from the drafts (Hub
-// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.15.0 and
-// `privacy-policy-draft.md` 0.16.0, at Hub commit bae717d), and the screen that
+// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.16.0 and
+// `privacy-policy-draft.md` 0.17.0, at Hub commit e8a6f2d), and the screen that
 // asks again when the version changes. Nothing in either page differs from the
 // drafts but the effective date, set here.
 //
@@ -12,10 +12,10 @@
 import type { AuthStatus, Person } from '../auth/context'
 import { PRODUCT_NAME } from '../brand'
 
-// The day version 11 takes effect: the day of CK-119's commit, which the
-// planning session moves if the push is later, and did once (version 10 took effect on
-// December 24, 2026). Shown on both pages' last line, in the drafts' form.
-export const TERMS_EFFECTIVE = 'December 28, 2026'
+// The day version 12 takes effect: the day of CK-119.2's commit, which the
+// planning session moves if the push is later (version 11 took effect on
+// December 28, 2026). Shown on both pages' last line, in the drafts' form.
+export const TERMS_EFFECTIVE = 'January 1, 2027'
 
 export const APP_ADDRESS = 'app.coveykeep.com'
 export const SUPPORT_EMAIL = 'support@coveykeep.com'

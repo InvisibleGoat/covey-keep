@@ -324,15 +324,6 @@ export function previewLink(token: string): Promise<PreviewOutcome<LinkStatus>> 
   return preview('/group-links/preview', token)
 }
 
-// Asking to join: `requested` | `pending` | `already_member` (the only
-// outcome that carries the group id) | a dead token's status; a 429 answers
-// `rate_limited`.
-export function joinThroughLink(
-  token: string,
-): Promise<FlowOutcome<'requested' | 'pending' | 'already_member' | Exclude<LinkStatus, 'valid'>>> {
-  return flow('/group-links/join', { token })
-}
-
 export function previewGroupInvitation(token: string): Promise<PreviewOutcome<GroupInvitationStatus>> {
   return preview('/group-invitations/preview', token)
 }
@@ -506,7 +497,7 @@ export function pendingExpiryLine(expired: boolean, day: string): string {
 // --- the link's landing (/groups/join) --------------------------------------------
 
 export const JOIN_SIGNED_OUT_LINE =
-  'Sign in, or create your account, to ask to join. An admin or co-admin approves each request.'
+  'Sign in, or create your account, to see more. Nothing is sent until you ask to join, and an admin or co-admin approves each request.'
 
 export function joinConsentLine(displayName: string | null): string {
   return displayName
@@ -514,9 +505,7 @@ export function joinConsentLine(displayName: string | null): string {
     : "When you ask, the group's admin and co-admins will see your name."
 }
 
-export function requestInLine(groupName: string | null): string {
-  const who = groupName ? `An admin or co-admin of ${groupName}` : 'An admin or co-admin of the group'
-  return `${who} will see it. You won't get a message when they decide — if they approve it, the group will be in Your groups.`
-}
+export const REQUEST_IN_LINE = 'An admin or co-admin will decide. If they say yes, the group will be here.'
 
+export const CHANGE_FAILED_LINE = 'Something went wrong. Nothing changed — try again.'
 export const JOIN_RATE_LIMITED = 'Many people are asking to join this group just now — try again in a few minutes.'

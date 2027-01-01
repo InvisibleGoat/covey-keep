@@ -23,7 +23,6 @@ import {
   JOIN_RATE_LIMITED,
   JOIN_SIGNED_OUT_LINE,
   joinConsentLine,
-  joinThroughLink,
   LINK_COPIED,
   LINK_HINT,
   linkExpiryLine,
@@ -41,7 +40,7 @@ import {
   readLink,
   REPLACE_LINK_SENTENCE,
   REQUESTS_HINT,
-  requestInLine,
+  REQUEST_IN_LINE,
   revokeGroupInvitation,
   revokeLink,
   SHARE_FAILED,
@@ -378,29 +377,6 @@ test('previewLink: unauthenticated, the token in a POST body; each status to its
   expect(await previewLink('tok-1')).toEqual({ ok: false, code: 'unreachable' })
 })
 
-test('joinThroughLink: authenticated, the token in a POST body; each status to its outcome, the group id only where the server gives one; a 429 rate_limited', async () => {
-  localStorage.setItem('covey-keep:session-token', 'session-abc')
-  for (const [status, groupId] of [
-    ['requested', null],
-    ['pending', null],
-    ['already_member', 'g-1'],
-    ['expired', null],
-    ['revoked', null],
-    ['invalid', null],
-  ] as const) {
-    const mock = stubFetch(() => json(200, { status, group_id: groupId }))
-    expect(await joinThroughLink('tok-1')).toEqual({ ok: true, status, groupId })
-    const { path, method, init } = lastCall(mock)
-    expect({ path, method }).toEqual({ path: '/group-links/join', method: 'POST' })
-    expect(JSON.parse(String(init?.body))).toEqual({ token: 'tok-1' })
-    expect(new Headers(init?.headers).get('Authorization')).toBe('Bearer session-abc')
-  }
-  stubFetch(() => json(429, { detail: SERVER_WORDING }))
-  expect(await joinThroughLink('tok-1')).toEqual({ ok: false, code: 'rate_limited' })
-  failFetch()
-  expect(await joinThroughLink('tok-1')).toEqual({ ok: false, code: 'unreachable' })
-})
-
 test('previewGroupInvitation and acceptGroupInvitation: CK-25’s statuses, on the group', async () => {
   for (const status of ['valid', 'expired', 'used', 'revoked', 'invalid'] as const) {
     const mock = stubFetch(() => json(200, { status, group_name: status === 'valid' ? 'The Lees' : null }))
@@ -519,13 +495,12 @@ test('the copy, as rendered literals', () => {
   expect(pendingExpiryLine(false, 'Nov 3')).toBe('expires Nov 3')
   expect(pendingExpiryLine(true, 'Nov 3')).toBe('expired')
   expect(JOIN_SIGNED_OUT_LINE).toBe(
-    'Sign in, or create your account, to ask to join. An admin or co-admin approves each request.',
+    'Sign in, or create your account, to see more. Nothing is sent until you ask to join, and an admin or co-admin approves each request.',
   )
   expect(joinConsentLine('Bea')).toBe("When you ask, the group's admin and co-admins will see your name, Bea.")
   expect(joinConsentLine(null)).toBe("When you ask, the group's admin and co-admins will see your name.")
-  expect(requestInLine('The Lees')).toBe(
-    "An admin or co-admin of The Lees will see it. You won't get a message when they decide — if they approve it, the group will be in Your groups.",
-  )
+  // CK-119.2: said on the card that waits, and true with alerts on or off.
+  expect(REQUEST_IN_LINE).toBe('An admin or co-admin will decide. If they say yes, the group will be here.')
   expect(JOIN_RATE_LIMITED).toBe('Many people are asking to join this group just now — try again in a few minutes.')
 })
 
@@ -535,7 +510,7 @@ test('the module spells no product name — it flows from brand.ts — and promi
     LINK_HINT,
     REQUESTS_HINT,
     JOIN_SIGNED_OUT_LINE,
-    requestInLine('The Lees'),
+    REQUEST_IN_LINE,
     joinConsentLine('Bea'),
     approveSentence('Zoe', 'The Lees'),
   ]) {

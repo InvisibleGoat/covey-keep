@@ -1,7 +1,8 @@
 // CK-25 invitation-surface pins: the acceptance screen consumes the fragment,
 // parks the token across the sign-in round trip, renders every dead-token
-// state distinguished (never a blank page), and lands an accepted invitee on
-// the gathering; the admin's invite form posts the channel-agnostic body and
+// state distinguished (never a blank page), and accepts nothing by opening
+// (CK-119.2): its card waits on Groups, and someone already in lands on the
+// gathering; the admin's invite form posts the channel-agnostic body and
 // the backend's 422 lands on its field; a non-admin has no invitation
 // affordance at all.
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -49,6 +50,7 @@ function renderAccept(auth: AuthState) {
         <Routes>
           <Route path="/invitations/accept" element={<InvitationAccept />} />
           <Route path="/gatherings/:id" element={<p>gathering-detail-stub</p>} />
+          <Route path="/groups" element={<p>your-groups-stub</p>} />
         </Routes>
       </AuthContext.Provider>
     </MemoryRouter>,
@@ -71,7 +73,7 @@ test('signed out with a valid token: the fragment is consumed, the token parked,
 
   renderAccept(signedOut)
   expect(await screen.findByText(/you've been invited to "Sunday potluck"/i)).toBeTruthy()
-  expect(screen.getByRole('link', { name: /sign in to accept/i }).getAttribute('href')).toBe('/')
+  expect(screen.getByRole('link', { name: 'Sign in to see the invitation' }).getAttribute('href')).toBe('/')
 
   // The raw token left the address bar and parked for the sign-in round trip.
   expect(window.location.hash).toBe('')
@@ -95,41 +97,41 @@ test('signed out with an expired token: a distinguished screen, and the parked t
   expect(readInvitationToken()).toBeNull()
 })
 
-test('signed in with a valid token: accepted and landed on the gathering, token cleared', async () => {
+test('signed in with a valid token: nothing accepted, landed on Groups, token cleared', async () => {
   const fetchMock = vi.fn(() =>
-    Promise.resolve(json(200, { status: 'accepted', gathering_id: 'g-9' })),
+    Promise.resolve(json(200, { status: 'waiting', id: null, name: null })),
   )
   vi.stubGlobal('fetch', fetchMock)
   window.location.hash = '#token=tok-go'
 
   renderAccept(signedIn)
-  expect(await screen.findByText('gathering-detail-stub')).toBeTruthy()
+  expect(await screen.findByText('your-groups-stub')).toBeTruthy()
   expect(readInvitationToken()).toBeNull()
 
   const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-  expect(url).toContain('/invitations/accept')
-  expect(JSON.parse(init.body as string)).toEqual({ token: 'tok-go' })
+  expect(url).toContain('/me/invitations/open')
+  expect(JSON.parse(init.body as string)).toEqual({ kind: 'gathering', token: 'tok-go' })
 })
 
-test('the return leg after sign-in: no fragment, the parked token is redeemed', async () => {
+test('the return leg after sign-in: no fragment, the parked token is opened, and someone already in lands on the gathering', async () => {
   // The invitee left for their inbox and came back through /auth/callback —
-  // the fragment is long gone, and the parked token is what accepts.
+  // the fragment is long gone, and the parked token is what opens.
   storeInvitationToken('tok-parked')
   const fetchMock = vi.fn(() =>
-    Promise.resolve(json(200, { status: 'already_accepted', gathering_id: 'g-9' })),
+    Promise.resolve(json(200, { status: 'already_accepted', id: 'g-9', name: null })),
   )
   vi.stubGlobal('fetch', fetchMock)
 
   renderAccept(signedIn)
   expect(await screen.findByText('gathering-detail-stub')).toBeTruthy()
   const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
-  expect(JSON.parse(init.body as string)).toEqual({ token: 'tok-parked' })
+  expect(JSON.parse(init.body as string)).toEqual({ kind: 'gathering', token: 'tok-parked' })
 })
 
 test('signed in, a token someone else used: the distinguished spent-token screen', async () => {
   vi.stubGlobal(
     'fetch',
-    vi.fn(() => Promise.resolve(json(200, { status: 'used', gathering_id: null }))),
+    vi.fn(() => Promise.resolve(json(200, { status: 'used', id: null, name: null }))),
   )
   window.location.hash = '#token=tok-spent'
 

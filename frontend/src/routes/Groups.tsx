@@ -133,7 +133,7 @@ export function Groups() {
             Start a group
           </Link>
         </div>
-        <WaitingInvitations />
+        <WaitingInvitations onGone={() => requestFocus(headingRef)} />
         <AlertsCard onGone={() => requestFocus(headingRef)} />
       </main>
     )
@@ -155,7 +155,7 @@ export function Groups() {
         </Link>
       </div>
 
-      <WaitingInvitations />
+      <WaitingInvitations onGone={() => requestFocus(headingRef)} />
       <AlertsCard onGone={() => requestFocus(headingRef)} />
 
       <Cover subject="group" id={featured.id} cover={featured.cover} variant="hero">

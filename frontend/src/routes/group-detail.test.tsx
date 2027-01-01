@@ -499,7 +499,7 @@ test('none of what moved to the People page — no Members, no requests, no link
       'Requests to join',
       'Invite people',
       'Share the link',
-      'Rename the group',
+      'Name and description',
       'Leave this group',
       "You're the admin.",
       "You're a co-admin.",

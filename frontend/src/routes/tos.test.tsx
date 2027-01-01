@@ -1,11 +1,11 @@
-// CK-112 — version 7 published: the Terms of Service at /tos. CK-119 — version
-// 11, copied word for word from the draft (Hub
-// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.15.0, at Hub commit
-// bae717d; 0.14.0 at be6beb2 was version 10, CK-116's), from its first `##`
+// CK-112 — version 7 published: the Terms of Service at /tos. CK-119.2 — version
+// 12, copied word for word from the draft (Hub
+// `covey-keep/legal-drafts/terms-of-service-draft.md` 0.16.0, at Hub commit
+// e8a6f2d; 0.15.0 at bae717d was version 11, CK-119's), from its first `##`
 // heading after the header block's rule to its last line, and the sign-in
-// checkbox's label (Steven, 2026-12-03). THE PINS MOVED at CK-119, each with
-// its reason: alerts (sections 10 and 12), THE TERMS of CK-119's kickoff,
-// approved by Steven on 2026-12-26. Until CK-112
+// checkbox's label (Steven, 2026-12-03). THE PINS MOVED at CK-119.2, each
+// with its reason: a group's description, and a cover seen before someone is in
+// (sections 5 and 6). Until CK-112
 // /tos carried the private test notice, versions 1 to 6, and this file pinned
 // it paragraph by paragraph; those texts live word for word in the private-alpha
 // record §3.1.
@@ -17,7 +17,7 @@
 // last line is the effective date and the version, in the draft's form; nothing
 // of the notice is left (no "private test", none of its headings, no `[[`); the
 // product's name comes from brand.ts, never a literal in the source; and
-// TOS_VERSION is 11.
+// TOS_VERSION is 12.
 //
 // THE LESSON THIS FILE CARRIES (the /tos Gotcha): from CK-26 to CK-73.3 it
 // pinned a sentence about something not built yet, and that pin kept a false
@@ -68,7 +68,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Terms of Service as it renders, block by block: the draft at bae717d,
+// The Terms of Service as it renders, block by block: the draft at e8a6f2d,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -96,7 +96,7 @@ const TERMS = [
   `We will not apply a new restriction backwards to what you have already added. If a limit did not exist when you put something here, we will not invent one later and apply it to that content.`,
   `5. Groups, gatherings, and the people who run them`,
   `Groups. Anyone with an account can start a group, such as a family. The person who starts it is its admin. The admin can make other members co-admins.`,
-  `The admin and co-admins run the group. They can rename it, invite people by email, make, replace and turn off its link, say yes or no to people asking to join, and remove members.`,
+  `The admin and co-admins run the group. They can rename it, write its description, invite people by email, make, replace and turn off its link, say yes or no to people asking to join, and remove members.`,
   `Only the admin can make or remove co-admins, open or close the chat's past messages, and hand the group to someone else.`,
   `Every member can see the group, its member list (by the names people chose), and its link, and can share the link.`,
   `You can leave a group at any time. An admin hands the group to someone else first, unless they are its only member.`,
@@ -122,7 +122,7 @@ const TERMS = [
   `It does not extend to anything else. We do not sell what you add. We do not license it to anyone. We do not use it to train artificial-intelligence models. We do not use it in advertising. If any of that were ever to change, section 4 governs: notice first, and no new use reaches back to what you have already added without your agreement.`,
   `Photos. A photo you add to a gathering is published as soon as it is processed, unless the host has turned on review. Then it waits, seen only by you and the host, until the host publishes it or declines it. Nobody at ${PRODUCT_NAME} looks at photos before they are published.`,
   `A published photo, with any caption, tags and file name, can be seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. Anyone who can see a photo in its gathering can download it at full size (section 9). Invited people can add photos. People shown the photos only can't.`,
-  `Covers. A group or a gathering can have a cover picture, chosen by the people who run it.`,
+  `Covers. A group or a gathering can have a cover picture, chosen by the people who run it. Someone invited by email sees it before they accept, and so does someone signed in who opens a group's link. They see the group's description too.`,
   `A cover can be one of the gathering's published photos. A group's cover can be a photo from any of its gatherings, and everyone in the group sees it, including people who can't see the gathering the photo came from. A photo stops being a cover when it is taken down or deleted.`,
   `Or they can upload a cover picture. An uploaded cover isn't one of the photos. It stays until one of them changes or removes it, even if the person who uploaded it has deleted their account.`,
   `The chat. Every group and every gathering has a chat.`,
@@ -186,7 +186,7 @@ const TERMS = [
   `14. Contact`,
   `Questions about these terms or your account: support@coveykeep.com. Questions about your data: privacy@coveykeep.com.`,
   `4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 11`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 12`,
 ]
 
 const TERMS_STRONG = [
@@ -287,11 +287,11 @@ test('the two email addresses are mailto: links, and nothing else in the text is
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderTerms()
   // The day of the commit that publishes the version, the one value the draft
-  // left. Version 11's is the day of CK-119's commit. THE PIN MOVED, with its
-  // reason: version 10's was December 24, 2026.
-  expect(TERMS_EFFECTIVE).toBe('December 28, 2026')
+  // left. Version 12's is the day of CK-119.2's commit. THE PIN MOVED, with its
+  // reason: version 11's was December 28, 2026.
+  expect(TERMS_EFFECTIVE).toBe('January 1, 2027')
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 11`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 12`)
 })
 
 test("nothing of the notice is left: no placeholder, no 'private test', none of its headings", () => {
@@ -313,21 +313,23 @@ test('the page renders the product name from the brand module, never a literal',
   expect(text().textContent).toContain(`${PRODUCT_NAME} is not a backup service.`)
 })
 
-test('TOS_VERSION is 11 — the published terms and privacy policy with alerts; 10 without them; 9 without past messages; 8 without the sign-in code; 7 without the photo backup; 1 to 6 were the private test notice', () => {
+test('TOS_VERSION is 12 — the published terms and privacy policy with a group’s description; 11 without it; 10 without alerts; 9 without past messages; 8 without the sign-in code; 7 without the photo backup; 1 to 6 were the private test notice', () => {
   // One number means one text, forever (the private-alpha record §3, §3.1):
   // 1 is CK-26's notice, 2 CK-73.3's, 3 CK-83b's, 4 CK-100's, 5 CK-102's, 6
   // CK-104's, and 7 the Terms of Service and the Privacy Policy, published at
   // CK-112, 8 the same two with the photo backup and the database's backups,
   // CK-114, 9 with the 6-digit sign-in code, CK-115,
-  // 10 with a group's past messages, CK-116, and 11 with alerts, CK-119. THE PIN MOVED at
+  // 10 with a group's past messages, CK-116, 11 with alerts, CK-119, and 12 with a group's description and what
+  // someone invited sees, CK-119.2. THE PIN MOVED at
   // CK-112, with its reason: the terms were published; at CK-114: the backup
   // made a sentence false; at CK-115: *you sign in by opening a link* had
   // stopped being the whole truth; at CK-116: a late joiner may read what
-  // came before them; and at CK-119: a device's address is stored, and other
-  // companies carry the alerts. A phase that changes what the product
-  // stores or does owes the drafts a change and moves this to 12, and the
+  // came before them; at CK-119: a device's address is stored, and other
+  // companies carry the alerts; and at CK-119.2: a description is stored, and
+  // someone not yet in sees it and the cover. A phase that changes what the product
+  // stores or does owes the drafts a change and moves this to 13, and the
   // terms screen asks every account again.
-  expect(TOS_VERSION).toBe(11)
+  expect(TOS_VERSION).toBe(12)
 })
 
 test("the sign-in checkbox's label: 18 or older, the Terms of Service and the Privacy Policy, each a link; the mechanism unchanged", async () => {
@@ -377,5 +379,5 @@ test("the sign-in checkbox's label: 18 or older, the Terms of Service and the Pr
   fireEvent.change(screen.getByLabelText('Email address'), { target: { value: 'sam@example.com' } })
   fireEvent.click(submit)
   await waitFor(() => expect(sent).toHaveLength(1))
-  expect(sent[0]).toEqual({ email: 'sam@example.com', tos_accepted: true, tos_version: 11 })
+  expect(sent[0]).toEqual({ email: 'sam@example.com', tos_accepted: true, tos_version: 12 })
 })

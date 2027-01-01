@@ -15,9 +15,9 @@
 //   re-read lands, else the `<h1>`, the button pressed if it fails; Try
 //   again → the `<h1>` or the new Try again; the Checkout wait keeping Back
 //   to settings the same element;
-// - the join landing, in `<main>`: a refused Ask to join → Ask to join; a
-//   new screen → its `<h1>`; Try again → the screen's `<h1>` or the new Try
-//   again;
+// - the join landing, in `<main>`, signed out: Try again → the screen's
+//   `<h1>` or the new Try again (asking is a card's on Groups since CK-119.2:
+//   routes/waiting-invitations.test.tsx);
 // - a person who moved outside the container while it waited keeps their
 //   place, for a failure and for a success (sign-in's column, a page's main).
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
@@ -26,7 +26,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import App from '../App'
 import { AuthProvider } from '../auth/AuthContext'
 import { setToken } from '../lib/session'
-import { dropFocusToBody, gate, pressHeld, settle } from '../test-support/focus'
+import { gate, pressHeld, settle } from '../test-support/focus'
 import { paidBilling, resetWorld96, stubWorld96, world96 } from '../test-support/world96'
 
 const ceremony = vi.hoisted(() => ({ outcome: 'cancel' as 'cancel' | 'fail' }))
@@ -332,40 +332,10 @@ test.each([
 
 // ---------------------------------------------------------------- the join landing
 
-async function landing() {
-  window.location.hash = '#token=tok-abc'
-  open('/groups/join')
-  return screen.findByRole('button', { name: 'Ask to join' })
-}
-
-test('the join landing: a refused Ask to join puts focus back on Ask to join', async () => {
-  const ask = await landing()
-  const hold = gate()
-  world96.hold.join = hold
-  world96.answer.join = { status: 500 }
-  await pressHeld(ask, hold)
-  expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Ask to join' }))
-})
-
-test.each([
-  ['requested', 'Your request is in'],
-  ['pending', "You've already asked to join"],
-  ['invalid', "That link didn't work"],
-])('the join landing: Ask to join answered %s puts focus on the new screen’s <h1>', async (status, title) => {
-  const ask = await landing()
-  const hold = gate()
-  world96.hold.join = hold
-  world96.joinAnswer = { status, group_id: null }
-  await pressHeld(ask, hold)
-  const heading = screen.getByRole('heading', { level: 1, name: title })
-  expect(heading.getAttribute('tabindex')).toBe('-1')
-  expect(document.activeElement).toBe(heading)
-})
-
 async function failedLanding() {
   window.location.hash = '#token=tok-abc'
   world96.fail.preview = { status: 500 }
-  open('/groups/join')
+  open('/groups/join', false)
   return screen.findByRole('button', { name: 'Try again' })
 }
 
@@ -376,7 +346,7 @@ test('the join landing: Try again that lands puts focus on the screen’s <h1>',
   world96.hold.preview = hold
   await pressHeld(again, hold)
   await settle()
-  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: 'Join The Lees?' }))
+  expect(document.activeElement).toBe(screen.getByRole('heading', { level: 1, name: "You're invited to join The Lees" }))
 })
 
 test('the join landing: Try again that fails again puts focus on the new Try again', async () => {
@@ -387,15 +357,4 @@ test('the join landing: Try again that fails again puts focus on the new Try aga
   const next = await screen.findByRole('button', { name: 'Try again' })
   await settle()
   expect(document.activeElement).toBe(next)
-})
-
-test('the join landing: an already_member answer navigates, and nothing is focused by hand', async () => {
-  const ask = await landing()
-  world96.joinAnswer = { status: 'already_member', group_id: 'grp-1' }
-  ask.focus()
-  fireEvent.click(ask)
-  await screen.findByRole('heading', { level: 1, name: 'The Lees' })
-  dropFocusToBody()
-  await settle()
-  expect(document.activeElement).toBe(document.body)
 })

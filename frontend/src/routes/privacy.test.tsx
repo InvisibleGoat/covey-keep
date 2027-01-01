@@ -1,10 +1,11 @@
 // CK-112 — version 7 published: the Privacy Policy at /privacy, a page of its
-// own beside /tos (Steven, 2026-12-03). CK-119 — version 11: copied word for
+// own beside /tos (Steven, 2026-12-03). CK-119.2 — version 12: copied word for
 // word from the draft (Hub `covey-keep/legal-drafts/privacy-policy-draft.md`
-// 0.16.0, at Hub commit bae717d; 0.15.0 at be6beb2 was version 10, CK-116's),
+// 0.17.0, at Hub commit e8a6f2d; 0.16.0 at bae717d was version 11, CK-119's),
 // from its first `##` heading after the header block's rule to its last line.
-// THE PINS MOVED at CK-119, each with its reason: alerts (sections 2, 3, 5, 6,
-// 7 and 9), THE TERMS of CK-119's kickoff, approved by Steven on 2026-12-26.
+// THE PINS MOVED at CK-119.2, each with its reason: a group's description, a
+// link someone opened, and what they see before they are in (sections 2, 3, 5
+// and 6).
 //
 // The values under test: every heading, paragraph, list item and table cell of
 // the draft renders, in order, as these literals; its sections are <h2>s and
@@ -75,7 +76,7 @@ function blocks(root: HTMLElement): string[] {
   return [...root.querySelectorAll('h2, h3, p, li, th, td')].map((element) => element.textContent ?? '')
 }
 
-// The Privacy Policy as it renders, block by block: the draft at bae717d,
+// The Privacy Policy as it renders, block by block: the draft at e8a6f2d,
 // `CoveyKeep` from brand.ts, and the effective date the one value the draft
 // left for this phase. Generated from the draft by the phase's script and
 // checked against the rendered page by its diff (the CK-112 report).
@@ -99,14 +100,14 @@ const PRIVACY = [
   `Making an account`,
   `${PRODUCT_NAME} is open by invitation. When someone asks for a sign-in link, we check whether the address they typed already has an account, holds a live emailed invitation to a group or a gathering, or came through a group's link a member shared. (The very first account, which is ours, comes by an invitation we write for its address ourselves.) If it does none of these, we email that address a short note saying ${PRODUCT_NAME} is open by invitation, and no account is made. We keep the record of the request either way (below), so that we can limit how often links are asked for.`,
   `Signing in, and keeping you signed in`,
-  `When anyone asks for a sign-in link, we record the address they typed, the network (IP) address they asked from, and the time. If the address came through a group's link, we also record which link, never the code in it. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. The email also carries a 6-digit code. We store it only as a hash made with a secret key our server holds, and we count wrong tries at it. For a day, in our server's memory alone, we also count the wrong codes tried for an address. Both counts are there to stop guessing. Section 5 says how long the record lasts.`,
+  `When anyone asks for a sign-in link, we record the address they typed, the network (IP) address they asked from, and the time. If the address came through a group's link, we also record which link, never the code in it, so that the group is there to look at once they sign in. The IP address is there to limit sign-in attempts. The link itself is stored only as a one-way hash; we can't rebuild it from what we store. The email also carries a 6-digit code. We store it only as a hash made with a secret key our server holds, and we count wrong tries at it. For a day, in our server's memory alone, we also count the wrong codes tried for an address. Both counts are there to stop guessing. Section 5 says how long the record lasts.`,
   `When you make your account, we record which version of the Terms you accepted, when, and the IP address you accepted from.`,
   `Each sign-in is a record holding when it began, when it ends, when it was last used, and your browser's description of itself (which browser and operating system). This is what lets us end your other sign-ins when your email address changes.`,
   `If you add a passkey, we store its public key, its identifier, a name for it, which ways it can connect, whether it syncs between your devices, a counter used to spot a copied key, and when it was made and last used.`,
   `We never receive or store biometric data. Your fingerprint or face is used by your own device to unlock the key kept there. It never leaves that device. People often assume otherwise, which is why we say it.`,
   `Groups`,
-  `For each group: its name, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.`,
-  `Joining by link. A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. Someone who opens it and asks to join is recorded as asking until one of the people who run the group says yes or no.`,
+  `For each group: its name, its description if it has one, who started it, who runs it, who its members are and when each joined, and, while its chat's past messages are open, who opened them and when.`,
+  `Joining by link. A group's link is worked out afresh each time a member asks for it, and the code in it is never stored. Any member can share it. When someone who is signed in opens it, we record that they did, so that the group is there on their Groups page to look at. Nobody in the group is told. Someone who asks to join is recorded as asking until one of the people who run the group says yes or no.`,
   `Joining by email. When someone who runs a group invites a person by email, we hold the address they typed for someone else, along with the group, who sent it, and when it runs out. The email we send names the person inviting and the group.`,
   `Gatherings and invitations`,
   `For each gathering: its title, its type, its dates, and for each date a place you type and a map link you paste, both optional.`,
@@ -155,6 +156,7 @@ const PRIVACY = [
   `3. Who in ${PRODUCT_NAME} sees what`,
   `Your name is shown beside what you add: photos, messages, reactions, answers. Everyone in a group sees its member list, by the names people chose. A gathering shows how many people are invited.`,
   `Photos. A published photo, with its caption, tags and file name, is seen by the gathering's host and co-hosts, everyone invited to it, and, on a group's gathering, the members shown its photos. A photo waiting for review is seen only by the person who added it and the host. A group's cover is seen by everyone in the group, including people who can't see the gathering the photo came from.`,
+  `Before someone joins. Someone invited by email, someone signed in who has opened a group's link, and someone waiting for a yes each see the group's or gathering's name, its cover, a group's description, and who invited them by email. They see nothing else of it until they are in.`,
   `Downloads. Anyone who can see a photo in its gathering can download it at full size, without its location or other camera details. A downloaded copy is outside ${PRODUCT_NAME}, so deleting the photo here, or deleting your account, doesn't reach it.`,
   `The chat. Messages and reactions are seen by everyone who can read that chat (section 2). Who is typing is shown to the others in it. How far you've read is seen by nobody else.`,
   `Alerts. Nobody else can see whether you have alerts on, or what you have muted.`,
@@ -209,6 +211,8 @@ const PRIVACY = [
   `Until someone who runs the group says yes or no; then cleared an hour later, on the next request to join`,
   `A group's link`,
   `It works for 7 days, or until it is replaced or turned off. Its record is cleared an hour after it stops working, on the next new link; the code in it is never stored`,
+  `That you opened a group's link`,
+  `Until you join, ask to join or press Not now, or you delete your account, and never longer than the link's own record`,
   `Invitations by email, to a group or a gathering`,
   `The link works for 7 days, once. The record, with the address typed, is cleared an hour after it runs out, on the next invitation anyone sends`,
   `Sign-in codes and links, and email-change links`,
@@ -238,7 +242,7 @@ const PRIVACY = [
   `6. What deleting your account does`,
   `Before anything happens, we tell you that your photos will stay in their gatherings and that you can download any you want first, and we email you a link, which works once, for one hour. Your account is deleted only when you open it and confirm there.`,
   `Deleting your account is anonymization, not erasure of everything you touched. The difference matters, and we would rather over-explain it.`,
-  `Deleted outright: every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; and any request to join a group still waiting.`,
+  `Deleted outright: every sign-in on every device; every sign-in code and link for your address; any pending change of your email address; any other link to delete your account; every passkey, and any passkey setup in progress; your reactions; how far you had read in each chat; your devices' addresses for alerts, and your alert choices; any record that you opened a group's link; and any request to join a group still waiting.`,
   `Erased from your record: your email address and your timezone. Your name becomes "a former member."`,
   `Kept, under "a former member": every photo, message and answer you added (with the names of anyone you said you were bringing), any cover you uploaded, and your group memberships, which no longer show in any member list. We keep them because deleting them would let one person hollow out every group and gathering they were ever in, which is worse for everyone else and can't be undone. Also kept: the record of which versions of the Terms you accepted, when, and from what IP address; and a bare internal record that your account existed, holding no name and no address, which what you left behind points at.`,
   `Copies already downloaded are outside ${PRODUCT_NAME}. Anyone who could see your photos may have downloaded them, and deleting your account doesn't reach those copies.`,
@@ -290,7 +294,7 @@ const PRIVACY = [
   `About advertising, since we would rather be straight with you than make a promise we might have to take back. We mean to be paid by the people who use ${PRODUCT_NAME}, not by advertisers, so that we never have to sell attention or data. That is a business bet, and if it fails, the alternative to advertising is not a purer ${PRODUCT_NAME}; it is no ${PRODUCT_NAME}. So we are not promising never. What we do promise: we will not start without telling you in advance, and any new use will apply going forward, never reaching back to what you have already added unless you agree to it separately. Selling your personal information and using your photos to train AI models are different, and those we do not intend to do at all.`,
   `12. Contact`,
   `privacy@coveykeep.com · 4920 Evergreen Way # 1016, Everett, WA 98203-2827`,
-  `Effective: ${TERMS_EFFECTIVE} · Version: 11`,
+  `Effective: ${TERMS_EFFECTIVE} · Version: 12`,
 ]
 
 const PRIVACY_STRONG = [
@@ -326,6 +330,7 @@ const PRIVACY_STRONG = [
   `We do not screen photos, and we do not guarantee that no child appears without a parent's agreement.`,
   `Your name`,
   `Photos.`,
+  `Before someone joins.`,
   `Downloads.`,
   `The chat.`,
   `Alerts.`,
@@ -371,7 +376,7 @@ const PRIVACY_EMAILS = ['privacy@coveykeep.com', 'privacy@coveykeep.com', 'priva
 // h3 13, li 43 and td 81 since CK-119: the drafts' part, items and rows on
 // alerts. li 40 (39 before) and td 70 (68 before) at CK-115: the drafts' new item
 // and row on sign-in codes. td 68 since CK-114: the database's backups row.
-const PRIVACY_COUNTS = { h2: 14, h3: 13, ul: 9, li: 43, table: 3, th: 7, td: 81, hr: 2 }
+const PRIVACY_COUNTS = { h2: 14, h3: 13, ul: 9, li: 44, table: 3, th: 7, td: 83, hr: 2 }
 
 test('the page is the Privacy Policy: its heading, then every heading, paragraph, list item and table cell of the draft, in order, as literals', () => {
   renderPolicy()
@@ -413,7 +418,7 @@ test('the address is a mailto: link wherever it stands, and nothing else in the 
 test("the last line is the effective date and the version, in the draft's form", () => {
   renderPolicy()
   const paragraphs = text().querySelectorAll('p')
-  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 11`)
+  expect(paragraphs[paragraphs.length - 1].textContent).toBe(`Effective: ${TERMS_EFFECTIVE} · Version: 12`)
 })
 
 test("no placeholder and no 'private test' on the page", () => {

@@ -1,5 +1,6 @@
-// /groups/new — start a group (CK-78, Groups 3a; `POST /groups`). ONE
-// field, the name. NO TYPE CONTROL: the API accepts HOUSEHOLD alone (the
+// /groups/new — start a group (CK-78, Groups 3a; `POST /groups`). The name,
+// and since CK-119.2 an optional description. NO TYPE CONTROL: the API
+// accepts HOUSEHOLD alone (the
 // rung-2 gate) and refuses every other type, and offering a control the
 // API rejects is worse than none (the CK-18 lesson) — so `group_type` is
 // never sent. The button waits for a non-blank character (presence only,
@@ -14,12 +15,13 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { FieldError, FormLevelErrors } from '../components/FieldError'
 import { firstFieldWithError, useFocusRequest } from '../components/useFocusRequest'
-import { describedBy, noErrors, type FormErrors } from '../lib/formErrors'
-import { createGroup } from '../lib/groups'
+import { describedBy, errorId, noErrors, type FormErrors } from '../lib/formErrors'
+import { createGroup, DESCRIPTION_HINT, MAX_DESCRIPTION } from '../lib/groups'
 
 export function GroupNew() {
   const navigate = useNavigate()
   const [name, setName] = useState('')
+  const [description, setDescription] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState<FormErrors>(noErrors())
 
@@ -42,7 +44,7 @@ export function GroupNew() {
     event.preventDefault()
     setSubmitting(true)
     setErrors(noErrors())
-    const outcome = await createGroup(name)
+    const outcome = await createGroup(name, description)
     if (!alive.current) return
     if (outcome.ok) {
       navigate(`/groups/${outcome.group.id}`)
@@ -69,6 +71,20 @@ export function GroupNew() {
         />
         <p className="field-hint">Most groups are named for a family — the Hawkins Family, the Lees.</p>
         <FieldError errors={errors} field="name" />
+
+        <label htmlFor="group-description">Description (optional)</label>
+        <textarea
+          id="group-description"
+          rows={3}
+          maxLength={MAX_DESCRIPTION}
+          value={description}
+          aria-describedby={errors.fields.description ? errorId('description') : 'group-description-hint'}
+          onChange={(event) => setDescription(event.target.value)}
+        />
+        <p className="field-hint" id="group-description-hint">
+          {DESCRIPTION_HINT}
+        </p>
+        <FieldError errors={errors} field="description" />
 
         <button ref={submit} type="submit" disabled={name.trim() === '' || submitting}>
           {submitting ? 'Starting…' : 'Start group'}

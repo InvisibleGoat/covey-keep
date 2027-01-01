@@ -19,7 +19,7 @@
 // - `<h1>` People, then the count in people and, for the two roles that run
 //   the group, the role line;
 // - the sections in this order: Members, Requests to join (organisers),
-//   Invite people, Rename the group (organisers), then Leave this group —
+//   Invite people, Name and description (organisers), then Leave this group —
 //   people first, then the group's own setting, then leaving;
 // - the cards at a reading width (720px, the mockup's plans grid) inside the
 //   page column.
@@ -98,7 +98,7 @@ import {
 } from '../components/useFocusRequest'
 import { historyCard } from '../lib/chatHistory'
 import { effectiveZone, formatDay } from '../lib/datetime'
-import { describedBy, networkErrors, noErrors, type FormErrors } from '../lib/formErrors'
+import { describedBy, errorId, networkErrors, noErrors, type FormErrors } from '../lib/formErrors'
 import { REVOKE_REFUSED } from '../lib/invitations'
 import { announceMenuChange } from '../lib/frame'
 import {
@@ -152,7 +152,9 @@ import {
   removeCoAdminSentence,
   removeMember,
   removeMemberSentence,
-  renameGroup,
+  DESCRIPTION_HINT,
+  MAX_DESCRIPTION,
+  updateGroup,
   roleLabel,
   STEP_DOWN_SENTENCE,
   type Group,
@@ -261,6 +263,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
   // The rename draft: null follows the server's name; a string is what the
   // person has typed. Save waits for it to differ (the CK-18 no-op guard).
   const [nameDraft, setNameDraft] = useState<string | null>(null)
+  const [descriptionDraft, setDescriptionDraft] = useState<string | null>(null)
   const [renameErrors, setRenameErrors] = useState<FormErrors>(noErrors())
   const [renaming, setRenaming] = useState(false)
 
@@ -335,6 +338,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
   const revokeButtons = useRefMap<string>()
   const renameForm = useRef<HTMLFormElement>(null)
   const nameField = useRef<HTMLInputElement>(null)
+  const descriptionField = useRef<HTMLTextAreaElement>(null)
   const renameSave = useRef<HTMLButtonElement>(null)
   const leaveSection = useRef<HTMLElement>(null)
   const leaveOpener = useRef<HTMLButtonElement>(null)
@@ -536,7 +540,10 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
   const { isAdmin, organises } = groupRoleFlags(group.caller_role)
   const roleLine = callerRoleLine(group.caller_role)
   const nameValue = nameDraft ?? group.name
-  const renameDirty = nameDraft !== null && nameDraft !== group.name
+  const descriptionValue = descriptionDraft ?? group.description ?? ''
+  const nameChanged = nameDraft !== null && nameDraft !== group.name
+  const descriptionChanged = descriptionDraft !== null && descriptionDraft !== (group.description ?? '')
+  const renameDirty = nameChanged || descriptionChanged
 
   async function rename(event: FormEvent) {
     event.preventDefault()
@@ -544,7 +551,13 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
     setRenameErrors(noErrors())
     // As typed: a blanked field goes out as "" so the server's own refusal
     // renders inline — never null (`name` is not clearable).
-    const outcome = await renameGroup(group.id, nameValue)
+    // Only what changed goes; an emptied description is removed (null), never "".
+    const outcome = await updateGroup(group.id, {
+      ...(nameChanged && { name: nameValue }),
+      ...(descriptionChanged && {
+        description: descriptionValue.trim() === '' ? null : descriptionValue,
+      }),
+    })
     if (!alive.current) return
     setRenaming(false)
     if (outcome.ok) {
@@ -552,11 +565,12 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
       // re-read the group as every success does.
       setGroupLoad({ status: 'loaded', value: outcome.group })
       setNameDraft(null)
+      setDescriptionDraft(null)
       setGroupKey((key) => key + 1)
       // The menu draws the name (CK-89.1).
       announceMenuChange()
-      // Save is disabled again, nothing being changed: to the name field.
-      focusInRename(nameField)
+      // Save is disabled again, nothing being changed: to the field changed.
+      focusInRename(nameChanged ? nameField : descriptionField)
       return
     }
     setRenameErrors(outcome.errors)
@@ -1327,7 +1341,7 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
           aria-labelledby="rename-heading"
           onSubmit={(event) => void rename(event)}
         >
-          <h2 id="rename-heading">Rename the group</h2>
+          <h2 id="rename-heading">Name and description</h2>
           <label htmlFor="group-name">Group name</label>
           <input
             ref={nameField}
@@ -1339,6 +1353,20 @@ export function GroupPeople({ device }: { device?: ShareDevice } = {}) {
             onChange={(event) => setNameDraft(event.target.value)}
           />
           <FieldError errors={renameErrors} field="name" />
+          <label htmlFor="group-description">Description</label>
+          <textarea
+            ref={descriptionField}
+            id="group-description"
+            rows={3}
+            maxLength={MAX_DESCRIPTION}
+            value={descriptionValue}
+            aria-describedby={renameErrors.fields.description ? errorId('description') : 'group-description-hint'}
+            onChange={(event) => setDescriptionDraft(event.target.value)}
+          />
+          <p className="field-hint" id="group-description-hint">
+            {DESCRIPTION_HINT}
+          </p>
+          <FieldError errors={renameErrors} field="description" />
           <button ref={renameSave} type="submit" disabled={!renameDirty || renaming}>
             {renaming ? 'Saving…' : 'Save'}
           </button>

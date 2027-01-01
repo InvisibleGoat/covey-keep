@@ -103,6 +103,7 @@ from app.models import (
 from app.security import hash_token
 from app.services.email import send_email
 from app.services.group_chat import write_join_line
+from app.services.group_links import forget_openings
 from app.services.groups import invite_newcomer_to_upcoming_gatherings
 from app.services.retention import purge_stale
 from app.text import Text
@@ -565,6 +566,8 @@ async def redeem_group_invitation(
             )
             .values(decided_at=now, outcome=JoinRequestOutcome.APPROVED, decided_by_person_id=None)
         )
+        # In now: any link of the group's they had opened is settled (CK-119.2).
+        await forget_openings(db, group_id, person_id)
         await db.commit()
     except IntegrityError:
         # Two accepts for the same (group, person) racing — or an approval

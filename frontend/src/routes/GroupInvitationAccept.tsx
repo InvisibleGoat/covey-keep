@@ -12,11 +12,11 @@
 // gets its DISTINGUISHED screen before anyone is pushed through a pointless
 // sign-in — and a valid one offers Sign in to accept, which parks this
 // address as the sign-in return (lib/returnPath.ts). Signed in: opening
-// sends the acceptance, and the server accepts it when the invitation was
-// sent to the signed-in account's own address (unlike the group's link,
-// where asking is a press); `accepted` or `already_accepted` lands on the
-// group's page. Acceptance is idempotent server-side. The parked token is
-// cleared on redemption and on any dead state.
+// ACCEPTS NOTHING since CK-119.2 (Steven, 2027-01-01): the server says what
+// the link is, and one sent to the signed-in account's own address lands on
+// Groups, where its card waits with Accept (components/WaitingInvitations.tsx);
+// someone in the group already lands on its page. The parked token is cleared
+// on each of those and on any dead state.
 //
 // Since CK-101, when the invitation was sent to another address the server
 // writes nothing and answers `other_address`, and this draws THE STEP
@@ -31,7 +31,7 @@
 //
 // Since CK-97 a failed check says one sentence, an alert, and offers Try
 // again, which runs the same call once more on the token still held — the
-// preview signed out, the acceptance signed in. Focus lands on the new
+// preview signed out, the opening signed in. Focus lands on the new
 // screen's <h1>, or on the new Try again where it fails again; a landing
 // that navigates needs nothing.
 import { useEffect, useRef, useState } from 'react'
@@ -48,6 +48,7 @@ import {
   readGroupInvitationToken,
   storeGroupInvitationToken,
 } from '../lib/groupJoining'
+import { openInvitation, SIGN_IN_LINE, SIGN_IN_TO_SEE } from '../lib/myInvitations'
 import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
@@ -74,8 +75,8 @@ export function GroupInvitationAccept() {
   const [fragmentConsumed, setFragmentConsumed] = useState(false)
   const [screen, setScreen] = useState<ScreenState>({ status: 'working' })
   // One call per auth state (StrictMode re-runs effects): the preview while
-  // signed out, the acceptance once signed in — so a session that settles
-  // after the preview still accepts.
+  // signed out, the opening once signed in — so a session that settles
+  // after the preview still goes on.
   // A Try again is a new attempt under the same auth state (CK-97).
   const startedFor = useRef<string | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -124,36 +125,26 @@ export function GroupInvitationAccept() {
 
     async function act(resolved: string) {
       if (authStatus === 'signedIn') {
-        const outcome = await acceptGroupInvitation(resolved)
+        const opened = await openInvitation('group', resolved)
         if (!alive.current) return
-        if (!outcome.ok) {
+        if (opened.status === 'failed') {
           show({ status: 'failed' })
           return
         }
-        if (
-          (outcome.status === 'accepted' || outcome.status === 'already_accepted') &&
-          outcome.groupId
-        ) {
-          clearGroupInvitationToken()
-          navigate(`/groups/${outcome.groupId}`, { replace: true })
-          return
-        }
-        if (outcome.status === 'other_address' && outcome.groupName) {
+        if (opened.status === 'other_address') {
           // Nothing was written or spent: the token stays parked for either
           // answer, and focus goes to the step's heading, never a button.
           setStepFailed(false)
-          setScreen({ status: 'otherAddress', groupName: outcome.groupName })
+          setScreen({ status: 'otherAddress', groupName: opened.name })
           requestFocus(headingRef)
           return
         }
-        // A dead token is spent for good — unpark it so the callback stops
-        // routing back here.
+        // The rest is settled, and the token spent here: its card waits on
+        // Groups, they are in already, or it is dead.
         clearGroupInvitationToken()
-        const dead = outcome.status
-        show({
-          status:
-            dead === 'expired' || dead === 'used' || dead === 'revoked' ? dead : 'invalid',
-        })
+        if (opened.status === 'waiting') navigate('/groups', { replace: true })
+        else if (opened.status === 'in') navigate(opened.path, { replace: true })
+        else show({ status: opened.status })
         return
       }
       const preview = await previewGroupInvitation(resolved)
@@ -243,7 +234,7 @@ export function GroupInvitationAccept() {
     return (
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>You're invited to join {screen.groupName ?? 'a group'}</h1>
-        <p>Sign in, or create your account, to accept — you'll come right back here.</p>
+        <p>{SIGN_IN_LINE}</p>
         {/* The press clears an older request still waiting (lib/pendingSignIn.ts),
             so `/` draws the form and not that request's card. */}
         <Link
@@ -253,7 +244,7 @@ export function GroupInvitationAccept() {
             clearPendingSignIn()
           }}
         >
-          Sign in to accept
+          {SIGN_IN_TO_SEE}
         </Link>
       </main>
     )

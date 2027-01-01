@@ -696,7 +696,7 @@ def test_the_verifier_counts_seven_lines_more():
     assert len(SHAPE) + 3 == NEW_LINES
     # Since: CK-116's seven on past messages (tests/test_chat_history.py), 535,
     # and CK-117's ten on the timeline (tests/test_chat_timeline.py), 545.
-    assert VERIFIER_TOTAL == 521 + NEW_LINES + 7 + 10 + 47 == 592
+    assert VERIFIER_TOTAL == 521 + NEW_LINES + 7 + 10 + 47 + 7 == 599
 
 
 def _tally(red: tuple[str, ...] = ()) -> str:

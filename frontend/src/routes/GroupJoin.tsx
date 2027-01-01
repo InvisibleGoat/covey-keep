@@ -9,90 +9,70 @@
 // parked across the sign-in round trip (lib/groupJoining.ts, CK-25's shape)
 // and picked back up on the return leg, when there is no fragment. No token
 // anywhere is the didn't-work screen, and no request is sent. The parked
-// token is cleared at every terminal outcome — a request made or already
-// waiting, already a member, a dead token, Not now.
+// token is cleared at every terminal outcome — opened, already a member, a dead
+// token.
 //
-// PREVIEW FIRST, SIGNED IN OR OUT (`POST /group-links/preview`, unauthenticated
-// — CK-25's reason): every dead token gets its own screen before anyone is
-// pushed through a sign-in. The preview runs once per token; which screen a
-// valid preview shows is read from the auth state at render, so a session
-// that settles after the preview still gets the right one.
+// SIGNED OUT, A PREVIEW (`POST /group-links/preview`, unauthenticated — CK-25's
+// reason): every dead token gets its own screen before anyone is pushed
+// through a sign-in, and a live one names the group. Sign in parks this
+// address as the sign-in return (lib/returnPath.ts) and goes to `/`; the
+// callback brings them back here.
 //
-// ASKING IS A PRESS, NEVER AN OPENING (Steven, 2026-10-27): a signed-in
-// holder reads which group it is and that its admin and co-admins will see
-// their name, and nothing is sent until they press Ask to join — a forwarded
-// link may be for a group they do not want, and their name reaches its
-// admins only when they choose. Signed out, Sign in to ask to join parks
-// this address as the sign-in return (lib/returnPath.ts) and goes to `/`;
-// the callback brings them back here.
-//
-// NOTHING HERE PROMISES A NOTICE: a declined requester is not told, for now
-// (Steven, 2026-10-27; record §12), and the waiting screen says so plainly.
+// SIGNED IN, IT IS OPENED AND NOTHING IS ASKED (CK-119.2, Steven 2027-01-01;
+// his rule of 2026-10-27 kept: asking is a press, never an opening): the
+// server remembers that this person opened the link, and they land on Groups,
+// where its card waits with the picture, the description, Ask to join and Not
+// now (components/WaitingInvitations.tsx). A member lands on the group.
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '../auth/useAuth'
 import { TermsScreen } from '../components/TermsScreen'
 import { useFocusRequest } from '../components/useFocusRequest'
-import { networkErrors } from '../lib/formErrors'
 import {
   clearGroupLinkToken,
   consumeFragmentToken,
-  JOIN_RATE_LIMITED,
   JOIN_SIGNED_OUT_LINE,
-  joinConsentLine,
-  joinThroughLink,
   previewLink,
   readGroupLinkToken,
-  requestInLine,
   storeGroupLinkToken,
   type LinkStatus,
 } from '../lib/groupJoining'
+import { invitationHeading, openInvitation, SIGN_IN_TO_SEE } from '../lib/myInvitations'
 import { clearPendingSignIn } from '../lib/pendingSignIn'
 import { parkReturnPath } from '../lib/returnPath'
 import { termsPending } from '../lib/terms'
 
-type Preview =
+type Screen =
   | { status: 'working' }
   | { status: 'missing' }
   | { status: 'failed' }
-  | { status: LinkStatus; groupName: string | null }
-
-// Where asking came to, once it is terminal on this screen.
-type Asked = { status: 'requested' | 'pending' } | { status: 'expired' | 'revoked' | 'invalid' }
-
-function groupLabel(groupName: string | null): string {
-  return groupName ?? 'this group'
-}
+  | { status: Exclude<LinkStatus, 'valid'> }
+  | { status: 'signInNeeded'; groupName: string | null }
 
 export function GroupJoin() {
   const { status: authStatus, person } = useAuth()
   // The terms first (CK-112): signed in with terms not current, the terms
   // screen stands in this landing's place, the parked token kept, and the
-  // link is not previewed until the person accepts them — so the preview
-  // waits for the auth state to settle, which signed out it already has.
+  // link is not opened until the person accepts them.
   const termsWait = termsPending(authStatus, person)
-  const previewWaits = authStatus === 'loading' || termsWait
   const navigate = useNavigate()
   const [token, setToken] = useState<string | null>(null)
   const [fragmentConsumed, setFragmentConsumed] = useState(false)
-  const [preview, setPreview] = useState<Preview>({ status: 'working' })
-  const [previewKey, setPreviewKey] = useState(0)
-  const [asked, setAsked] = useState<Asked | null>(null)
-  const [asking, setAsking] = useState(false)
-  const [askRefusal, setAskRefusal] = useState<string | null>(null)
-  // The preview fires once per try (StrictMode re-runs effects).
-  const previewedFor = useRef<number | null>(null)
+  const [screen, setScreen] = useState<Screen>({ status: 'working' })
+  // One call per auth state and try (StrictMode re-runs effects): the preview
+  // while signed out, the opening once signed in.
+  const startedFor = useRef<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const alive = useRef(true)
   // Focus after an answer (CK-96; the components doc's Focus after an
-  // answer): one screen at a time, each with its <h1> in headingRef; the
-  // press disables or replaces its control, so each answer names where
-  // focus goes, and only from the body or inside the page.
+  // answer): one screen at a time, each with its <h1> in headingRef;
+  // Try again's answer names where focus goes, and only from the body or
+  // inside the page.
   const mainRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
-  const askRef = useRef<HTMLButtonElement>(null)
   const tryAgainRef = useRef<HTMLButtonElement>(null)
   const requestFocus = useFocusRequest(mainRef)
-  // Try again was pressed: the preview it starts hands focus over.
+  // Try again was pressed: the call it starts hands focus over.
   const retryOwed = useRef(false)
 
   useEffect(() => {
@@ -110,73 +90,53 @@ export function GroupJoin() {
   }, [])
 
   useEffect(() => {
-    if (!fragmentConsumed || previewWaits || previewedFor.current === previewKey) return
-    previewedFor.current = previewKey
+    const key = `${authStatus}:${attempt}`
+    if (!fragmentConsumed || authStatus === 'loading' || termsWait || startedFor.current === key) return
+    startedFor.current = key
     if (token === null) {
-      setPreview({ status: 'missing' })
+      setScreen({ status: 'missing' })
       return
     }
-    async function check(resolved: string) {
-      const outcome = await previewLink(resolved)
-      if (!alive.current) return
-      const owed = retryOwed.current
-      retryOwed.current = false
-      if (!outcome.ok) {
-        setPreview({ status: 'failed' })
-        if (owed) requestFocus(tryAgainRef)
+    const owed = retryOwed.current
+    retryOwed.current = false
+    const show = (next: Screen) => {
+      setScreen(next)
+      if (owed) requestFocus(next.status === 'failed' ? tryAgainRef : headingRef)
+    }
+    async function act(resolved: string) {
+      if (authStatus === 'signedIn') {
+        const opened = await openInvitation('group_link', resolved)
+        if (!alive.current) return
+        if (opened.status === 'failed') {
+          show({ status: 'failed' })
+          return
+        }
+        clearGroupLinkToken()
+        if (opened.status === 'waiting') navigate('/groups', { replace: true })
+        else if (opened.status === 'in') navigate(opened.path, { replace: true })
+        else show({ status: opened.status === 'expired' || opened.status === 'revoked' ? opened.status : 'invalid' })
         return
       }
-      if (owed) requestFocus(headingRef)
+      const outcome = await previewLink(resolved)
+      if (!alive.current) return
+      if (!outcome.ok) {
+        show({ status: 'failed' })
+        return
+      }
+      if (outcome.status === 'valid') {
+        show({ status: 'signInNeeded', groupName: outcome.groupName })
+        return
+      }
       // A dead token is spent for good: unpark it.
-      if (outcome.status !== 'valid') clearGroupLinkToken()
-      setPreview({ status: outcome.status, groupName: outcome.groupName })
+      clearGroupLinkToken()
+      show({ status: outcome.status })
     }
-    void check(token)
-  }, [fragmentConsumed, token, previewKey, requestFocus, previewWaits])
-
-  async function ask() {
-    if (token === null || asking) return
-    setAsking(true)
-    setAskRefusal(null)
-    const outcome = await joinThroughLink(token)
-    if (!alive.current) return
-    setAsking(false)
-    if (!outcome.ok) {
-      // Not terminal: the token stays parked and the button is live again.
-      if (outcome.code === 'rate_limited') setAskRefusal(JOIN_RATE_LIMITED)
-      else if (outcome.code === 'unreachable') setAskRefusal(networkErrors().form[0])
-      else setAskRefusal('Something went wrong. Nothing was sent — try again.')
-      requestFocus(askRef)
-      return
-    }
-    clearGroupLinkToken()
-    if (outcome.status === 'already_member' && outcome.groupId) {
-      navigate(`/groups/${outcome.groupId}`, { replace: true })
-      return
-    }
-    if (outcome.status === 'already_member') {
-      // A member's outcome always carries the id; without one, the dead
-      // link's screen is the honest answer.
-      setAsked({ status: 'invalid' })
-      requestFocus(headingRef)
-      return
-    }
-    setAsked({ status: outcome.status })
-    // A new screen: its <h1>.
-    requestFocus(headingRef)
-  }
-
-  function notNow() {
-    clearGroupLinkToken()
-    navigate('/groups')
-  }
-
-  const groupName = 'groupName' in preview ? preview.groupName : null
-  const shown = asked?.status ?? preview.status
+    void act(token)
+  }, [fragmentConsumed, token, authStatus, attempt, navigate, requestFocus, termsWait])
 
   if (termsWait) return <TermsScreen />
 
-  if (shown === 'working' || (preview.status === 'valid' && authStatus === 'loading')) {
+  if (screen.status === 'working') {
     return (
       <main className="auth-screen" ref={mainRef}>
         <p>Checking the link…</p>
@@ -184,41 +144,12 @@ export function GroupJoin() {
     )
   }
 
-  if (shown === 'requested' || shown === 'pending') {
+  if (screen.status === 'signInNeeded') {
     return (
       <main className="auth-screen" ref={mainRef}>
-        <h1 ref={headingRef} tabIndex={-1}>{shown === 'requested' ? 'Your request is in' : "You've already asked to join"}</h1>
-        <p>{requestInLine(groupName)}</p>
-        <Link to="/groups">Your groups</Link>
-      </main>
-    )
-  }
-
-  if (shown === 'valid' && authStatus === 'signedIn') {
-    return (
-      <main className="auth-screen" ref={mainRef}>
-        <h1 ref={headingRef} tabIndex={-1}>Join {groupLabel(groupName)}?</h1>
-        <p>{joinConsentLine(person?.display_name ?? null)}</p>
-        <button ref={askRef} type="button" disabled={asking} onClick={() => void ask()}>
-          {asking ? 'Asking…' : 'Ask to join'}
-        </button>
-        {askRefusal && (
-          <p className="form-error" role="alert">
-            <span aria-hidden="true">⚠ </span>
-            {askRefusal}
-          </p>
-        )}
-        <button type="button" className="link-button" disabled={asking} onClick={notNow}>
-          Not now
-        </button>
-      </main>
-    )
-  }
-
-  if (shown === 'valid') {
-    return (
-      <main className="auth-screen" ref={mainRef}>
-        <h1 ref={headingRef} tabIndex={-1}>Join {groupLabel(groupName)}</h1>
+        <h1 ref={headingRef} tabIndex={-1}>
+          {invitationHeading({ kind: 'group_link', name: screen.groupName ?? 'a group' })}
+        </h1>
         <p>{JOIN_SIGNED_OUT_LINE}</p>
         {/* The press clears an older request still waiting (lib/pendingSignIn.ts),
             so `/` draws the form and not that request's card. */}
@@ -229,13 +160,13 @@ export function GroupJoin() {
             clearPendingSignIn()
           }}
         >
-          Sign in to ask to join
+          {SIGN_IN_TO_SEE}
         </Link>
       </main>
     )
   }
 
-  if (shown === 'expired') {
+  if (screen.status === 'expired') {
     return (
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>This link has expired</h1>
@@ -244,7 +175,7 @@ export function GroupJoin() {
     )
   }
 
-  if (shown === 'revoked') {
+  if (screen.status === 'revoked') {
     return (
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>This link has been turned off</h1>
@@ -253,7 +184,7 @@ export function GroupJoin() {
     )
   }
 
-  if (shown === 'failed') {
+  if (screen.status === 'failed') {
     return (
       <main className="auth-screen" ref={mainRef}>
         <h1 ref={headingRef} tabIndex={-1}>Something went wrong</h1>
@@ -265,8 +196,8 @@ export function GroupJoin() {
           type="button"
           onClick={() => {
             retryOwed.current = true
-            setPreview({ status: 'working' })
-            setPreviewKey((key) => key + 1)
+            setScreen({ status: 'working' })
+            setAttempt((n) => n + 1)
           }}
         >
           Try again
