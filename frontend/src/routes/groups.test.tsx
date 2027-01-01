@@ -211,6 +211,15 @@ const THREE = [
   group({ id: 'g-old', name: 'Cousins', member_count: 12, caller_role: 'member' }),
 ]
 
+// MOVED AT CK-119.1, with its reason: Groups asks for the invitations waiting
+// for the person beside its list (components/WaitingInvitations.tsx), so the
+// pin is that the LIST is read once, and nothing but those two is asked.
+function listReads(mock: unknown): number {
+  const calls = (mock as { mock: { calls: unknown[][] } }).mock.calls.map((call) => String(call[0]))
+  expect(calls.filter((url) => !/\/groups$|\/me\/invitations$/.test(url))).toEqual([])
+  return calls.filter((url) => url.endsWith('/groups')).length
+}
+
 function featuredCard(): HTMLElement {
   const card = document.querySelector('article.cover-hero')
   if (!(card instanceof HTMLElement)) throw new Error('no featured card')
@@ -222,7 +231,7 @@ test('the page head: the heading Groups and New group, a link to /groups/new —
   vi.stubGlobal('fetch', mock)
   renderList()
   const heading = await screen.findByRole('heading', { level: 1, name: 'Groups' })
-  expect(mock).toHaveBeenCalledTimes(1)
+  expect(listReads(mock)).toBe(1)
   expect(String((mock.mock.calls[0] as unknown[])[0])).toMatch(/\/groups$/)
   const head = heading.closest('.page-head') as HTMLElement
   const newGroup = within(head).getByRole('link', { name: 'New group' })
@@ -341,7 +350,7 @@ test('an empty cover on the featured card and on a grid card: the quail and No c
     expect(empty?.querySelector('img')?.getAttribute('alt')).toBe('')
     expect(empty?.textContent).toBe('No cover photo yet')
   }
-  expect(mock).toHaveBeenCalledTimes(1)
+  expect(listReads(mock)).toBe(1)
 })
 
 test('the empty state is a real screen, as literals, promising nothing without a screen yet', async () => {
@@ -385,20 +394,20 @@ test('a failed read says so and can be retried: Try again re-reads once per pres
   expect(screen.getByRole('heading', { level: 1, name: 'Groups' })).toBeTruthy()
   // MOVED AT CK-82, with its reason: Back home is gone with Home.
   expect(screen.queryByRole('link', { name: 'Back home' })).toBeNull()
-  expect(mock).toHaveBeenCalledTimes(1)
+  expect(listReads(mock)).toBe(1)
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
-  await waitFor(() => expect(mock).toHaveBeenCalledTimes(2))
+  await waitFor(() => expect(listReads(mock)).toBe(2))
   expect(screen.getByText('Loading your groups…')).toBeTruthy()
   gate.release?.()
   expect((await screen.findByRole('alert')).textContent).toBe('Something went wrong loading your groups.')
-  expect(mock).toHaveBeenCalledTimes(2)
+  expect(listReads(mock)).toBe(2)
 
   fireEvent.click(screen.getByRole('button', { name: 'Try again' }))
   // MOVED AT CK-85, with its reason: one group is the featured card alone —
   // no list — so the read that succeeds is seen by its card's heading.
   expect(await screen.findByRole('heading', { level: 2, name: 'The Lees' })).toBeTruthy()
-  expect(mock).toHaveBeenCalledTimes(3)
+  expect(listReads(mock)).toBe(3)
   expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull()
 })
 

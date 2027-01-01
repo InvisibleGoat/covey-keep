@@ -17,6 +17,9 @@
 // The card that offers alerts on this device stands above the groups, and on
 // the empty screen, until it is answered (CK-119; components/AlertsCard.tsx).
 //
+// Above that, an invitation sent to the person's own address that still waits,
+// a card each with Accept (CK-119.1; components/WaitingInvitations.tsx).
+//
 // The empty state is a real screen that promises nothing without a screen
 // yet (no invitation, gathering or photo); a failed read can be retried,
 // never "Try again." with nothing to press. Their words are today's.
@@ -26,6 +29,7 @@ import { AlertsCard } from '../components/AlertsCard'
 import { CardLine, Cover } from '../components/Cover'
 import { Icon } from '../components/Icons'
 import { useFocusRequest } from '../components/useFocusRequest'
+import { WaitingInvitations } from '../components/WaitingInvitations'
 import type { LinePiece } from '../lib/gatherings'
 import { listGroups, memberCountLabel, roleLabel, type Group } from '../lib/groups'
 
@@ -129,6 +133,7 @@ export function Groups() {
             Start a group
           </Link>
         </div>
+        <WaitingInvitations />
         <AlertsCard onGone={() => requestFocus(headingRef)} />
       </main>
     )
@@ -150,6 +155,7 @@ export function Groups() {
         </Link>
       </div>
 
+      <WaitingInvitations />
       <AlertsCard onGone={() => requestFocus(headingRef)} />
 
       <Cover subject="group" id={featured.id} cover={featured.cover} variant="hero">

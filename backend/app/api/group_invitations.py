@@ -493,6 +493,30 @@ async def accept_group_invitation(
             return {"status": "invalid", "group_id": None}
         return {"status": "other_address", "group_id": None, "group_name": name}
 
+    return await redeem_group_invitation(
+        db,
+        pending_id=pending_id,
+        group_id=group_id,
+        person_id=person_id,
+        account_id=account_id,
+        now=now,
+    )
+
+
+async def redeem_group_invitation(
+    db: AsyncSession,
+    *,
+    pending_id: UUID,
+    group_id: UUID,
+    person_id: UUID,
+    account_id: UUID,
+    now: datetime,
+) -> dict:
+    """THE ACCEPTANCE ITSELF, one copy for its two ways in: the emailed link
+    (above) and the invitation waiting on Groups (api/my_invitations.py). The
+    caller has already found the row live and theirs to accept; this spends it
+    and lets them in, in one transaction, on plain values captured before any
+    write (CK-77.1)."""
     if not await _consume_pending(db, pending_id, now):
         # Spent meanwhile — revoked, expired, or accepted (a double tap is
         # `already_accepted` once its membership is there): the row read

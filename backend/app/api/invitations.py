@@ -676,6 +676,29 @@ async def accept_invitation(
             return {"status": "invalid", "gathering_id": None}
         return {"status": "other_address", "gathering_id": None, "gathering_title": title}
 
+    return await redeem_gathering_invitation(
+        db,
+        pending_id=pending_id,
+        gathering_id=gathering_id,
+        person_id=person_id,
+        invited_by_person_id=invited_by_person_id,
+        now=now,
+    )
+
+
+async def redeem_gathering_invitation(
+    db: AsyncSession,
+    *,
+    pending_id: UUID,
+    gathering_id: UUID,
+    person_id: UUID,
+    invited_by_person_id: Optional[UUID],
+    now: datetime,
+) -> dict:
+    """THE ACCEPTANCE ITSELF, one copy for its two ways in: the emailed link
+    (above) and the invitation waiting on Groups (api/my_invitations.py). The
+    caller has already found the row live and theirs to accept; a group's
+    gathering goes through its own path, under its row lock."""
     group_id = await db.scalar(
         select(Gathering.owning_group_id).where(Gathering.id == gathering_id)
     )

@@ -16,6 +16,7 @@ from app.api.group_links import router as group_links_router
 from app.api.groups import router as groups_router
 from app.api.invitations import router as invitations_router
 from app.api.media import router as media_router
+from app.api.my_invitations import router as my_invitations_router
 from app.api.passkeys import me_router as passkeys_me_router
 from app.api.passkeys import signin_router as passkeys_signin_router
 from app.api.profile import router as profile_router
@@ -59,6 +60,7 @@ app.include_router(media_router)
 app.include_router(groups_router)
 app.include_router(group_links_router)
 app.include_router(group_invitations_router)
+app.include_router(my_invitations_router)
 app.include_router(co_hosts_router)
 app.include_router(covers_router)
 app.include_router(calendar_router)
