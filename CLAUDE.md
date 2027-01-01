@@ -1,11 +1,12 @@
 # CoveyKeep — Repo Operational Guide
 
-**Version:** 1.156.1
-**Last Updated:** 2026-12-31
+**Version:** 1.156.2
+**Last Updated:** 2027-01-01
 **Source:** the one-line list of every phase from CK-2 to CK-80 that stood here moved VERBATIM to `CLAUDE-history.md` at 1.88.0 (2026-10-28); each phase is named in its own changelog entry, here or there.
 **Audience:** Any Claude session working in this repo.
 
 **Changelog:**
+- **1.156.2** (2027-01-01): CK-119.1 — **an invitation still waiting shows on Groups** — Steven's report and word of 2026-12-29 (`2ad6eab`; Hub `api-reference.md` 1.67.0, `components.md` 1.78.0). A patch, so no entry moves. A sign-in finished in another browser than the one that opened the invitation lost it; the person now finds it by their own address and presses Accept. **New:** `api/my_invitations.py`, `lib/myInvitations.ts`, `components/WaitingInvitations.tsx`, and a test file for each side; the two emailed acceptances' last half is one function each, called by both ways in. No migration, no environment variable, nothing stored; the terms stay at version 11. **1920 backend tests and 2479 frontend tests in 117 files.**
 - **1.156.1** (2026-12-31): **Every session gets the latest from GitHub first**, at Steven's word of 2026-12-31: a new section, *First, get the latest from GitHub*, above *Keeping this file small*. The Hub's `CLAUDE.md` 2.30.0 carries the same rule. A patch, so no entry moves. No code changed.
 - **1.156.0** (2026-12-28): Phase CK-119 — **alerts** — Steven's approval of 2026-12-26, Q1 place and who with a switch for the words, the design and the words as drafted (Hub `decisions/2026-12-26-alerts.md` 1.0.0, new; `api-reference.md` 1.66.0; `database-schema.md` 2.53.0, migration 0047 and decision 64; `components.md` 1.77.1; `deploy.md` 1.23.0; `media-pipeline.md` 1.39.0). Rule 1 moved the entry 1.153.3 to `CLAUDE-history.md`, which takes 1.38.0 and the version 10 terms bullet as it stood. **Three commits: the code (`cba7f1b`), the iPhone steps made to stand out and version 11's date (`fec2bab`), and this file, which waited for Steven's own word. One migration (head 0047, 592), one router of seven routes, three environment variables; the terms take version 11**, the drafts at Hub `bae717d`:
   - **new, backend:** `services/alerts.py` (the sender, the worker's), `alert_events.py`, `alert_devices.py`, `push.py`, `api/alerts.py`, `models/alert.py`, `alembic/versions/0047_alerts.py`, `scripts/make_alert_keys.py`; and three modules the API's own rules moved into, unchanged, so the worker asks them and copies none: `services/audience.py`, `chat_news.py`, `terms.py`;
@@ -589,6 +590,7 @@ npm run test       # vitest (jsdom) — brand pins (CK-14) + gathering surface (
                    # + past messages (CK-116: the admin's card, its step and refusals, a chat opened or closed under its reader; version 10)
                    # + the timeline and the emoji button (CK-117: a gathering's messages and photos in the group's chat, a hidden one a link, landing at a message, the panel)
                    # + new photos in the chat (CK-118: where it opens, the line, the reading place, the button's dot, what is read out, the Chat card)
+                   # + an invitation still waiting (CK-119.1: its card on Groups, Accept on the press alone, one gone meanwhile, a failure, no card where none waits)
                    # + alerts (CK-119: the card, You → Alerts, a chat's mute, a press's landing, the device kept in step, the service worker; version 11)
 ```
 
@@ -2930,6 +2932,18 @@ is Steven's call, not a session's: `.env` is Steven's file.
   `reference/backend/api-reference.md` 1.51.0 (both acceptances),
   `reference/frontend/components.md` 1.60.0 (the Joining on the surface
   convention's step).
+- An invitation still waiting (CK-119.1; backend and Groups; no migration): **an
+  emailed invitation is found by the account's own address as well as by its
+  link**, because the link's token stays in the browser that opened it and a phone
+  often finishes a sign-in in another. `GET /me/invitations` lists the live ones
+  sent to the caller, and `POST /me/invitations/{kind}/{id}/accept` accepts one on
+  a press, through the link's own acceptance (`redeem_group_invitation`,
+  `redeem_gathering_invitation`) and never a copy; one sent to anyone else is the
+  404 of a missing one. Groups draws a card for each above the alerts' card
+  (`components/WaitingInvitations.tsx`); a failed read draws none. **Not covered: a
+  group's shared link**, which is opened again once signed in. **The deploy
+  window**: a new bundle on the old API draws no card. Detail:
+  `reference/backend/api-reference.md` 1.67.0, the My invitations router.
 - Messages in the chat (CK-102; migration 0038; backend and the notice):
   **a group and a gathering each have a chat — messages, a 30-day hold for
   the people who run the place, and the lines the chat writes itself; its
@@ -3718,6 +3732,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── HomeScreenSteps.tsx   # how to add the app to an iPhone's Home Screen: four numbered steps, one copy for the card and You
 │       │   ├── InvitationStep.tsx    # the landings' step for an invitation sent elsewhere: Accept as {name}, or Sign out and use the invited address
 │       │   ├── InviteByEmail.tsx     # CK-25's email form and Waiting on, one copy for a standalone gathering's Invitations section and the outside card; Waiting on's list carries `.address-list`; the page holds the state and the handlers, and the field's and the button's refs (fieldRef, submitRef: where focus goes after an answer, CK-94); since CK-96 a failed Revoke's line beneath that row's Revoke, an alert, and each Revoke a ref
+│       │   ├── WaitingInvitations.tsx # the invitations sent to the person's own address that still wait, a card each on Groups, Accept on a press
 │       │   ├── useFocusRequest.ts    # THE ONE FOCUS MECHANISM after an answer (CK-94, lifted from CK-93.1's card): requestFocus(target), the request held in state and spent after the render that draws its target, and only from the body or inside the act's section (mayTakeFocus); firstFieldWithError, useRefMap
 │       │   ├── useFocusRequest.test.tsx # the hook: state spent once after the render that draws its target, the container rule, the same target twice, a function target and container read when spent
 │       │   └── PhotoViewer.tsx       # the photo viewer, a modal dialog: the bar (Close, Full screen, Download), the web layer, the words and acts, the strip; TagList, LazyThumbnail
@@ -3736,6 +3751,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── invitations.ts        # gathering-invitation types, acceptInvitation (confirm_other_address optional), the parked token; REVOKE_REFUSED
 │       │   ├── gatherings.ts         # gathering types, labels, the form's offer (no memorial); roleFlags, viewOf; the lists' sections
 │       │   ├── gatherings.test.ts    # roleFlags and viewOf gate closed on anything unknown; the coming-up rule, the sections and the card lines
+│       │   ├── myInvitations.ts      # the invitations waiting for the signed-in person: the read (a failure is none), the accept, every line; nothing stored
 │       │   ├── outsideInvitations.ts # inviting people outside the group: outsideFlags, the one read of the three body fields, failing closed; the PUT, the preview and the dismissal answering codes; turnOffNeedsStep; every line, the approved words as written
 │       │   ├── outsideInvitations.test.ts # the flags fail closed; the turn-off sentence's forms; the calls' codes; every line as a literal
 │       │   ├── places.ts             # a member's place on a group's gathering: the three labels, readPlaces, setPlace, placesBody
@@ -3889,6 +3905,7 @@ covey-keep/            # the code root (this repo)
 │       │   ├── privacy.test.tsx             # the Privacy Policy block by block against the draft, its tables and links, the date; both pages signed in or out
 │       │   ├── terms-screen.test.tsx        # the terms screen, real route table and provider: by terms_current, accepting, downloads, deletion, the landings
 │       │   ├── touch-labels.test.tsx        # the checkbox and the file chooser each alone in a wordless label that reaches them; the checkbox's queue-only
+│       │   ├── waiting-invitations.test.tsx # an invitation waiting on Groups, real route table: its words, the press, one gone meanwhile, a failure, no card
 │       │   └── you.test.tsx                 # You's words, Menu layout first and the stored choice, Appearance and the stored theme, the rows, Sign out; no Favorites
 │       └── test-support/  # files only the test suite loads
 │           ├── focus.ts       # gate, settle, dropFocusToBody and pressHeld: a request held on a released promise, and focus dropped to the body by hand as Chrome drops it from a disabled control (jsdom does not)
@@ -3910,7 +3927,7 @@ covey-keep/            # the code root (this repo)
 │   ├── requirements-dev.txt # GENERATED: the dev lock; never edited — compile it from requirements-dev.in
 │   ├── app/                 # the FastAPI application and the ingest worker
 │   │   ├── __init__.py      # __version__, carried in the outbound email User-Agent
-│   │   ├── main.py          # the FastAPI app: CORS (a two-hour preflight), GET /health, 17 routers, the refusal handler and backstop, logging
+│   │   ├── main.py          # the FastAPI app: CORS (a two-hour preflight), GET /health, 18 routers, the refusal handler and backstop, logging
 │   │   ├── logging_setup.py # the API's logging: the covey-keep namespace at INFO to stdout; never the root, propagate kept True (the Gotcha)
 │   │   ├── refusals.py      # the 422 for what FastAPI refuses, on every route: never the refused value, written in ASCII, logged nowhere
 │   │   ├── database_errors.py # the backstop for a database error that escapes a route: a fixed 500 inside CORS and one line, never its text or the path
@@ -3935,6 +3952,7 @@ covey-keep/            # the code root (this repo)
 │   │   │   ├── groups.py            # groups: create, read, rename, members, co-admins, leave, remove, hand over, past messages; all on the person spine
 │   │   │   ├── group_links.py       # the group's link (derived, never stored), joining through it, approving and declining requests
 │   │   │   ├── group_invitations.py # emailed group invitations; acceptance admits directly, asking first when sent to another address
+│   │   │   ├── my_invitations.py    # /me/invitations: the live emailed invitations sent to the caller's own address, and accepting one; 404 for anyone else's; no logger
 │   │   │   ├── calendar.py          # the calendar: every date in a range of every gathering the caller hosts, co-hosts or is invited to, and one group's; the invited tier exactly; one statement; published_count through _visible_media, never photo_count; no logger
 │   │   │   ├── chat.py              # the chat by each door's audience, a group's its timeline: read, poll, send, remove, hold, reactions, read place, new, typing
 │   │   │   ├── chat_photos.py       # the photos beside a chat's messages: by range, one entry a run, and which are new; _visible_media ANDed; no URL, no logger
@@ -4112,6 +4130,7 @@ covey-keep/            # the code root (this repo)
 │       ├── test_media_schema.py          # the media schema's shape
 │       ├── test_media_words.py           # filename, caption, tags, and search inside the audience
 │       ├── test_member_places.py         # invited, shared with, left out; keeping lets no one in
+│       ├── test_my_invitations.py        # invitations waiting by address: found and accepted, nobody else's, dead ones, twice at once, the setting off; three kinds
 │       ├── test_netlify_redirects.py     # netlify.toml: the old netlify.app address 301 to the app, before the fallback; the fallback unchanged; one host rule
 │       ├── test_outside_invitations.py   # inviting people outside the group: the setting by seat, invitations and acceptance, the outsider never a member, the turn-off, joining's clear, the detail's three fields, the alert, the roster, the races staged, the verifier and the round trip; a former member's place kept, the places route's lock pinned at its wait, the preview's count, the deleted host's answer
 │       ├── test_passkeys.py              # passkeys, against a software authenticator
